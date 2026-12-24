@@ -1,0 +1,178 @@
+// The wallpapers on offer, and the user's own images in this browser's database.
+import { useSyncExternalStore } from "react";
+
+import coast from "../../assets/wallpapers/coast.jpg";
+import orbit from "../../assets/wallpapers/orbit.jpg";
+import valley from "../../assets/wallpapers/valley.jpg";
+
+export type Tone = "dark" | "light" | "theme";
+
+export interface Wallpaper {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "photo" | "drawn" | "theme";
+  readonly url: string;
+  /** Whether text on it should be light or dark, or follow the theme. */
+  readonly tone: Tone;
+  readonly custom: boolean;
+}
+
+const BUILT_IN: ReadonlyArray<Wallpaper> = [
+  { id: "valley", name: "Valley", kind: "photo", url: valley, tone: "dark", custom: false },
+  { id: "orbit", name: "Orbit", kind: "photo", url: orbit, tone: "dark", custom: false },
+  { id: "coast", name: "Coast", kind: "photo", url: coast, tone: "dark", custom: false },
+  { id: "ridgeline", name: "Ridgeline", kind: "drawn", url: "", tone: "theme", custom: false },
+  { id: "contour", name: "Contour", kind: "drawn", url: "", tone: "theme", custom: false },
+  { id: "theme", name: "Theme background", kind: "theme", url: "", tone: "theme", custom: false },
+];
+
+interface StoredImage {
+  readonly id: string;
+  readonly name: string;
+  readonly blob: Blob;
+  readonly tone: Tone;
+}
+
+const DATABASE = "foyer";
+const STORE = "wallpapers";
+const MAX_EDGE = 2_560;
+
+let wallpapers: ReadonlyArray<Wallpaper> = BUILT_IN;
+const listeners = new Set<() => void>();
+
+function publish(next: ReadonlyArray<Wallpaper>) {
+  wallpapers = next;
+  for (const listener of listeners) listener();
+}
+
+function open(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DATABASE, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("The image store did not open."));
+  });
+}
+
+async function withStore<T>(
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const database = await open();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = database.transaction(STORE, mode);
+      const request = work(transaction.objectStore(STORE));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onerror = () => reject(transaction.error ?? new Error("The image was not saved."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("The image was not saved."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+const present = ({ id, name, blob, tone }: StoredImage): Wallpaper => ({
+  id,
+  name,
+  kind: "photo",
+  url: URL.createObjectURL(blob),
+  tone,
+  custom: true,
+});
+
+/** Loads saved images once at startup. */
+export async function loadWallpapers() {
+  const stored = await withStore<StoredImage[]>("readonly", (store) => store.getAll());
+  publish([...BUILT_IN, ...stored.map(present)]);
+}
+
+/** Samples a small copy, weighting the upper half where the greeting sits. */
+function toneOf(context: CanvasRenderingContext2D, width: number, height: number): Tone {
+  const { data } = context.getImageData(0, 0, width, height);
+  let light = 0;
+  let weight = 0;
+  for (let index = 0; index < data.length; index += 4) {
+    const row = Math.floor(index / 4 / width);
+    const importance = row < height / 2 ? 2 : 1;
+    const [red = 0, green = 0, blue = 0] = [data[index], data[index + 1], data[index + 2]];
+    light += importance * (0.2126 * red + 0.7152 * green + 0.0722 * blue);
+    weight += importance;
+  }
+  return light / weight > 165 ? "light" : "dark";
+}
+
+function draw(image: ImageBitmap, edge: number) {
+  const scale = Math.min(1, edge / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("This image could not be read.");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return { canvas, context };
+}
+
+/** Saves an image and returns its id. */
+export async function addWallpaper(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error("This image could not be read. Try a JPEG, PNG or WebP file.");
+  });
+  try {
+    const small = draw(image, 48);
+    const { canvas } = draw(image, MAX_EDGE);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.86),
+    );
+    if (!blob) throw new Error("This image could not be read.");
+    const stored: StoredImage = {
+      id: `custom:${crypto.randomUUID()}`,
+      name: file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "My image",
+      blob,
+      tone: toneOf(small.context, small.canvas.width, small.canvas.height),
+    };
+    await withStore("readwrite", (store) => store.put(stored));
+    publish([...wallpapers, present(stored)]);
+    return stored.id;
+  } finally {
+    image.close();
+  }
+}
+
+export async function removeWallpaper(id: string) {
+  await withStore("readwrite", (store) => store.delete(id));
+  const removed = wallpapers.find((wallpaper) => wallpaper.id === id);
+  if (removed) URL.revokeObjectURL(removed.url);
+  publish(wallpapers.filter((wallpaper) => wallpaper.id !== id));
+}
+
+export function useWallpapers(): ReadonlyArray<Wallpaper> {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    () => wallpapers,
+  );
+}
+
+const readThemeBackground = () =>
+  !["", "none"].includes(
+    getComputedStyle(document.documentElement).getPropertyValue("--theme-background-image").trim(),
+  );
+
+/** Whether the active T3 theme ships its own background image. Follows theme changes. */
+export function useThemeBackground(): boolean {
+  return useSyncExternalStore((listener) => {
+    const observer = new MutationObserver(listener);
+    observer.observe(document.documentElement, { attributes: true });
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, readThemeBackground);
+}
+
+/** What Automatic shows with a theme that has no picture of its own. */
+export const AUTOMATIC_FALLBACK = "valley";

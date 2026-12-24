@@ -1,0 +1,288 @@
+// Foyer's own controls, built on native elements.
+// They carry T3's `data-slot` names, so a theme that restyles buttons restyles these too.
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+
+import { ICONS, type IconName } from "./icons";
+
+export type { IconName };
+
+export const isIcon = (name: string): name is IconName => Object.hasOwn(ICONS, name);
+
+export function Icon({ name, size = 16 }: { readonly name: string; readonly size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="lucide fy-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      dangerouslySetInnerHTML={{ __html: ICONS[isIcon(name) ? name : "circle"] }}
+    />
+  );
+}
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  readonly icon?: string;
+  readonly look?: "pill" | "solid" | "quiet";
+}
+
+export function Button({ icon, look = "pill", children, className = "", ...rest }: ButtonProps) {
+  return (
+    <button
+      type="button"
+      data-slot="button"
+      {...rest}
+      className={`fy-button fy-button-${look} ${children === undefined ? "fy-button-icon" : ""} ${className}`}
+    >
+      {icon ? <Icon name={icon} size={15} /> : null}
+      {children}
+    </button>
+  );
+}
+
+export function IconButton({
+  label,
+  icon,
+  ...rest
+}: Omit<ButtonProps, "children" | "icon"> & { readonly label: string; readonly icon: string }) {
+  return <Button look="quiet" {...rest} icon={icon} aria-label={label} title={label} />;
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  readonly checked: boolean;
+  readonly onChange: (next: boolean) => void;
+  readonly label: string;
+  readonly disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      data-slot="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className="fy-switch"
+      onClick={() => onChange(!checked)}
+    >
+      <span />
+    </button>
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  className = "",
+}: {
+  readonly options: ReadonlyArray<{
+    readonly value: T;
+    readonly label: string;
+    readonly disabled?: string;
+  }>;
+  readonly value: T;
+  readonly onChange: (next: T) => void;
+  readonly label: string;
+  readonly className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={`fy-segmented ${className}`}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          disabled={option.disabled !== undefined}
+          title={option.disabled}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A native modal dialog, which traps focus and closes on Escape by itself. */
+export function Dialog({
+  title,
+  onClose,
+  children,
+  wide = false,
+}: {
+  readonly title: string;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+  readonly wide?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      data-slot="dialog-popup"
+      aria-labelledby={titleId}
+      className={`fy-dialog ${wide ? "fy-dialog-wide" : ""}`}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="fy-dialog-body">
+        <header>
+          <h2 id={titleId}>{title}</h2>
+          <IconButton label="Close" icon="close" onClick={onClose} />
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * A button with a panel under it. The panel is in the top layer, so nothing clips it.
+ * The browser pairs the two through `popoverTarget`, so a second click closes the panel.
+ */
+export function Popover({
+  trigger,
+  children,
+  className = "",
+  align = "end",
+}: {
+  readonly trigger: (button: {
+    readonly "aria-expanded": boolean;
+    readonly popoverTarget: string;
+  }) => ReactNode;
+  readonly children: (close: () => void) => ReactNode;
+  readonly className?: string;
+  readonly align?: "start" | "end";
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    const onToggle = (event: Event) => {
+      const opened = (event as ToggleEvent).newState === "open";
+      setOpen(opened);
+      if (!opened) setPlace(null);
+    };
+    element.addEventListener("toggle", onToggle);
+    return () => element.removeEventListener("toggle", onToggle);
+  }, []);
+  useLayoutEffect(() => {
+    const rect = anchor.current?.getBoundingClientRect();
+    if (!open || !panel.current || !rect) return;
+    const width = panel.current.offsetWidth;
+    const wanted = align === "end" ? rect.right - width : rect.left;
+    const below = window.innerHeight - rect.bottom - 16;
+    const above = rect.top - 16;
+    const upward = below < 260 && above > below;
+    setPlace({
+      left: Math.max(8, Math.min(wanted, window.innerWidth - width - 8)),
+      maxHeight: Math.max(160, upward ? above : below),
+      ...(upward ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
+    });
+  }, [open, align]);
+  return (
+    <span ref={anchor} className="fy-popover-anchor">
+      {trigger({ "aria-expanded": open, popoverTarget: id })}
+      <div
+        ref={panel}
+        id={id}
+        popover="auto"
+        data-slot="popover-popup"
+        className={`fy-popover ${className}`}
+        // Clear until it has a place. Hiding it outright would block focus inside it.
+        style={place ?? { opacity: 0 }}
+      >
+        {open ? children(() => panel.current?.hidePopover()) : null}
+      </div>
+    </span>
+  );
+}
+
+export function Empty({ children }: { readonly children: ReactNode }) {
+  return <p className="fy-empty">{children}</p>;
+}
+
+interface ToastEntry {
+  readonly id: number;
+  readonly text: string;
+}
+
+let toasts: ReadonlyArray<ToastEntry> = [];
+let nextToast = 0;
+const toastListeners = new Set<() => void>();
+const publishToasts = (next: ReadonlyArray<ToastEntry>) => {
+  toasts = next;
+  for (const listener of toastListeners) listener();
+};
+
+export function toast(text: string) {
+  const id = nextToast++;
+  publishToasts([...toasts, { id, text }].slice(-3));
+  setTimeout(() => publishToasts(toasts.filter((entry) => entry.id !== id)), 6_000);
+}
+
+export function Toasts() {
+  const shown = useSyncExternalStore(
+    (listener) => {
+      toastListeners.add(listener);
+      return () => {
+        toastListeners.delete(listener);
+      };
+    },
+    () => toasts,
+  );
+  return (
+    <div className="fy-toasts" role="status">
+      {shown.map(({ id, text }) => (
+        <p key={id}>{text}</p>
+      ))}
+    </div>
+  );
+}
+
+/** The current time, refreshed every half minute. */
+export function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}

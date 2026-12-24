@@ -1,0 +1,91 @@
+// Every place Foyer touches T3 Code, in one list.
+// Foyer never edits an upstream file.
+// `foyer check` tests this list against the T3 release being built.
+// A slot or capability that no longer fits is switched off for that build, and the rest still ships.
+
+/** @typedef {{ id: string, module: string, export: string, label: string }} Slot */
+
+/**
+ * One upstream component each.
+ * The build swaps the module for a thin wrapper that renders the original and lets Foyer add to it.
+ * @type {Slot[]}
+ */
+export const SLOTS = [
+  {
+    id: "layout",
+    module: "components/AppSidebarLayout",
+    export: "AppSidebarLayout",
+    label: "App layout",
+  },
+  {
+    id: "sidebarTop",
+    module: "components/sidebar/SidebarThreadHeader",
+    export: "SidebarThreadHeader",
+    label: "Sidebar, under search",
+  },
+  {
+    id: "sidebarBottom",
+    module: "components/sidebar/SidebarChrome",
+    export: "SidebarChromeFooter",
+    label: "Sidebar footer",
+  },
+  {
+    id: "hero",
+    module: "components/chat/DraftHeroHeadline",
+    export: "DraftHeroHeadline",
+    label: "New thread headline",
+  },
+  {
+    id: "header",
+    module: "components/chat/ChatHeader",
+    export: "ChatHeader",
+    label: "Chat header",
+  },
+  {
+    id: "composerBar",
+    module: "components/chat/ComposerControlsBar",
+    export: "ComposerControlsBar",
+    label: "Composer controls",
+  },
+  {
+    id: "composer",
+    module: "components/chat/ChatComposer",
+    export: "ChatComposer",
+    label: "Composer send",
+  },
+];
+
+/**
+ * One file each in src/host, and the only files that import T3's data and actions.
+ * Each has a twin in src/host/stubs that returns empty data and does nothing.
+ */
+export const CAPABILITIES = [
+  { id: "threads", label: "Threads" },
+  { id: "projects", label: "Projects" },
+  { id: "navigation", label: "Navigation and new threads" },
+  { id: "files", label: "Files" },
+  { id: "schedules", label: "Scheduled tasks" },
+  { id: "providers", label: "Agents" },
+  { id: "appearance", label: "Light and dark mode" },
+  { id: "projectIcon", label: "Project icons" },
+  { id: "markdown", label: "Markdown preview" },
+  { id: "artifacts", label: "Thread artifacts" },
+];
+
+/** Attributes in T3's markup that Foyer's stylesheet relies on. */
+export const DOM_HOOKS = [
+  "data-chat-header",
+  "data-workspace-area",
+  "data-chat-composer-overlay",
+  "data-chat-composer-stack",
+  "data-chat-composer-form",
+  "data-chat-column",
+  "data-thread-details-card",
+  'data-slot="composer-host"',
+  'data-slot="composer-shell"',
+  'data-slot="composer-context-strip"',
+  'data-slot="sidebar-inset"',
+  'data-slot="sidebar-wrapper"',
+  'data-slot="sidebar-inner"',
+  'data-slot="sidebar-content"',
+];
