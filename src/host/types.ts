@@ -1,0 +1,151 @@
+// Foyer's own view of T3's data.
+// Features use these types and never see an upstream one.
+import type { ComponentType } from "react";
+
+export type ThreadState =
+  | "approval"
+  | "input"
+  | "plan"
+  | "working"
+  | "failed"
+  | "limited"
+  | "interrupted"
+  | "ready";
+
+export interface ThreadLink {
+  readonly kind: "pull" | "issue";
+  readonly label: string;
+  readonly url: string;
+}
+
+export interface FoyerThread {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly id: string;
+  /** `environment:project`, the key of one checkout on one machine. */
+  readonly projectRef: string;
+  readonly title: string;
+  readonly state: ThreadState;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly completedAt: number | null;
+  readonly workingSince: number | null;
+  /** Finished since the user last opened it. */
+  readonly unread: boolean;
+  readonly settled: boolean;
+  readonly pinned: boolean;
+  readonly snoozed: boolean;
+  readonly startedBy: "user" | "agent" | "system";
+  readonly provider: string;
+  readonly model: string;
+  readonly error: string | null;
+  readonly preview: string;
+  readonly links: ReadonlyArray<ThreadLink>;
+}
+
+export interface FoyerProjectMember {
+  readonly ref: string;
+  readonly environmentId: string;
+  readonly projectId: string;
+  readonly root: string;
+}
+
+export interface FoyerProject {
+  /** Stable across machines when the checkouts share a repository. */
+  readonly key: string;
+  readonly title: string;
+  readonly pinned: boolean;
+  readonly scratch: boolean;
+  readonly updatedAt: number;
+  readonly members: ReadonlyArray<FoyerProjectMember>;
+  readonly webUrl: string;
+  /** Passed back to the icon capability and read nowhere else. */
+  readonly source: unknown;
+}
+
+export interface FoyerSchedule {
+  readonly id: string;
+  readonly environmentId: string;
+  readonly title: string;
+  readonly enabled: boolean;
+  readonly nextRunAt: number | null;
+  readonly lastRunAt: number | null;
+  readonly lastStatus: "never" | "running" | "succeeded" | "failed";
+  readonly lastError: string | null;
+  readonly every: string;
+}
+
+export interface FoyerAgent {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly id: string;
+  readonly name: string;
+  readonly driver: string;
+  readonly ready: boolean;
+  readonly detail: string;
+}
+
+export interface FoyerEntry {
+  readonly path: string;
+  readonly name: string;
+  readonly folder: boolean;
+}
+
+export interface FoyerFile {
+  readonly text: string;
+  readonly exists: boolean;
+  readonly truncated: boolean;
+}
+
+export interface FoyerArtifact {
+  readonly key: string;
+  readonly kind: "file" | "plan" | "page" | "pull" | "issue";
+  readonly label: string;
+  readonly detail: string;
+  readonly url: string;
+}
+
+export interface Loaded<T> {
+  readonly data: T | null;
+  readonly error: string | null;
+  readonly loading: boolean;
+  readonly refresh: () => void;
+}
+
+export type FoyerView =
+  | { readonly page: "project"; readonly key: string }
+  | { readonly page: "loops" }
+  | { readonly page: "vault"; readonly folder: string };
+
+export type StockPage =
+  | "schedules"
+  | "usage"
+  | "pullRequests"
+  | "issues"
+  | "workflows"
+  | "settings"
+  | "providers";
+
+export type NewThreadResult = "opened" | "seeded" | "kept" | "failed";
+
+export interface Navigation {
+  readonly openThread: (environmentId: string, threadId: string) => void;
+  readonly openHome: () => void;
+  readonly openStock: (page: StockPage) => void;
+  readonly openView: (view: FoyerView) => void;
+  readonly closeView: () => void;
+  /** Opens T3's own dialog for adding a project. */
+  readonly addProject: () => void;
+  /** Resolves to `kept` when the project's draft already had text, which stays as it was. */
+  readonly newThread: (project: FoyerProjectMember, prompt?: string) => Promise<NewThreadResult>;
+}
+
+export interface Location {
+  readonly view: FoyerView | null;
+  readonly path: string;
+}
+
+export type ProjectIconComponent = ComponentType<{
+  readonly project: FoyerProject;
+  readonly size: number;
+}>;

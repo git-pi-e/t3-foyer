@@ -1,0 +1,1969 @@
+/* Every colour comes from the active T3 theme's own variables. */
+/* The only fixed values are fallbacks for a variable that a future T3 might drop. */
+
+:root {
+  --fy-opacity: 62%;
+  --fy-blur: 22px;
+  --fy-radius: 18px;
+  --fy-dim: 18%;
+  --fy-wall-blur: 0px;
+  --fy-primary: var(--primary, #3b82f6);
+  --fy-good: var(--success, #10b981);
+  --fy-warn: var(--warning, #f59e0b);
+  --fy-bad: var(--destructive, #ef4444);
+  --fy-ask: var(--fy-primary);
+  --fy-page-fg: var(--foreground, #18181b);
+  --fy-page-muted: var(--muted-foreground, #71717a);
+  --fy-fg: var(--foreground, #18181b);
+  --fy-muted: var(--muted-foreground, #71717a);
+  --fy-base: var(--card, #ffffff);
+  --fy-line: color-mix(in oklab, var(--fy-fg) 13%, transparent);
+  --fy-soft: color-mix(in oklab, var(--fy-fg) 7%, transparent);
+  --fy-lift: var(--fy-fg);
+}
+
+/* Theme glass can sit on artwork of either brightness, so it is more solid than the setting says. */
+/* Some themes keep muted text right at the limit, so small text here leans a little to the main colour. */
+:root[data-foyer-tone="theme"] {
+  --fy-glass: min(100%, calc(var(--fy-opacity) + 22%));
+  --fy-muted: color-mix(in oklab, var(--muted-foreground, #71717a) 82%, var(--fy-fg));
+}
+
+/* Glass that is always dark or always light still leans toward the theme's accent. */
+:root[data-foyer-tone="dark"] :is(.fy-below, .fy-page, .fy-hero, .fy-on-wall) {
+  --fy-fg: color-mix(in oklab, white 96%, var(--fy-primary));
+  --fy-muted: color-mix(in oklab, var(--fy-fg) 74%, transparent);
+  --fy-base: color-mix(in oklab, black 80%, var(--fy-primary));
+  --fy-line: color-mix(in oklab, white 17%, transparent);
+  --fy-soft: color-mix(in oklab, white 11%, transparent);
+  --fy-lift: white;
+}
+
+:root[data-foyer-tone="light"] :is(.fy-below, .fy-page, .fy-hero, .fy-on-wall) {
+  --fy-fg: color-mix(in oklab, black 86%, var(--fy-primary));
+  --fy-muted: color-mix(in oklab, var(--fy-fg) 72%, transparent);
+  --fy-base: color-mix(in oklab, white 92%, var(--fy-primary));
+  --fy-line: color-mix(in oklab, black 12%, transparent);
+  --fy-soft: color-mix(in oklab, black 6%, transparent);
+  --fy-lift: black;
+}
+
+/* Text that sits on the wallpaper itself takes the same tone as the glass. */
+:root[data-foyer-tone]:not([data-foyer-tone="theme"]) [data-foyer-wall] :is(.fy-hero, .fy-below),
+:root[data-foyer-tone]:not([data-foyer-tone="theme"]) .fy-page[data-foyer-wall] {
+  --fy-page-fg: var(--fy-fg);
+  --fy-page-muted: color-mix(in oklab, var(--fy-fg) 90%, transparent);
+}
+
+.fy-icon {
+  flex: none;
+}
+
+[hidden].fy-header-controls {
+  display: none;
+}
+
+/* Controls */
+
+.fy-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.fy-button-pill {
+  border-color: var(--fy-line);
+  background: var(--fy-soft);
+}
+
+.fy-button-solid {
+  background: var(--fy-primary);
+  color: var(--primary-foreground, white);
+}
+
+.fy-button-icon {
+  width: 2rem;
+  padding: 0;
+}
+
+.fy-button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--fy-lift) 16%, transparent);
+}
+
+.fy-button-solid:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--fy-primary) 88%, var(--fy-lift));
+}
+
+.fy-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.fy-button[aria-pressed="true"] {
+  background: var(--fy-soft);
+  color: var(--fy-primary);
+}
+
+:is(.fy-below, .fy-page, .fy-hero, .fy-popover, .fy-dialog, .fy-sidebar-top, .fy-sidebar-bottom, .fy-header-controls, .fy-segmented)
+  :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ring, var(--fy-primary));
+  outline-offset: 1px;
+}
+
+.fy-switch {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fy-fg) 22%, transparent);
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.fy-switch > span {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  transition: transform 140ms ease-out;
+}
+
+.fy-switch[aria-checked="true"] {
+  background: var(--fy-primary);
+}
+
+.fy-switch[aria-checked="true"] > span {
+  transform: translateX(0.875rem);
+}
+
+.fy-switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.fy-segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 0.1875rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground, black) 8%, transparent);
+}
+
+.fy-segmented button {
+  min-height: 1.625rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  color: color-mix(in oklab, var(--foreground, black) 82%, transparent);
+  font-size: 0.75rem;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fy-segmented button:hover:not(:disabled) {
+  color: var(--foreground, inherit);
+}
+
+.fy-segmented button[aria-pressed="true"] {
+  background: var(--popover, white);
+  color: var(--foreground, inherit);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+}
+
+/* Dark themes often use black for popovers, which would sink into the track. */
+:root.dark :is(.fy-segmented, .fy-categories) button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--foreground, white) 20%, var(--popover, black));
+  color: var(--foreground, white);
+}
+
+.fy-segmented button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fy-modes {
+  margin-inline-end: 0.25rem;
+}
+
+/* A narrow composer has no room for three labels, so it gets a plain menu. */
+select.fy-modes {
+  flex: none;
+  height: 1.75rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground, black) 8%, transparent);
+  color: var(--foreground, inherit);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+select.fy-modes option {
+  background: var(--popover, white);
+  color: var(--popover-foreground, black);
+}
+
+.fy-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding-inline: 0.35rem;
+  border-radius: 999px;
+  background: var(--fy-fg);
+  color: var(--fy-base);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.fy-tag {
+  display: inline-block;
+  margin-inline-end: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--fy-soft);
+  color: var(--fy-fg);
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+[data-severity="good"] {
+  --fy-hue: var(--fy-good);
+}
+
+[data-severity="ask"] {
+  --fy-hue: var(--fy-ask);
+}
+
+[data-severity="warn"] {
+  --fy-hue: var(--fy-warn);
+}
+
+[data-severity="bad"] {
+  --fy-hue: var(--fy-bad);
+}
+
+.fy-tag[data-severity] {
+  background: color-mix(in oklab, var(--fy-hue) 24%, transparent);
+  color: color-mix(in oklab, var(--fy-hue) 32%, var(--fy-fg));
+}
+
+.fy-badge-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--fy-hue) 30%, transparent);
+  color: color-mix(in oklab, var(--fy-hue) 50%, var(--fy-fg));
+}
+
+.fy-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.45rem;
+  border-radius: 999px;
+  background: var(--fy-hue);
+}
+
+.fy-good {
+  color: color-mix(in oklab, var(--fy-good) 42%, var(--fy-fg));
+}
+
+.fy-faint,
+.fy-empty {
+  color: var(--fy-muted);
+  font-size: 0.8125rem;
+}
+
+.fy-empty {
+  padding-block: 0.6rem;
+}
+
+.fy-link,
+.fy-more {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--fy-line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fy-more {
+  align-self: start;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.foyer-project-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+}
+
+.foyer-project-icon > * {
+  width: 100%;
+  height: 100%;
+}
+
+.foyer-monogram {
+  border-radius: 25%;
+  background: var(--fy-soft);
+  font-size: 0.625rem;
+  font-weight: 650;
+}
+
+.foyer-plain {
+  overflow: auto;
+  padding: 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--code-background, var(--muted, rgb(0 0 0 / 5%)));
+  color: var(--code-foreground, inherit);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Popovers, dialogs and toasts follow the theme's own popover colours. */
+
+.fy-popover-anchor {
+  display: inline-flex;
+}
+
+.fy-popover,
+.fy-dialog {
+  --fy-fg: var(--popover-foreground, var(--foreground, #18181b));
+  --fy-muted: var(--muted-foreground, #71717a);
+  --fy-base: var(--popover, white);
+  --fy-line: var(--border, color-mix(in oklab, var(--fy-fg) 13%, transparent));
+  --fy-soft: color-mix(in oklab, var(--fy-fg) 7%, transparent);
+  --fy-lift: var(--fy-fg);
+  border: 1px solid var(--fy-line);
+  background: var(--fy-base);
+  color: var(--fy-fg);
+}
+
+.fy-popover {
+  position: fixed;
+  inset: auto;
+  width: min(23rem, calc(100vw - 1rem));
+  margin: 0;
+  padding: 0.9rem;
+  overflow: auto;
+  border-radius: min(var(--fy-radius), 1.1rem);
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 38%);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.fy-popover > h2 {
+  margin-bottom: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+
+.fy-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: min(46rem, calc(100dvh - 3rem));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: min(calc(var(--fy-radius) + 0.15rem), 1.4rem);
+  box-shadow: 0 30px 90px -20px rgb(0 0 0 / 55%);
+  font-size: 0.875rem;
+}
+
+.fy-dialog-wide {
+  width: min(58rem, calc(100vw - 2rem));
+}
+
+/* One height for every tab, so the dialog does not jump. */
+.fy-dialog:has(.fy-settings) {
+  height: min(46rem, calc(100dvh - 3rem));
+}
+
+.fy-dialog::backdrop {
+  background: rgb(0 0 0 / 42%);
+}
+
+.fy-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: inherit;
+  padding: 1.1rem 1.25rem 1.25rem;
+  overflow: auto;
+}
+
+.fy-dialog-body > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fy-dialog-body > header h2 {
+  font-size: 1.0625rem;
+  font-weight: 640;
+}
+
+.fy-toasts {
+  position: fixed;
+  z-index: 200;
+  right: 1rem;
+  bottom: 1rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 24rem;
+  pointer-events: none;
+}
+
+.fy-toasts p {
+  padding: 0.7rem 0.95rem;
+  border: 1px solid var(--border, transparent);
+  border-radius: 0.8rem;
+  background: var(--popover, white);
+  color: var(--popover-foreground, inherit);
+  box-shadow: 0 10px 30px -8px rgb(0 0 0 / 35%);
+  font-size: 0.8125rem;
+}
+
+.fy-form {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.6rem;
+}
+
+.fy-form label {
+  font-weight: 600;
+}
+
+:is(.fy-form, .fy-dialog, .fy-details) :is(input:not([type="checkbox"], [type="range"]), select, textarea) {
+  width: 100%;
+  min-height: 2.125rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--fy-line);
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--fy-fg) 4%, transparent);
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+:is(.fy-form, .fy-dialog, .fy-details) select option {
+  background: var(--popover, white);
+  color: var(--popover-foreground, black);
+}
+
+.fy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Wallpaper */
+
+.fy-wall {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The layer is added last in T3's main area, so it needs to sit under everything there. */
+main[data-foyer-wall] {
+  isolation: isolate;
+}
+
+main[data-foyer-wall] > .fy-wall {
+  z-index: -1;
+}
+
+.fy-wall > :is(img, svg, .fy-theme-background) {
+  position: absolute;
+  inset: calc(var(--fy-wall-blur) * -2);
+  width: calc(100% + var(--fy-wall-blur) * 4);
+  height: calc(100% + var(--fy-wall-blur) * 4);
+  max-width: none;
+  object-fit: cover;
+  filter: blur(var(--fy-wall-blur));
+  animation: fy-appear 320ms ease-out;
+}
+
+@keyframes fy-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.fy-wall-veil {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--background, white) var(--fy-dim), transparent);
+}
+
+/* A theme's picture was drawn for its own layout, so it needs more cover behind Foyer's text. */
+.fy-wall:has(.fy-theme-background) .fy-wall-veil {
+  background: color-mix(in oklab, var(--background, white) calc(var(--fy-dim) + 46%), transparent);
+}
+
+/* Some themes paint a picture behind the chat. A wallpaper chosen in Foyer replaces it. */
+main[data-foyer-wall] [data-workspace-area="conversation"]:is(*)::before,
+main[data-foyer-wall] [data-workspace-area="conversation"]:is(*)::after {
+  display: none !important;
+}
+
+:root[data-foyer-tone="dark"] .fy-wall-veil {
+  background: linear-gradient(
+    color-mix(in oklab, black calc(var(--fy-dim) + 16%), transparent),
+    color-mix(in oklab, black var(--fy-dim), transparent) 45%
+  );
+}
+
+:root[data-foyer-tone="light"] .fy-wall-veil {
+  background: linear-gradient(
+    color-mix(in oklab, white calc(var(--fy-dim) + 24%), transparent),
+    color-mix(in oklab, white var(--fy-dim), transparent) 60%
+  );
+}
+
+.fy-theme-background {
+  background: var(--theme-background-image) center / cover no-repeat;
+}
+
+.fy-ridgeline {
+  background: linear-gradient(
+    color-mix(in oklab, var(--background, white) 76%, var(--fy-primary)),
+    var(--background, white) 62%
+  );
+}
+
+.fy-ridgeline circle {
+  fill: color-mix(in oklab, var(--background, white) 45%, var(--fy-warn));
+  opacity: 0.75;
+}
+
+.fy-ridgeline path {
+  fill: color-mix(in oklab, var(--background, white) 80%, var(--fy-primary));
+}
+
+.fy-ridgeline path[data-depth="1"] {
+  fill: color-mix(in oklab, var(--background, white) 68%, var(--fy-primary));
+}
+
+.fy-ridgeline path[data-depth="2"] {
+  fill: color-mix(in oklab, var(--background, white) 55%, var(--fy-primary));
+}
+
+.fy-ridgeline path[data-depth="3"] {
+  fill: color-mix(in oklab, var(--background, white) 42%, var(--fy-primary));
+}
+
+.fy-contour {
+  background: var(--background, white);
+}
+
+.fy-contour path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--fy-primary) 24%, transparent);
+  stroke-width: 0.8;
+}
+
+.fy-contour path[data-major="true"] {
+  stroke: color-mix(in oklab, var(--fy-primary) 46%, transparent);
+  stroke-width: 1.3;
+}
+
+.fy-thumb {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.fy-thumb > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* T3's own layers go clear, so the wallpaper behind them shows. */
+main[data-foyer-wall],
+main[data-foyer-wall] :is([data-chat-header], [data-workspace-area="conversation"]),
+main[data-foyer-wall] :has(> [data-chat-column]) {
+  background: transparent !important;
+}
+
+/* Chats keep the theme's own text colours, so the theme's background covers most of the image. */
+:root[data-foyer-tone] main[data-foyer-wall="chat"] .fy-wall-veil {
+  background: color-mix(in oklab, var(--background, white) calc(78% + var(--fy-dim) / 5), transparent);
+}
+
+:root[data-foyer-tone="dark"]
+  main[data-foyer-wall="home"]
+  :is([data-chat-header], [data-slot="composer-context-strip"]) {
+  --foreground: white;
+  --contrast-foreground: white;
+  --muted-foreground: rgb(255 255 255 / 88%);
+  --contrast-muted-foreground: rgb(255 255 255 / 88%);
+  color: white;
+}
+
+:root[data-foyer-tone="light"]
+  main[data-foyer-wall="home"]
+  :is([data-chat-header], [data-slot="composer-context-strip"]) {
+  --foreground: #111318;
+  --contrast-foreground: #111318;
+  --muted-foreground: rgb(17 19 24 / 88%);
+  --contrast-muted-foreground: rgb(17 19 24 / 88%);
+  color: #111318;
+}
+
+/* The header gets a band of its tone, because a bright sky often sits right behind it. */
+:root[data-foyer-tone="dark"] main[data-foyer-wall="home"] [data-chat-header],
+:root[data-foyer-tone="dark"] .fy-page[data-foyer-wall] .fy-page-header {
+  background: linear-gradient(rgb(0 0 0 / 58%), rgb(0 0 0 / 42%)) !important;
+}
+
+:root[data-foyer-tone="light"] main[data-foyer-wall="home"] [data-chat-header],
+:root[data-foyer-tone="light"] .fy-page[data-foyer-wall] .fy-page-header {
+  background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 46%)) !important;
+}
+
+/* Themes colour T3's own header buttons through these, so they follow the band as well. */
+:root[data-foyer-tone="dark"] main[data-foyer-wall="home"] [data-chat-header] {
+  --toolbar-background: black;
+  --toolbar-foreground: white;
+  --contrast-toolbar-foreground: white;
+  --toolbar-control: rgb(255 255 255 / 13%);
+  --toolbar-control-hover: rgb(255 255 255 / 22%);
+  --toolbar-control-foreground: white;
+  --contrast-toolbar-control-foreground: white;
+  --accent: rgb(255 255 255 / 22%);
+  --contrast-accent: rgb(255 255 255 / 22%);
+  --accent-foreground: white;
+  --contrast-accent-foreground: white;
+}
+
+:root[data-foyer-tone="light"] main[data-foyer-wall="home"] [data-chat-header] {
+  --toolbar-background: white;
+  --toolbar-foreground: #111318;
+  --contrast-toolbar-foreground: #111318;
+  --toolbar-control: rgb(0 0 0 / 8%);
+  --toolbar-control-hover: rgb(0 0 0 / 14%);
+  --toolbar-control-foreground: #111318;
+  --contrast-toolbar-control-foreground: #111318;
+  --accent: rgb(0 0 0 / 14%);
+  --contrast-accent: rgb(0 0 0 / 14%);
+  --accent-foreground: #111318;
+  --contrast-accent-foreground: #111318;
+}
+
+/* Header controls */
+
+.fy-header-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline: -4.5rem 6.75rem;
+}
+
+.fy-header-controls[data-panel="true"] {
+  margin-inline: -1.5rem 2.5rem;
+}
+
+.fy-page-header .fy-header-controls {
+  margin-inline: auto 0;
+}
+
+[data-chat-header] .fy-header-controls {
+  --fy-fg: var(--foreground, inherit);
+  --fy-line: color-mix(in oklab, var(--foreground, black) 16%, transparent);
+  --fy-soft: color-mix(in oklab, var(--foreground, black) 8%, transparent);
+  --fy-lift: var(--foreground, black);
+}
+
+.fy-header-pill em {
+  min-width: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fy-lift) 18%, transparent);
+  font-size: 0.6875rem;
+  font-style: normal;
+  text-align: center;
+}
+
+.fy-header-controls[data-room="icons"] .fy-header-pill > span {
+  display: none;
+}
+
+.fy-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  height: 2.25rem;
+  padding-inline: 0.3rem;
+  border-radius: 999px;
+  background: var(--fy-soft);
+}
+
+.fy-switcher > button:not(.fy-button) {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 140ms ease-out;
+}
+
+.fy-switcher > button:not(.fy-button):hover {
+  transform: scale(1.1);
+}
+
+.fy-switcher > button:not(.fy-button)[aria-pressed="true"] {
+  outline: 2px solid currentcolor;
+  outline-offset: 1px;
+}
+
+.fy-switcher .fy-button {
+  width: 1.625rem;
+  min-height: 1.625rem;
+}
+
+/* Home */
+
+[data-chat-composer-overlay][data-foyer-home] {
+  overflow: hidden auto;
+  pointer-events: auto;
+  scrollbar-gutter: stable both-edges;
+}
+
+[data-chat-composer-overlay][data-foyer-home]::before {
+  flex: none;
+  flex-basis: clamp(12.5rem, 25vh, 16rem) !important;
+}
+
+:root[data-foyer-hide-details] main:has([data-foyer-home]) [data-thread-details-card] {
+  display: none;
+}
+
+.fy-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--fy-page-fg);
+  text-align: center;
+}
+
+.fy-hero > h1 {
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+/* A soft patch behind the greeting keeps it readable on any picture, including the user's own. */
+[data-foyer-wall] .fy-hero {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-foyer-wall] .fy-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -8rem -16rem -6rem;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--fy-base) 62%, transparent),
+    color-mix(in oklab, var(--fy-base) 54%, transparent) 45%,
+    color-mix(in oklab, var(--fy-base) 22%, transparent) 75%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+[data-foyer-wall] .fy-hero > h1 {
+  text-shadow: 0 1px 18px color-mix(in oklab, var(--fy-base) 45%, transparent);
+}
+
+.fy-subtitle {
+  margin-top: 0.5rem;
+  color: var(--fy-page-muted);
+  font-size: 1rem;
+}
+
+/* T3's project picker becomes one small line while the greeting takes the headline. */
+.fy-hero[data-greeting="true"] .fy-hero-picker {
+  --foreground: var(--fy-page-fg);
+  --contrast-foreground: var(--fy-page-fg);
+  --muted-foreground: var(--fy-page-muted);
+  --contrast-muted-foreground: var(--fy-page-muted);
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.fy-hero[data-greeting="true"] .fy-hero-picker > div {
+  flex-flow: row wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 0.6rem;
+}
+
+.fy-hero[data-greeting="true"] .fy-hero-picker > div > * {
+  width: auto;
+  margin-top: 0;
+}
+
+.fy-hero[data-greeting="true"] .fy-hero-picker :is(h1, h1 span, h1 button, p) {
+  font-size: 0.8125rem !important;
+  letter-spacing: 0 !important;
+}
+
+.fy-hero[data-greeting="true"] .fy-hero-picker h1 {
+  flex-direction: row;
+  gap: 0.3rem;
+}
+
+.fy-below {
+  flex: none;
+  padding: 1.25rem clamp(1rem, 3vw, 2rem) 2.5rem;
+  container-type: inline-size;
+}
+
+.fy-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  max-width: 78rem;
+  margin-inline: auto;
+}
+
+.fy-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.fy-strip-end {
+  margin-inline-start: auto;
+}
+
+.fy-pill,
+.fy-card,
+.fy-sheet {
+  border: 1px solid var(--fy-line);
+  background: color-mix(in oklab, var(--fy-base) var(--fy-glass, var(--fy-opacity)), transparent);
+  color: var(--fy-fg);
+  backdrop-filter: blur(var(--fy-blur)) saturate(1.25);
+}
+
+.fy-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.375rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
+.fy-ask button {
+  display: grid;
+  place-items: center;
+  min-height: 1.875rem;
+  padding-inline: 0.75rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.fy-ask .fy-popover button {
+  display: inline-flex;
+}
+
+.fy-ask > * > button:hover,
+.fy-insight:hover {
+  background-color: color-mix(in oklab, var(--fy-lift) 14%, var(--fy-base));
+}
+
+.fy-insight {
+  max-width: min(34rem, 100%);
+  padding: 0.45rem 0.9rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--fy-columns, 1), minmax(0, 1fr));
+  align-items: start;
+  gap: 0.9rem;
+}
+
+.fy-column {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+@container (min-width: 40rem) {
+  .fy-cards:is([data-columns="2"], [data-columns="3"]) {
+    --fy-columns: 2;
+  }
+}
+
+@container (min-width: 62rem) {
+  .fy-cards[data-columns="3"] {
+    --fy-columns: 3;
+  }
+}
+
+.fy-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border-radius: var(--fy-radius);
+}
+
+.fy-card > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.1rem 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.fy-card > header > p {
+  grid-column: 1 / -1;
+}
+
+.fy-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.fy-card h2 .fy-dot {
+  margin: 0;
+}
+
+.fy-card > header p,
+.fy-aside {
+  color: var(--fy-muted);
+  font-size: 0.8125rem;
+}
+
+.fy-aside {
+  text-align: end;
+}
+
+.fy-rows > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.7rem;
+  border-top: 1px solid var(--fy-line);
+}
+
+.fy-row-text {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-width: 0;
+  color: inherit;
+  text-align: start;
+}
+
+.fy-row-text > strong {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-row-text > span {
+  overflow-wrap: anywhere;
+  color: var(--fy-muted);
+  font-size: 0.8125rem;
+}
+
+.fy-project-row {
+  align-items: start !important;
+}
+
+button.fy-row-text:not(:disabled) {
+  cursor: pointer;
+}
+
+button.fy-row-text:not(:disabled):hover > strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fy-running {
+  margin-top: 0.15rem;
+  border-top: 1px solid var(--fy-line);
+}
+
+.fy-running button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding-top: 0.7rem;
+  font-size: 0.8125rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-running strong {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-running button > span:last-child {
+  color: var(--fy-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fy-bars {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.fy-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.fy-bars li > :first-child {
+  overflow: hidden;
+  color: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-bars li > button {
+  cursor: pointer;
+}
+
+.fy-bars strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.fy-bar {
+  grid-column: 1 / -1;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fy-soft);
+}
+
+.fy-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--fy-primary) 72%, var(--fy-fg)),
+    color-mix(in oklab, var(--chart-2, var(--fy-good)) 72%, var(--fy-fg))
+  );
+}
+
+.fy-trends > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem minmax(4.5rem, auto);
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.65rem;
+  border-top: 1px solid var(--fy-line);
+}
+
+.fy-trends .fy-tag {
+  margin-inline: 0.4rem 0;
+}
+
+.fy-trends svg {
+  width: 100%;
+  height: 1.75rem;
+  overflow: visible;
+}
+
+.fy-trends path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--fy-primary) 62%, var(--fy-fg));
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.fy-trend-value {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.fy-trend-value > span {
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+}
+
+.fy-notes {
+  min-height: 9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--fy-line);
+  border-radius: calc(var(--fy-radius) * 0.6);
+  background: var(--fy-soft);
+  color: inherit;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+.fy-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding-bottom: 0.75rem;
+  color: color-mix(in oklab, var(--fy-warn) 55%, var(--fy-fg));
+  font-size: 0.8125rem;
+}
+
+/* Composer */
+
+:root[data-foyer-composer-glass] main[data-foyer-wall="home"] [data-slot="composer-host"]::before {
+  background: color-mix(in oklab, var(--card, white) 68%, transparent) !important;
+  backdrop-filter: blur(var(--fy-blur)) saturate(1.35) !important;
+}
+
+/* The row under the composer becomes a small tray, because it would vanish on a busy picture. */
+main[data-foyer-wall="home"] [data-slot="composer-shell"]::before {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
+  padding-bottom: 0.4rem;
+  border-radius: 0 0 1rem 1rem;
+  background: color-mix(in oklab, var(--background, white) 72%, transparent) !important;
+}
+
+:root[data-foyer-tone="dark"] main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
+  background: rgb(0 0 0 / 52%) !important;
+}
+
+:root[data-foyer-tone="light"] main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
+  background: rgb(255 255 255 / 66%) !important;
+}
+
+:root[data-foyer-composer-accent] [data-chat-composer-form] {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--fy-bad) 9%, transparent),
+    color-mix(in oklab, var(--fy-warn) 9%, transparent) 30%,
+    color-mix(in oklab, var(--fy-good) 9%, transparent) 55%,
+    color-mix(in oklab, var(--fy-primary) 13%, transparent)
+  );
+  background-position: bottom;
+  background-size: 100% 2.9rem;
+  background-repeat: no-repeat;
+  border-radius: inherit;
+}
+
+/* Sidebar */
+
+/* T3 draws its paper grain through the same property, so the grain stays as the first layer. */
+:root[data-foyer-aurora] [data-slot="sidebar-inner"] {
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-size:
+    var(--surface-grain-size, auto),
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  background-image:
+    var(--surface-grain, none),
+    radial-gradient(120% 34% at 0% 0%, color-mix(in oklab, var(--info, var(--fy-primary)) 17%, transparent), transparent),
+    radial-gradient(110% 38% at 100% 20%, color-mix(in oklab, var(--fy-primary) 19%, transparent), transparent),
+    radial-gradient(130% 36% at 20% 62%, color-mix(in oklab, var(--fy-bad) 10%, transparent), transparent),
+    radial-gradient(120% 30% at 60% 100%, color-mix(in oklab, var(--fy-good) 15%, transparent), transparent);
+}
+
+.fy-sidebar-top,
+.fy-sidebar-bottom {
+  --fy-fg: var(--sidebar-foreground, var(--foreground, #18181b));
+  --fy-muted: var(--sidebar-muted-foreground, var(--muted-foreground, #71717a));
+  --fy-base: var(--sidebar, white);
+  --fy-line: var(--sidebar-border, var(--border, rgb(0 0 0 / 10%)));
+  --fy-soft: color-mix(in oklab, var(--fy-fg) 7%, transparent);
+  --fy-lift: var(--fy-fg);
+  display: grid;
+  gap: 0.6rem;
+  color: var(--fy-fg);
+}
+
+.fy-sidebar-top {
+  margin-top: 0.35rem;
+}
+
+.fy-sidebar-top:empty {
+  display: none;
+}
+
+.fy-sidebar-bottom {
+  padding: 0.35rem var(--sidebar-content-inset, 0.5rem) 0;
+  border-top: 1px solid var(--fy-line);
+}
+
+.fy-nav {
+  display: grid;
+  gap: 1px;
+}
+
+.fy-nav-item,
+.fy-thread-link,
+.fy-category-projects > button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 520;
+  text-align: start;
+  cursor: pointer;
+}
+
+:is(.fy-nav-item, .fy-thread-link, .fy-category-projects > button) > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.fy-nav-item, .fy-thread-link, .fy-category-projects > button):hover {
+  background: var(--sidebar-row-hover, var(--fy-soft));
+}
+
+:is(.fy-nav-item, .fy-category-projects > button)[aria-current="page"] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--fy-primary) 22%, transparent),
+    color-mix(in oklab, var(--fy-primary) 10%, transparent)
+  );
+}
+
+.fy-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  gap: 2px;
+  padding: 0.2rem;
+  border-radius: 0.65rem;
+  background: var(--fy-soft);
+}
+
+.fy-categories button {
+  min-height: 1.75rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  color: var(--fy-fg);
+  font-size: 0.75rem;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fy-categories button:hover {
+  color: var(--fy-fg);
+}
+
+.fy-categories button[aria-pressed="true"] {
+  background: var(--popover, white);
+  color: var(--popover-foreground, inherit);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}
+
+.fy-category-projects {
+  display: grid;
+  gap: 2px;
+  max-height: calc(100dvh - 27rem);
+  min-height: 8rem;
+  overflow-y: auto;
+}
+
+.fy-category-projects h3 {
+  padding: 0.35rem 0.55rem;
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+  font-weight: 560;
+}
+
+.fy-category-projects > .fy-empty,
+.fy-disclosure > .fy-empty {
+  padding-inline: 0.55rem;
+}
+
+/* A category shows its projects in place of T3's thread list. */
+:root[data-foyer-projects] [data-slot="sidebar-content"] {
+  display: none;
+}
+
+.fy-disclosure summary {
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.fy-disclosure[open] {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.fy-thread-link time,
+.fy-thread-link small {
+  color: var(--fy-muted);
+  font-size: 0.6875rem;
+}
+
+.fy-thread-link small {
+  display: block;
+}
+
+.fy-thread-link .fy-icon {
+  display: inline;
+  margin-inline-end: 0.4rem;
+  vertical-align: -2px;
+}
+
+.fy-status {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.fy-status > :first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 1.875rem;
+  padding-inline: 0.55rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 560;
+}
+
+.fy-status > button:first-child:not(:disabled) {
+  cursor: pointer;
+}
+
+.fy-status > button:first-child:not(:disabled):hover {
+  background: var(--sidebar-row-hover, var(--fy-soft));
+}
+
+.fy-status strong {
+  margin-inline-start: auto;
+  padding-inline-start: 0.5rem;
+  white-space: nowrap;
+  color: color-mix(in oklab, var(--fy-primary) 38%, var(--fy-fg));
+  font-weight: 600;
+}
+
+/* Foyer's pages */
+
+:root[data-foyer-page] main[data-slot="sidebar-inset"] {
+  display: none;
+}
+
+.fy-page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--background, white);
+  color: var(--fy-page-fg);
+  isolation: isolate;
+}
+
+.fy-page-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1rem;
+  height: var(--workspace-topbar-height, 52px);
+  padding-inline: 1.25rem;
+  -webkit-app-region: drag;
+}
+
+/* Electron inherits the drag region, which would make panels in the header ignore clicks. */
+.fy-page-header > * {
+  -webkit-app-region: initial;
+}
+
+.fy-page-header :is(button, a, input),
+.fy-popover,
+.fy-dialog {
+  -webkit-app-region: no-drag;
+}
+
+[data-sidebar-state="collapsed"] .fy-page-header {
+  padding-inline-start: var(--workspace-titlebar-content-left, 5rem);
+}
+
+.fy-page-header > p {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-page-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(1rem, 3vw, 2.25rem);
+  overflow-y: auto;
+  container-type: inline-size;
+}
+
+.fy-sheet {
+  width: 100%;
+  max-width: 72rem;
+  margin: auto;
+  border-radius: var(--fy-radius);
+}
+
+.fy-sheet-narrow {
+  max-width: 30rem;
+  padding: 1.5rem;
+}
+
+.fy-sheet > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid var(--fy-line);
+}
+
+.fy-sheet h1 {
+  font-size: 1.125rem;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.fy-spacer {
+  flex: 1;
+}
+
+.fy-sheet-columns {
+  display: grid;
+}
+
+.fy-sheet-columns > div {
+  min-width: 0;
+  padding: 1.1rem 1.25rem 1.35rem;
+}
+
+.fy-sheet-columns > div + div {
+  border-top: 1px solid var(--fy-line);
+}
+
+@container (min-width: 54rem) {
+  .fy-sheet-columns {
+    grid-template-columns: 1.15fr 1.25fr 1fr;
+  }
+
+  .fy-sheet-columns > div + div {
+    border-top: 0;
+    border-inline-start: 1px solid var(--fy-line);
+  }
+}
+
+.fy-sheet h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fy-step {
+  margin-bottom: 0.9rem;
+  font-size: 1.3125rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.fy-step ~ .fy-faint {
+  margin-top: 0.7rem;
+}
+
+.fy-conversations li + li {
+  border-top: 1px solid var(--fy-line);
+}
+
+.fy-conversations button {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-conversations button:hover {
+  background: var(--fy-soft);
+}
+
+.fy-conversations span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-conversations time {
+  color: var(--fy-muted);
+  font-size: 0.8125rem;
+}
+
+.fy-files :is(a, button, div) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.125rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+}
+
+.fy-files :is(a, button):hover {
+  background: var(--fy-soft);
+  cursor: pointer;
+}
+
+.fy-files :is(a, button) > span:not(.fy-row-text) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.9rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--fy-line);
+}
+
+.fy-details label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+}
+
+.fy-details :is(input, select) {
+  color: var(--fy-fg) !important;
+}
+
+.fy-loop-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  align-items: start;
+  gap: 0.9rem;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.fy-vault {
+  max-width: 44rem;
+  margin-block: 0 auto;
+  padding-bottom: 0.75rem;
+}
+
+.fy-vault > .fy-empty {
+  padding-inline: 1.25rem;
+}
+
+.fy-tree {
+  padding: 0.4rem 0.6rem 0;
+}
+
+.fy-tree .fy-tree {
+  margin-inline-start: 0.95rem;
+  padding: 0 0 0 0.5rem;
+  border-inline-start: 1px solid var(--fy-line);
+}
+
+.fy-tree button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 1.75rem;
+  padding-inline: 0.35rem;
+  border-radius: 0.4rem;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-tree button:hover,
+.fy-tree button[data-projects] {
+  background: var(--fy-soft);
+}
+
+.fy-tree-arrow {
+  display: grid;
+  width: 0.9rem;
+}
+
+/* Settings */
+
+.fy-settings {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+  .fy-settings {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+  }
+
+  .fy-settings [role="tablist"] {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+}
+
+.fy-settings [role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 2rem;
+  padding-inline: 0.6rem;
+  border-radius: 0.5rem;
+  color: var(--fy-muted);
+  font-size: 0.8125rem;
+  font-weight: 540;
+  cursor: pointer;
+}
+
+.fy-settings [role="tab"]:hover {
+  background: var(--fy-soft);
+}
+
+.fy-settings [role="tab"][aria-selected="true"] {
+  background: var(--fy-soft);
+  color: var(--fy-fg);
+}
+
+.fy-settings-panel {
+  min-width: 0;
+  min-height: 28rem;
+}
+
+.fy-settings-panel h3 {
+  margin: 1.35rem 0 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 640;
+}
+
+.fy-settings-panel > h3:first-child {
+  margin-top: 0;
+}
+
+.fy-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.6rem;
+  border-bottom: 1px solid var(--fy-line);
+}
+
+.fy-setting > :is(div, label):first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.fy-setting strong {
+  font-size: 0.8125rem;
+  font-weight: 580;
+}
+
+.fy-setting :is(div, label) > strong + span {
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.fy-setting-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.fy-setting > select {
+  width: 11rem !important;
+}
+
+.fy-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fy-slider input {
+  width: 10rem;
+  accent-color: var(--fy-primary);
+}
+
+.fy-slider output {
+  min-width: 3rem;
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.fy-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.5rem;
+}
+
+.fy-presets button {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--fy-line);
+  border-radius: 0.7rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-presets button:hover {
+  background: var(--fy-soft);
+}
+
+.fy-presets button[aria-pressed="true"] {
+  border-color: var(--fy-primary);
+  background: color-mix(in oklab, var(--fy-primary) 9%, transparent);
+}
+
+.fy-presets span {
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+}
+
+.fy-layout {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.fy-layout > div {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  min-height: 7rem;
+  padding: 0.4rem;
+  border-radius: 0.7rem;
+  background: var(--fy-soft);
+}
+
+.fy-layout-card {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid var(--fy-line);
+  border-radius: 0.5rem;
+  background: var(--fy-base);
+  font-size: 0.75rem;
+  font-weight: 560;
+}
+
+.fy-layout-card .fy-button {
+  width: 1.5rem;
+  min-height: 1.5rem;
+}
+
+.fy-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.fy-wall-grid > div {
+  position: relative;
+}
+
+.fy-wall-grid > div > button:first-child {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.fy-wall-grid .fy-thumb {
+  aspect-ratio: 16 / 10;
+  height: auto;
+  border: 1px solid var(--fy-line);
+  border-radius: 0.6rem;
+}
+
+.fy-wall-grid > div > button[aria-pressed="true"]:first-child .fy-thumb {
+  outline: 2px solid var(--fy-primary);
+  outline-offset: 2px;
+}
+
+.fy-wall-grid .fy-button {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 1.625rem;
+  min-height: 1.625rem;
+  background: color-mix(in oklab, var(--fy-base) 82%, transparent);
+}
+
+.fy-wall-grid .fy-button + .fy-button {
+  right: 2.25rem;
+}
+
+.fy-nav-edit {
+  display: grid;
+  grid-template-columns: 6.5rem auto minmax(6rem, 1fr) 8.5rem minmax(6rem, 1fr) auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding-block: 0.4rem;
+  border-bottom: 1px solid var(--fy-line);
+  font-size: 0.75rem;
+}
+
+.fy-nav-edit + .fy-button {
+  margin-top: 0.75rem;
+}
+
+.fy-category-edit {
+  display: flex;
+  gap: 0.4rem;
+  max-width: 18rem;
+  margin-bottom: 0.4rem;
+}
+
+.fy-project-name {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 47.99rem) {
+  .fy-nav-edit {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fy-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fy-wall > *,
+  .fy-button,
+  .fy-switch,
+  .fy-switch > span,
+  .fy-switcher button {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .fy-pill,
+  .fy-card,
+  .fy-sheet {
+    background: var(--fy-base);
+    backdrop-filter: none;
+  }
+}

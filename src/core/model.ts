@@ -1,0 +1,393 @@
+// Turns threads, projects and files into what the home page shows.
+// No React and no T3 imports, so all of it runs in plain Node tests.
+import type { FoyerProject, FoyerSchedule, FoyerThread, ThreadState } from "../host/types";
+import type { FoyerConfig, ProjectNotes } from "./config";
+import { DAY, dateRange, plural, slug, until } from "./format.ts";
+
+export type Severity = "ask" | "bad" | "warn" | "good";
+
+export interface InboxItem {
+  readonly thread: FoyerThread;
+  readonly severity: Severity;
+  readonly tag: string;
+  readonly detail: string;
+  readonly action: string;
+}
+
+const INBOX: Partial<Record<ThreadState, Omit<InboxItem, "thread">>> = {
+  approval: {
+    severity: "ask",
+    tag: "Approve",
+    detail: "Wants permission to continue",
+    action: "Review",
+  },
+  input: { severity: "ask", tag: "Answer", detail: "Asked you a question", action: "Answer" },
+  plan: { severity: "ask", tag: "Plan", detail: "A plan is ready", action: "Review" },
+  failed: { severity: "bad", tag: "", detail: "Run failed", action: "Open" },
+  limited: { severity: "warn", tag: "", detail: "Hit a usage limit", action: "Open" },
+  interrupted: { severity: "warn", tag: "", detail: "Interrupted", action: "Open" },
+};
+const RANK: Partial<Record<ThreadState, number>> = {
+  approval: 0,
+  input: 1,
+  plan: 2,
+  failed: 3,
+  limited: 4,
+  interrupted: 5,
+};
+const WAITING = new Set<ThreadState>(["approval", "input"]);
+
+/** Threads that need the user. A request always shows, and the rest drop off after `days`. */
+export function inbox(
+  threads: ReadonlyArray<FoyerThread>,
+  days: number,
+  now: number,
+): ReadonlyArray<InboxItem> {
+  return threads
+    .flatMap((thread) => {
+      const entry = INBOX[thread.state];
+      if (!entry) return [];
+      const recent = now - thread.updatedAt <= days * DAY;
+      const shown = WAITING.has(thread.state) || (recent && !thread.settled && !thread.snoozed);
+      return shown ? [{ ...entry, thread }] : [];
+    })
+    .sort(
+      (a, b) =>
+        (RANK[a.thread.state] ?? 9) - (RANK[b.thread.state] ?? 9) ||
+        b.thread.updatedAt - a.thread.updatedAt,
+    );
+}
+
+export const running = (threads: ReadonlyArray<FoyerThread>) =>
+  threads
+    .filter(({ state }) => state === "working")
+    .sort((a, b) => (a.workingSince ?? a.updatedAt) - (b.workingSince ?? b.updatedAt));
+
+/** Finished since the user last looked, newest first. */
+export const readyToReview = (threads: ReadonlyArray<FoyerThread>) =>
+  threads
+    .filter((thread) => thread.state === "ready" && thread.unread && !thread.settled)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+
+export interface ProjectActivity {
+  readonly project: FoyerProject;
+  readonly threads: ReadonlyArray<FoyerThread>;
+  readonly lastAt: number;
+}
+
+/** Projects with their threads, most recently active first. */
+export function activity(
+  projects: ReadonlyArray<FoyerProject>,
+  threads: ReadonlyArray<FoyerThread>,
+): ReadonlyArray<ProjectActivity> {
+  const byRef = new Map<string, FoyerThread[]>();
+  for (const thread of threads) {
+    const list = byRef.get(thread.projectRef);
+    if (list) list.push(thread);
+    else byRef.set(thread.projectRef, [thread]);
+  }
+  return projects
+    .map((project) => {
+      const own = project.members
+        .flatMap(({ ref }) => byRef.get(ref) ?? [])
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      return { project, threads: own, lastAt: own[0]?.updatedAt ?? 0 };
+    })
+    .sort((a, b) => b.lastAt - a.lastAt || a.project.title.localeCompare(b.project.title));
+}
+
+export interface Bar {
+  readonly label: string;
+  readonly value: number;
+  readonly url: string;
+  readonly projectKey: string;
+}
+
+export interface Trend {
+  readonly label: string;
+  readonly sub: string;
+  readonly badge: string;
+  readonly value: number;
+  readonly delta: string;
+  readonly points: ReadonlyArray<number>;
+}
+
+export interface Panel<T> {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly note: string;
+  readonly items: ReadonlyArray<T>;
+}
+
+/** Threads active in the window, per project. */
+export function projectBars(
+  projects: ReadonlyArray<ProjectActivity>,
+  days: number,
+  now: number,
+): Panel<Bar> {
+  const since = now - days * DAY;
+  return {
+    title: "What’s moving",
+    subtitle: `Active threads · ${plural(days, "day")}`,
+    note: dateRange(days, now),
+    items: projects
+      .map(({ project, threads }) => ({
+        label: project.title,
+        value: threads.filter(({ updatedAt }) => updatedAt >= since).length,
+        url: "",
+        projectKey: project.key,
+      }))
+      .filter(({ value }) => value > 0)
+      .sort((a, b) => b.value - a.value),
+  };
+}
+
+const prettyModel = (model: string) => model.replace(/[-_]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+/** Threads started per day in the window, per model. */
+export function modelTrends(
+  threads: ReadonlyArray<FoyerThread>,
+  days: number,
+  now: number,
+): Panel<Trend> {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const firstDay = start.getTime() - (days - 1) * DAY;
+  const rows = new Map<string, { provider: string; points: number[]; before: number }>();
+  let total = 0;
+  for (const thread of threads) {
+    const day = Math.floor((thread.createdAt - firstDay) / DAY);
+    if (day >= days || day < -days) continue;
+    const row = rows.get(thread.model) ?? {
+      provider: thread.provider,
+      points: Array.from({ length: days }, () => 0),
+      before: 0,
+    };
+    if (day >= 0) {
+      row.points[day] = (row.points[day] ?? 0) + 1;
+      total += 1;
+    } else {
+      row.before += 1;
+    }
+    rows.set(thread.model, row);
+  }
+  return {
+    title: "Agents",
+    subtitle: `Threads started · ${plural(days, "day")}`,
+    note: `${total.toLocaleString()} total`,
+    items: [...rows]
+      .map(([model, { provider, points, before }]) => {
+        const value = points.reduce((sum, point) => sum + point, 0);
+        const change = value - before;
+        const delta =
+          change === 0 ? "Same as before" : `${change > 0 ? "+" : "−"}${Math.abs(change)} vs before`;
+        return { label: prettyModel(model), sub: provider, badge: "", value, delta, points };
+      })
+      .filter(({ value }) => value > 0)
+      .sort((a, b) => b.value - a.value),
+  };
+}
+
+export interface Metrics {
+  readonly bars: Panel<Bar> | null;
+  readonly trends: Panel<Trend> | null;
+  readonly insights: ReadonlyArray<string>;
+}
+
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const text = (value: unknown) =>
+  typeof value === "string" ? value.slice(0, 200) : typeof value === "number" ? String(value) : "";
+const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+const webAddress = (value: unknown) => (/^https?:\/\//.test(text(value)) ? text(value) : "");
+
+function panel<T>(value: unknown, title: string, read: (item: Json) => T): Panel<T> | null {
+  if (!isObject(value) || !Array.isArray(value.items)) return null;
+  return {
+    title: text(value.title) || title,
+    subtitle: text(value.subtitle),
+    note: text(value.note),
+    items: value.items.filter(isObject).slice(0, 50).map(read),
+  };
+}
+
+/** Reads the user's own numbers. Throws a message that says what to fix. */
+export function parseMetrics(source: string): Metrics {
+  let value: unknown;
+  try {
+    value = JSON.parse(source);
+  } catch {
+    throw new Error("The metrics file is not valid JSON.");
+  }
+  if (!isObject(value)) throw new Error("The metrics file must hold one JSON object.");
+  const bars = panel<Bar>(value.bars, "What’s working", (item) => ({
+    label: text(item.label) || "Untitled",
+    value: count(item.value),
+    url: webAddress(item.url),
+    projectKey: "",
+  }));
+  const trends = panel<Trend>(value.trends, "Growth", (item) => ({
+    label: text(item.label) || "Untitled",
+    sub: text(item.sub),
+    badge: text(item.badge),
+    value: count(item.value),
+    delta: text(item.delta),
+    points: Array.isArray(item.points) ? item.points.map(count).slice(-60) : [],
+  }));
+  const insights = Array.isArray(value.insights) ? value.insights.map(text).filter(Boolean) : [];
+  if (!bars && !trends && insights.length === 0) {
+    throw new Error("The metrics file needs a bars, trends or insights entry.");
+  }
+  return { bars, trends, insights: insights.slice(0, 20) };
+}
+
+/** Short facts for the pill under the composer. */
+export function insights(input: {
+  readonly bars: Panel<Bar> | null;
+  readonly threads: ReadonlyArray<FoyerThread>;
+  readonly schedules: ReadonlyArray<FoyerSchedule>;
+  readonly days: number;
+  readonly now: number;
+}): ReadonlyArray<string> {
+  const { threads, schedules, days, now } = input;
+  const facts: string[] = [];
+  const [first, second] = input.bars?.items ?? [];
+  if (first && second && first.value > second.value) {
+    const lead = plural(first.value - second.value, "more active thread", "more active threads");
+    facts.push(`${first.label} had ${lead} than ${second.label} · ${dateRange(days, now)}`);
+  } else if (first) {
+    facts.push(`${first.label} is your busiest project · ${dateRange(days, now)}`);
+  }
+  const finished = threads.filter(
+    ({ completedAt, state }) => state === "ready" && (completedAt ?? 0) >= now - days * DAY,
+  ).length;
+  if (finished > 0) {
+    facts.push(`${plural(finished, "thread")} finished in ${plural(days, "day")}`);
+  }
+  const next = schedules
+    .filter(({ enabled, nextRunAt }) => enabled && nextRunAt !== null)
+    .sort((a, b) => (a.nextRunAt ?? 0) - (b.nextRunAt ?? 0))[0];
+  if (next?.nextRunAt) facts.push(`${next.title} runs next, ${until(next.nextRunAt, now)}`);
+  return facts;
+}
+
+/** Pulls the next step out of a status note. Looks for a Next section, then an open checkbox. */
+export function nextStepFrom(note: string): string {
+  const lines = note.split(/\r?\n/).map((line) => line.trim());
+  const clean = (line: string) =>
+    line
+      .replace(/^[-*+]\s+(\[[ xX]\]\s*)?/, "")
+      .replace(/^\d+[.)]\s+/, "")
+      .replace(/[*`]|\b_|_\b/g, "")
+      .trim()
+      .replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())
+      .slice(0, 300);
+  for (const [index, line] of lines.entries()) {
+    const inline = /^(?:[-*+]\s+)?(?:\*\*)?next(?: steps?| up| action)?(?:\*\*)?\s*:(?:\*\*)?\s*(.+)$/i.exec(line);
+    if (inline?.[1]) return clean(inline[1]);
+    if (!/^#{1,6}\s*next\b/i.test(line)) continue;
+    const step = lines
+      .slice(index + 1)
+      .find((candidate) => candidate !== "" && !/^[-*+]\s+\[[xX]\]/.test(candidate));
+    if (step && !step.startsWith("#")) return clean(step);
+  }
+  return clean(lines.find((line) => /^[-*+]\s+\[ \]\s+\S/.test(line)) ?? "");
+}
+
+export interface NextStep {
+  readonly text: string;
+  readonly at: number;
+  readonly source: "note" | "vault" | "thread" | "none";
+}
+
+/** What to do next in a project: the user's own note, then the vault, then the last thread. */
+export function nextStep(
+  notes: ProjectNotes | undefined,
+  vaultStep: string,
+  threads: ReadonlyArray<FoyerThread>,
+): NextStep {
+  if (notes?.nextStep) return { text: notes.nextStep, at: notes.nextStepAt, source: "note" };
+  const last = threads[0];
+  if (vaultStep) return { text: vaultStep, at: last?.updatedAt ?? 0, source: "vault" };
+  if (last) return { text: `Pick up “${last.title}”`, at: last.updatedAt, source: "thread" };
+  return { text: "", at: 0, source: "none" };
+}
+
+const shortHome = (path: string) =>
+  path.replace(/^(?:\/Users\/[^/]+|\/home\/[^/]+|\/root)(?=\/|$)/, "~").replace(/\/+$/, "");
+
+export interface WritableFolder {
+  readonly project: FoyerProject;
+  readonly root: string;
+  /** Where the folder sits inside the project. Empty when it is the project's own root. */
+  readonly inside: string;
+}
+
+/**
+ * The project on this machine that holds a folder.
+ * T3 reads files anywhere, but it only writes inside a project it knows.
+ */
+export function writableFolder(
+  projects: ReadonlyArray<ProjectActivity>,
+  environmentId: string | null,
+  path: string,
+): WritableFolder | null {
+  const wanted = shortHome(path);
+  if (wanted === "") return null;
+  let best: WritableFolder | null = null;
+  for (const { project } of projects) {
+    for (const member of project.members) {
+      const root = shortHome(member.root);
+      const holds = wanted === root || wanted.startsWith(`${root}/`);
+      if (member.environmentId !== environmentId || !holds) continue;
+      if (best && best.root.length >= member.root.length) continue;
+      best = { project, root: member.root, inside: wanted.slice(root.length + 1) };
+    }
+  }
+  return best;
+}
+
+export const statusNotePath =(config: FoyerConfig, project: FoyerProject) =>
+  `${config.vault.projectsFolder.replace(/^\/+|\/+$/g, "")}/${slug(project.title)}/status.md`;
+
+/** Applies the sidebar's category filter. An empty category means all projects. */
+export function inCategory(
+  projects: ReadonlyArray<ProjectActivity>,
+  config: FoyerConfig,
+  category: string,
+): ReadonlyArray<ProjectActivity> {
+  return projects.filter(
+    ({ project }) =>
+      !project.scratch &&
+      (category === "" || config.projects[project.key]?.category === category),
+  );
+}
+
+export function fill(template: string, values: Readonly<Record<string, string>>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+}
+
+/** Wraps a prompt for swarm mode. Commands and empty prompts stay as they are. */
+export function swarmPrompt(config: FoyerConfig, prompt: string): string {
+  if (prompt.trim() === "" || prompt.trimStart().startsWith("/")) return prompt;
+  const template = config.swarm.prompt.includes("{prompt}")
+    ? config.swarm.prompt
+    : `${config.swarm.prompt}\n\n{prompt}`;
+  return fill(template, { count: String(config.swarm.count), prompt });
+}
+
+/** An SVG path for a small line chart in a 100 by 28 box. */
+export function sparkline(points: ReadonlyArray<number>): string {
+  if (points.length === 0) return "";
+  const series = points.length === 1 ? [points[0]!, points[0]!] : points;
+  const low = Math.min(...series);
+  const span = Math.max(...series) - low;
+  return series
+    .map((point, index) => {
+      const x = (index / (series.length - 1)) * 100;
+      const y = span === 0 ? 14 : 26 - ((point - low) / span) * 24;
+      return `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join("");
+}

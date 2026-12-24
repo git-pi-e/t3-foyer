@@ -1,0 +1,176 @@
+// Measures how readable Foyer's text is in every T3 theme, from the pixels behind it.
+// Covers the built-in themes in both appearances and each theme in ~/.t3/userdata/themes.
+// Start the lab first: node test/lab/start.mjs <build folder>
+import * as FS from "node:fs";
+import * as Path from "node:path";
+
+import { labFolder, openLab, shoot } from "./browser.mjs";
+
+const folder = Path.join(labFolder, "t3/userdata/themes");
+const own = FS.existsSync(folder)
+  ? FS.readdirSync(folder)
+      .filter((file) => file.endsWith(".json"))
+      .map((file) => {
+        const { appearance } = JSON.parse(FS.readFileSync(Path.join(folder, file), "utf8"));
+        return [file.replace(/\.json$/, ""), appearance ?? "dark"];
+      })
+  : [];
+const THEMES = [
+  ...["t3-code", "t3-chat", "grove", "ocean", "ember", "iris"].flatMap((id) => [
+    [id, "light"],
+    [id, "dark"],
+  ]),
+  ...own,
+];
+const WALLPAPERS = ["auto", "none", "contour", "valley", "coast", ...(own.length > 0 ? ["theme"] : [])];
+
+const TEXT = {
+  greeting: ".fy-hero > h1",
+  subtitle: ".fy-subtitle",
+  "project picker": ".fy-hero-picker :is(p, button)",
+  "card title": ".fy-card h2",
+  "card subtitle": ".fy-card > header > p",
+  "card note": ".fy-card .fy-aside",
+  "running time": ".fy-running button",
+  "row title": ".fy-row-text > strong",
+  "row detail": ".fy-row-text > span",
+  "card button": ".fy-card .fy-button",
+  "insight pill": ".fy-insight",
+  "header button": ".fy-header-pill > span",
+  "mode switch": ".fy-modes button:not(:disabled)",
+  navigation: ".fy-nav-item > span",
+  category: ".fy-categories button",
+  "status line": ".fy-status > button:first-child",
+};
+const LARGE = new Set(["greeting"]);
+// Text that is T3's own until a Foyer wallpaper sits behind it.
+const ON_WALLPAPER = {
+  "composer row": 'main[data-foyer-wall="home"] [data-slot="composer-context-strip"]',
+  breadcrumb: 'main[data-foyer-wall="home"] [data-chat-header] h2',
+  "T3's header icons": 'main[data-foyer-wall="home"] [data-panel-layout-controls] button svg',
+};
+// Icons and large text need less contrast than small text.
+const EASIER = new Set([...LARGE, "T3's header icons"]);
+
+/** Reads each text's colour and place, then hides all text so only its background is left. */
+const collect = (page) =>
+  page.evaluate((selectors) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const rgba = (color) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    };
+    const found = [];
+    for (const [name, selector] of Object.entries(selectors)) {
+      const shown = [...document.querySelectorAll(selector)].filter((element) => {
+        const box = element.getBoundingClientRect();
+        const visible = box.width > 8 && box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
+        return visible && (element instanceof SVGElement || element.textContent.trim());
+      });
+      for (const icon of shown.filter((element) => element instanceof SVGElement)) {
+        const box = icon.getBoundingClientRect();
+        found.push({
+          name,
+          color: rgba(getComputedStyle(icon).color),
+          opacity: 1,
+          box: [box.x, box.y, box.width, box.height].map(Math.round),
+        });
+      }
+      // Each run of text counts by itself, because a tag inside a row has its own colours.
+      const texts = shown.slice(0, 3).flatMap((element) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
+        return nodes;
+      });
+      for (const text of texts) {
+        let opacity = 1;
+        for (let node = text.parentElement; node; node = node.parentElement) {
+          opacity *= Number(getComputedStyle(node).opacity);
+        }
+        const color = rgba(getComputedStyle(text.parentElement).color);
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const box of range.getClientRects()) {
+          if (box.width < 4) continue;
+          found.push({ name, color, opacity, box: [box.x, box.y, box.width, box.height].map(Math.round) });
+        }
+      }
+    }
+    const style = document.createElement("style");
+    style.textContent =
+      "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;transition:none!important} svg{visibility:hidden!important} .fy-wall svg{visibility:visible!important}";
+    document.head.append(style);
+    return found;
+  }, { ...TEXT, ...ON_WALLPAPER });
+
+/** The contrast that nine tenths of the pixels behind each text reach. */
+const measure = async (page, texts) => {
+  const shot = (await page.screenshot()).toString("base64");
+  return page.evaluate(
+    async ([image, items]) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob());
+      const canvas = new OffscreenCanvas(picture.width, picture.height);
+      const context = canvas.getContext("2d");
+      context.drawImage(picture, 0, 0);
+      const light = (rgb) => {
+        const [red, green, blue] = rgb.map((value) => {
+          const part = value / 255;
+          return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+      };
+      return items.map(({ name, color, opacity, box: [x, y, width, height] }) => {
+        const { data } = context.getImageData(x, y, Math.max(1, width), Math.max(1, height));
+        const alpha = (color[3] / 255) * opacity;
+        const ratios = [];
+        for (let index = 0; index < data.length; index += 4 * 7) {
+          const back = [data[index], data[index + 1], data[index + 2]];
+          const front = back.map((value, part) => color[part] * alpha + value * (1 - alpha));
+          const [low, high] = [light(back), light(front)].sort((a, b) => a - b);
+          ratios.push((high + 0.05) / (low + 0.05));
+        }
+        ratios.sort((a, b) => a - b);
+        return { name, ratio: ratios[Math.floor(ratios.length * 0.1)] };
+      });
+    },
+    [shot, texts],
+  );
+};
+
+let weak = 0;
+for (const [theme, appearance] of THEMES) {
+  for (const wallpaper of WALLPAPERS) {
+    if (wallpaper === "theme" && !own.some(([id]) => id === theme)) continue;
+    const { page, context, errors } = await openLab({
+      config: { name: "Ada", wallpaper: { active: wallpaper } },
+      storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance },
+    });
+    await shoot(page, `theme-${theme}-${appearance}-${wallpaper}`);
+    const active = await page.evaluate(() => [
+      document.documentElement.classList.contains("dark") ? "dark" : "light",
+      getComputedStyle(document.documentElement).getPropertyValue("--theme-background-image").trim() !== "",
+    ]);
+    const results = await measure(page, await collect(page));
+    const lowest = new Map();
+    for (const { name, ratio } of results) lowest.set(name, Math.min(ratio, lowest.get(name) ?? Infinity));
+    const missing = Object.keys(TEXT).filter((name) => !lowest.has(name));
+    const low = [...lowest].filter(([name, ratio]) => ratio < (EASIER.has(name) ? 3 : 4.5));
+    if (low.length + errors.length + missing.length > 0 || active[0] !== appearance) weak += 1;
+    const worst = [...lowest].sort((a, b) => a[1] - b[1])[0];
+    console.log(
+      `${low.length + errors.length === 0 ? "ok  " : "LOW "}  ${theme} ${appearance}, ${wallpaper}: lowest ${worst[1].toFixed(1)} (${worst[0]})` +
+        (low.length > 0 ? ` | ${low.map(([name, ratio]) => `${name} ${ratio.toFixed(1)}`).join(", ")}` : "") +
+        (missing.length > 0 ? ` | not on screen: ${missing.join(", ")}` : "") +
+        (active[0] === appearance ? "" : ` | T3 showed ${active[0]}`) +
+        (errors.length > 0 ? ` | ${errors.join("; ")}` : ""),
+    );
+    await context.close();
+  }
+}
+console.log(weak === 0 ? "\nReadable in every theme." : `\n${weak} mixes need work.`);
+process.exitCode = weak === 0 ? 0 : 1;
