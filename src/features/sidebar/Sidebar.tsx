@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useConfig, type NavItem } from "../../core/config";
 import { useWorkspace } from "../../core/data";
@@ -137,13 +137,6 @@ function CategoryProjects({ category }: { readonly category: string }) {
   const { projects } = useWorkspace();
   const { view } = useLocation();
   const shown = inCategory(projects, config, category);
-  // T3's own thread list steps aside while a category shows its projects.
-  useEffect(() => {
-    document.documentElement.dataset.foyerProjects = "";
-    return () => {
-      delete document.documentElement.dataset.foyerProjects;
-    };
-  }, []);
   return (
     <div className="fy-category-projects">
       <h3>Projects</h3>

@@ -11,6 +11,10 @@ const lab = process.env.LAB_HOME ?? "/tmp/foyer-lab";
 export const origin = process.env.LAB_ORIGIN ?? "http://127.0.0.1:3988";
 export const labFolder = lab;
 
+/** LAB_SHARD=1/3 takes every third entry. run.mjs sets it to split a suite over several labs. */
+const [shard, shards] = (process.env.LAB_SHARD ?? "0/1").split("/").map(Number);
+export const mine = (index) => index % shards === shard;
+
 export async function openLab({ width = 1440, height = 900, config = {}, storage = {}, scheme = "light" } = {}) {
   const chromium = await loadPlaywright(Path.join(root, ".upstream/t3code/apps/web"));
   const profile = Path.join(lab, "browser");
@@ -32,7 +36,13 @@ export async function openLab({ width = 1440, height = 900, config = {}, storage
     await page.goto(origin + new URL(link).pathname + new URL(link).hash);
     await page.waitForFunction(() => !location.pathname.startsWith("/pair"), undefined, { timeout: 30_000 });
   }
-  await page.goto(origin);
+  const open = new Set();
+  page.on("request", (request) => open.add(request.url()));
+  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (request) => open.delete(request.url()));
+  await page.goto(origin).catch(async (error) => {
+    await context.close();
+    throw new Error(`${error.message}\nStill open: ${[...open].join(", ") || "nothing"}`);
+  });
   await page.evaluate(
     ([saved, extra]) => {
       localStorage.removeItem("foyer:off");

@@ -1464,8 +1464,9 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   padding-inline: 0.55rem;
 }
 
-/* A category shows its projects in place of T3's thread list. */
-:root[data-foyer-projects] [data-slot="sidebar-content"] {
+/* A category shows its projects in place of the thread list beside it. */
+/* T3's settings menu has the same slot name, so the rule only reaches the sidebar that holds the projects. */
+[data-slot="sidebar-inner"]:has(.fy-category-projects) [data-slot="sidebar-content"] {
   display: none;
 }
 
