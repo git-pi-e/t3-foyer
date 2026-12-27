@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
-import { labFolder, openLab, shoot } from "./browser.mjs";
+import { labFolder, mine, openLab, shoot } from "./browser.mjs";
 
 const BASE = { name: "Lab", vault: { path: `${labFolder}/vault` } };
 const prompts = () =>
@@ -26,7 +26,9 @@ if (prompts().some((text) => text.includes("Plain message alpha"))) {
 }
 
 let failures = 0;
+let index = 0;
 async function check(name, options, work, expected = []) {
+  if (!mine(index++)) return;
   const { page, context, errors } = await openLab({ config: BASE, ...options });
   try {
     await work(page, context);
@@ -374,6 +376,16 @@ await check("panels in the header show their buttons in the theme's own colours"
   const button = page.getByRole("button", { name: "Manage scheduled tasks" });
   const [text, panel] = await button.evaluate((node) => [getComputedStyle(node).color, getComputedStyle(node.closest(".fy-popover")).backgroundColor]);
   assert.notEqual(text, panel);
+});
+
+await check("T3's settings menu stays while a category is chosen", {}, async (page) => {
+  await page.locator(".fy-categories").getByRole("button", { name: "Builds" }).click();
+  await page.waitForFunction(() => !document.querySelector("[data-thread-item]")?.checkVisibility());
+  await page.locator(".fy-nav-item", { hasText: "More tools" }).click();
+  await page.locator(".fy-nav-item", { hasText: "Scheduled tasks" }).click();
+  for (const name of ["General", "Appearance", "Providers"]) {
+    await page.getByRole("dialog").getByText(name, { exact: true }).first().waitFor();
+  }
 });
 
 await check("project icons in a sidebar category keep their size", {}, async (page) => {

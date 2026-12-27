@@ -15,8 +15,8 @@ const build = Path.resolve(process.argv[2] ?? Path.join(OS.homedir(), ".t3/front
 const lab = process.env.LAB_HOME ?? "/tmp/foyer-lab";
 const base = Path.join(lab, "t3");
 const t3 = process.env.LAB_T3 ?? Path.join(OS.homedir(), ".local/bin/t3");
-const backend = 3_987;
-const port = 3_988;
+const port = Number(process.env.LAB_PORT ?? 3_988);
+const backend = port - 1;
 const env = { ...process.env, T3CODE_HOME: base, T3CODE_NO_BROWSER: "1", LAB_LOG: Path.join(lab, "prompts.log") };
 // A parent T3 thread sets these, and they would point the lab at the real server.
 for (const name of Object.keys(env)) {
@@ -121,9 +121,11 @@ const server = CP.spawn(t3, ["serve", "--base-dir", base, "--host", "127.0.0.1",
   env,
   stdio: ["ignore", FS.openSync(Path.join(lab, "server.log"), "w"), FS.openSync(Path.join(lab, "server.err"), "w")],
 });
+let proxy;
 const stop = () => {
+  proxy?.kill();
+  server.once("exit", () => process.exit());
   server.kill();
-  process.exit();
 };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
@@ -160,7 +162,7 @@ if (process.argv.includes("--seed")) {
   await new Promise((resolve) => setTimeout(resolve, 8_000));
   stop();
 }
-CP.spawn(process.execPath, [Path.join(here, "proxy.mjs"), build, String(backend), String(port)], { stdio: "inherit" });
+proxy = CP.spawn(process.execPath, [Path.join(here, "proxy.mjs"), build, String(backend), String(port)], { stdio: "inherit" });
 const pairing = cli("pair", "--ttl", "12h", "--label", "lab");
 FS.writeFileSync(Path.join(lab, "pair.txt"), pairing);
 console.log(`ready ${port}`);

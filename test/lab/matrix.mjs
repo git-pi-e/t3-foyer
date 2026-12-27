@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as FS from "node:fs";
 
 import { CAPABILITIES, SLOTS } from "../../engine/contract.mjs";
-import { labFolder, openLab, shoot } from "./browser.mjs";
+import { labFolder, mine, openLab, shoot } from "./browser.mjs";
 
 // Each part, and the connection points it may go away with. Anything else must leave it in place.
 const PARTS = {
@@ -181,9 +181,9 @@ async function withoutChunk() {
 const only = process.argv[2];
 const results = [];
 for (const [index, [name, faults]] of CASES.entries()) {
-  if (!only || name.includes(only)) results.push(await runCase(name, faults, index));
+  if (mine(index) && (!only || name.includes(only))) results.push(await runCase(name, faults, index));
 }
-if (!only) results.push(await withoutChunk());
+if (!only && mine(CASES.length)) results.push(await withoutChunk());
 const failed = results.filter((ok) => !ok).length;
 console.log(failed === 0 ? `\nAll ${results.length} cases held.` : `\n${failed} of ${results.length} failed.`);
 process.exitCode = failed === 0 ? 0 : 1;

@@ -4,7 +4,7 @@
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
-import { labFolder, openLab, shoot } from "./browser.mjs";
+import { labFolder, mine, openLab, shoot } from "./browser.mjs";
 
 const folder = Path.join(labFolder, "t3/userdata/themes");
 const own = FS.existsSync(folder)
@@ -171,7 +171,7 @@ async function stockText(theme, appearance) {
   return lowest;
 }
 
-for (const [theme, appearance, pictured] of THEMES.filter(([id]) => id.includes(only))) {
+for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.includes(only) && mine(index))) {
   const stock = await stockText(theme, appearance);
   const needed = (name) =>
     name.startsWith("T3's") && stock.has(name) ? Math.min(4.5, stock.get(name) - 0.15) : EASIER.has(name) ? 3 : 4.5;
