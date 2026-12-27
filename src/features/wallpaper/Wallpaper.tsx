@@ -1,9 +1,12 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
 import { useConfig } from "../../core/config";
+import { BLACK, shadeFor, WHITE, type Rgb } from "../../core/readable";
+import { reportFault } from "../../kernel/slot";
 import {
   AUTOMATIC_FALLBACK,
+  copyOf,
   useThemeBackground,
   useWallpapers,
   type Tone,
@@ -53,17 +56,78 @@ function Contour() {
   );
 }
 
-export function WallpaperArt({ wallpaper }: { readonly wallpaper: Wallpaper }) {
+interface Shade {
+  readonly dark: number;
+  readonly light: number;
+}
+
+// The faintest text that sits straight on a photo, in each tone.
+const ON_DARK: Rgb = [218, 221, 230];
+const ON_LIGHT: Rgb = [46, 48, 58];
+
+/** Reads the part of a photo behind the greeting, and how much shade that text needs on it. */
+function shadeOf(image: HTMLImageElement): Shade {
+  const canvas = document.createElement("canvas");
+  const width = (canvas.width = 48);
+  const height = (canvas.height = 24);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return { dark: 0.5, light: 0.6 };
+  const { naturalWidth, naturalHeight } = image;
+  context.drawImage(image, naturalWidth * 0.15, 0, naturalWidth * 0.7, naturalHeight * 0.55, 0, 0, width, height);
+  const { data } = context.getImageData(0, 0, width, height);
+  const pixels: Rgb[] = [];
+  for (let at = 0; at < data.length; at += 4) pixels.push([data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0]);
+  return { dark: shadeFor(pixels, BLACK, ON_DARK), light: shadeFor(pixels, WHITE, ON_LIGHT) };
+}
+
+/** A photo, then the copy of it kept in the page, then drawn hills. The place is never left empty. */
+function Photo({
+  wallpaper: { name, url },
+  onShade,
+}: {
+  readonly wallpaper: Wallpaper;
+  readonly onShade?: (shade: Shade) => void;
+}) {
+  const [source, setSource] = useState<string | null>(url);
+  if (source === null) return <Ridgeline />;
+  return (
+    <img
+      src={source}
+      alt=""
+      draggable={false}
+      onLoad={(event) => onShade?.(shadeOf(event.currentTarget))}
+      onError={() => {
+        const copy = copyOf(url);
+        if (copy && copy !== source) {
+          setSource(copy);
+          return;
+        }
+        reportFault("wallpaper images", new Error(`${name} could not be loaded, so hills stand in for it.`));
+        setSource(null);
+      }}
+    />
+  );
+}
+
+export function WallpaperArt({
+  wallpaper,
+  onShade,
+}: {
+  readonly wallpaper: Wallpaper;
+  readonly onShade?: (shade: Shade) => void;
+}) {
   if (wallpaper.id === "ridgeline") return <Ridgeline />;
   if (wallpaper.id === "contour") return <Contour />;
   if (wallpaper.kind === "theme") return <div className="fy-theme-background" />;
-  return <img src={wallpaper.url} alt="" draggable={false} />;
+  return <Photo key={wallpaper.url} wallpaper={wallpaper} {...(onShade ? { onShade } : {})} />;
 }
 
 function Layer({ wallpaper }: { readonly wallpaper: Wallpaper }) {
+  const [{ dark, light }, setShade] = useState<Shade>({ dark: 0.3, light: 0.4 });
+  const style = { "--fy-shade-dark": `${dark * 100}%`, "--fy-shade-light": `${light * 100}%` } as CSSProperties;
   return (
-    <div className="fy-wall" aria-hidden="true">
-      <WallpaperArt key={wallpaper.id} wallpaper={wallpaper} />
+    <div className="fy-wall" aria-hidden="true" style={style}>
+      <WallpaperArt key={wallpaper.id} wallpaper={wallpaper} onShade={setShade} />
       <div className="fy-wall-veil" />
     </div>
   );

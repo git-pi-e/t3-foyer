@@ -5,16 +5,16 @@ import { HeaderControls } from "./features/header/Header";
 import { Hero } from "./features/home/Hero";
 import { SidebarBottom, SidebarTop } from "./features/sidebar/Sidebar";
 import { contribute } from "./kernel/slot";
-import { FoyerRoot } from "./Root";
+import { hosting, RootHost } from "./Root";
 
 /** Runs once, after T3 has started. Each line adds Foyer to one upstream component. */
 export function start() {
-  contribute("layout", { inside: FoyerRoot });
-  contribute("sidebarTop", { after: SidebarTop });
-  contribute("sidebarBottom", { before: SidebarBottom });
+  contribute("layout", { inside: () => <RootHost host="layout" /> });
+  contribute("sidebarTop", { after: hosting("sidebarTop", SidebarTop) });
+  contribute("sidebarBottom", { before: hosting("sidebarBottom", SidebarBottom) });
   contribute("hero", { replace: Hero });
-  contribute("header", { after: HeaderControls });
-  contribute("composerBar", { before: ComposerModes });
+  contribute("header", { after: hosting("header", HeaderControls) });
+  contribute("composerBar", { before: hosting("composerBar", ComposerModes) });
   contribute("composer", {
     patch: (props) => {
       trackAnswering(props);

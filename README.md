@@ -1,17 +1,21 @@
 # Foyer
 
-A front page, sidebar and project pages for the T3 Code desktop app.
+A front page, sidebar, project pages and themes for the T3 Code desktop app.
 Every part has a switch, and every colour comes from the T3 theme you use.
 
-[What it does, compared with the video it started from](docs/features.md)
+![Foyer's home screen](docs/images/home.jpg)
+
+[Everything it adds](docs/features.md)
 
 ## Use it
 
 1. Build it: `node bin/foyer.mjs update`
-2. In T3 Code, save any unsent text, then choose **View → Use Custom Frontend…**
-3. Paste `~/.t3/frontends/t3-foyer` and choose **Trust and Use**
+2. Add its themes: `node bin/foyer.mjs themes install`
+3. In T3 Code, save any unsent text, then choose **View → Use Custom Frontend…**
+4. Paste `~/.t3/frontends/t3-foyer` and choose **Trust and Use**
+5. Open **Customize Foyer → Look** and pick a look
 
-To go back, choose **View → Restore Bundled Frontend**.
+To go back, choose **View → Restore Bundled Frontend**. Your threads and settings stay as they are either way.
 
 A custom frontend runs with the desktop app's permissions, so only trust code you have read.
 
@@ -19,9 +23,9 @@ A custom frontend runs with the desktop app's permissions, so only trust code yo
 
 Open **Customize Foyer**, the sliders button at the bottom of the sidebar. It stays there even with every feature off.
 
-- **Features**: a switch for each part, and four presets
+- **Features**: a switch for each part, and four starting points
 - **Home**: your name, the card layout, and how many days to look back
-- **Wallpaper and glass**: your own images, dim, blur, glass tone, corners
+- **Look**: Foyer's own themes, wallpapers, your own images, dim, blur, glass tone, corners
 - **Sidebar items**: links to pages, projects, notes folders or web addresses
 - **Projects**: categories, and which project belongs to which
 - **Notes**: the folder that Library, Ask my brain and next steps read
@@ -29,7 +33,7 @@ Open **Customize Foyer**, the sliders button at the bottom of the sidebar. It st
 - **Backup**: export, import, reset
 - **Health**: what fits this T3 version and what does not
 
-The wallpaper starts on **Automatic**. A theme with its own picture keeps it, and other themes get the Valley photo.
+The wallpaper starts on **Automatic**. A theme with its own picture keeps it, and other themes get Harbor. Each photo is shaded just enough for the greeting to read on it.
 
 Settings are saved on this device. To set the defaults for a new device, export your settings and save them as `foyer.config.json` in this folder, then run `update`.
 
@@ -40,6 +44,12 @@ Settings are saved on this device. To set the defaults for a new device, export 
 | ⌘⌥L | Library |
 | ⌘⌥F | Focus mode |
 | ⌘⌥, | Customize |
+
+## Themes
+
+`themes install` adds Foyer, Foyer Coast, Foyer Valley and Foyer Orbit to `~/.t3/userdata/themes`, the folder T3 Code reads themes from. It never switches your theme, and it never replaces a file that Foyer did not make. `themes remove` takes them out again.
+
+Foyer also follows every other theme. It measures the theme's colours while it runs, moves text that would be too faint to read, and thins its own tints where they would get in the way.
 
 ## Your own numbers
 
@@ -80,12 +90,13 @@ That adds a launch agent which rebuilds Foyer when the app changes, and checks a
 ### Why an update should not break it
 
 - **No T3 file is edited.** The build adds Foyer to a clean copy of the release that matches your app, so there is nothing to merge.
-- **T3 is touched in 17 named places.** Seven wrap one component each, and ten read data. All of them are listed in [engine/contract.mjs](engine/contract.mjs).
+- **T3 is touched in 18 named places.** Seven wrap one component each, and eleven read data. All of them are listed in [engine/contract.mjs](engine/contract.mjs).
 - **Each place is checked against the new release first.** One that no longer fits is switched off in that build. The rest ships, and **Health** names what is off.
-- **A crash stays small.** Each card, page and panel fails alone, and T3's own component comes back where Foyer replaced it.
+- **A crash stays small.** Each card, page, panel and sidebar part fails alone, and T3's own component comes back where Foyer replaced it.
+- **The settings stay reachable.** They live beside T3's layout, and move to another place in the window if a release takes that one away.
 - **A bad build is never published.** The build has to start in a headless browser. If it does not, the version you already have stays.
 
-A large T3 redesign can still switch parts off until someone updates the matching file in `src/host` or `src/slots`. `test/resilience.mjs` breaks a copy of T3 in seven ways to prove the behaviour above.
+A large T3 redesign can still switch parts off until someone updates the matching file in `src/host` or `src/slots`.
 
 ## Commands
 
@@ -95,26 +106,52 @@ A large T3 redesign can still switch parts off until someone updates the matchin
 | `check` | Show what fits the installed release |
 | `status` | Show versions, what is off, and what T3 is showing |
 | `rollback` | Go back to the previous build |
+| `themes install` or `remove` | Add Foyer's themes to T3 Code, or take them out |
 | `auto-update on` or `off` | Rebuild when T3 Code updates |
-| `dev` | Live edits. Paste the printed address into **Use Custom Frontend…** |
+| `dev` | Live edits, for working on Foyer |
 
 If Foyer ever stops the app from opening, add `?foyer=off` to the address in a browser, or use **View → Restore Bundled Frontend** in the desktop app.
 
 ## Work on it
 
 ```text
-engine/        the build plugin, the list of connection points, the smoke test
+engine/        the build plugin, the list of connection points, the themes, the smoke test
 src/kernel/    the only code in T3's startup bundle
 src/host/      the only files that import T3's data, each with a stub
 src/slots/     the props Foyer reads, with a type check for each component
 src/features/  what you see
 ```
 
+Use the folder `~/.t3/frontends/t3-foyer` for everyday work. T3 Code watches it, so `update` shows up in the open window by itself.
+
+`dev` prints a server address for live edits. Point T3 Code at it only while you are editing. When that server stops, the window keeps its last page and can no longer load anything new.
+
+### Tests
+
+None of these open a window or touch `~/.t3/userdata`.
+
 - `npm test` runs the unit tests.
-- `node test/lab/start.mjs <build folder>` starts a throwaway T3 server with demo projects and a scripted agent. It uses no real model and stays out of `~/.t3/userdata`.
-- `node test/lab/check.mjs` drives every feature in a real browser against that server.
-- `node test/lab/themes.mjs` measures text contrast in every built-in theme, and in copies of your own themes, against each wallpaper.
+- `node test/resilience.mjs` breaks a copy of T3's source in seven ways, and builds Foyer against each.
+- `node test/lab/start.mjs <build folder>` starts a throwaway T3 server with demo projects and a scripted agent that uses no real model. The next three run against it.
+- `node test/lab/check.mjs` uses every feature in a headless browser.
+- `node test/lab/themes.mjs` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` on the start command adds that many themes with random colours.
+- `node test/lab/matrix.mjs` takes away each connection point in turn, or makes it crash, and then sends a message. It needs the build below.
+
+```sh
+FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
+  FOYER_TARGET=/tmp/foyer-faults/build node bin/foyer.mjs update
+```
+
+`test/lab/desktop.mjs` opens the real desktop app on the demo data. It refuses to run on a Mac, because a second T3 Code window full of invented threads looks like lost history. Use a contained Linux machine for it.
 
 ## Credits
 
-Photos: Valley by David Marcu (CC0), Coast by Salvatore Gerace (CC0), and Orbit by NASA Earth Observatory (public domain), all from Wikimedia Commons. Icons: [Lucide](https://lucide.dev), ISC license. T3 Code has its own license and terms.
+Photos, all from Wikimedia Commons:
+
+- Harbor by [Pierre Rindsig](https://commons.wikimedia.org/wiki/File:Badebro_(Unsplash).jpg), CC0
+- Valley by David Marcu, CC0
+- Coast by Salvatore Gerace, CC0
+- Orbit by NASA Earth Observatory, public domain
+- Mist by [James Bloedel](https://commons.wikimedia.org/wiki/File:Misty_Mountains_(Unsplash_zR40wedS1aQ).jpg), CC0
+
+Icons: [Lucide](https://lucide.dev), ISC license. T3 Code has its own license and terms.

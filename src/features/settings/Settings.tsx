@@ -17,10 +17,11 @@ import {
 import { useMetrics, useWorkspace } from "../../core/data";
 import { FEATURE_GROUPS, whyOff } from "../../core/features";
 import { setUi, useUi } from "../../core/ui-state";
-import { ProjectIcon } from "../../host/projectIcon";
-import { useFaults } from "../../kernel/slot";
+import { useThemes } from "../../host/themes";
+import { Boundary, useFaults } from "../../kernel/slot";
 import { ICONS } from "../../ui/icons";
 import { Button, Dialog, Empty, Icon, IconButton, Segmented, Switch, toast } from "../../ui/kit";
+import { ProjectIcon } from "../../ui/project-icon";
 import { AddWallpaper, chooseWallpaper, WallpaperThumb } from "../wallpaper/Switcher";
 import { removeWallpaper, useThemeBackground, useWallpapers } from "../wallpaper/store";
 
@@ -144,7 +145,7 @@ function FeaturesTab() {
             return (
               <Row
                 key={feature.id}
-                label={feature.extra ? `${feature.label} (extra)` : feature.label}
+                label={feature.label}
                 detail={reason ?? feature.detail}
               >
                 <Switch
@@ -239,6 +240,49 @@ function HomeTab() {
   );
 }
 
+// Foyer's own themes, each with the wallpaper it was drawn for.
+const LOOKS: ReadonlyArray<{ readonly id: string; readonly wallpaper: string; readonly detail: string }> = [
+  { id: "foyer", wallpaper: "harbor", detail: "Pastel dawn, or a deep evening in dark mode" },
+  { id: "foyer-coast", wallpaper: "coast", detail: "Sea glass and sand" },
+  { id: "foyer-valley", wallpaper: "valley", detail: "Moss, straw and late sun" },
+  { id: "foyer-orbit", wallpaper: "orbit", detail: "Ice blue, or near black in dark mode" },
+];
+
+/** Sets T3's theme and Foyer's wallpaper together. */
+function Looks() {
+  const themes = useThemes();
+  const { wallpaper } = useConfig();
+  const looks = LOOKS.flatMap((look) => {
+    const theme = themes.published.find(({ id }) => id === look.id);
+    return theme ? [{ ...look, label: theme.label }] : [];
+  });
+  if (looks.length === 0) {
+    return (
+      <Empty>
+        Foyer’s themes are not installed. Run <code>node {__FOYER_BUILD__.folder}/bin/foyer.mjs themes install</code>.
+      </Empty>
+    );
+  }
+  return (
+    <div className="fy-presets">
+      {looks.map(({ id, label, detail, wallpaper: matching }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={themes.active === id && wallpaper.active === matching}
+          onClick={() => {
+            if (themes.choose(id)) chooseWallpaper(matching);
+            else toast("T3 Code could not switch the theme.");
+          }}
+        >
+          <strong>{label}</strong>
+          <span>{detail}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LookTab() {
   const { wallpaper, glass } = useConfig();
   const wallpapers = useWallpapers();
@@ -246,10 +290,14 @@ function LookTab() {
   const offered = wallpapers.filter(({ kind }) => kind !== "theme" || themed);
   return (
     <>
+      <h3>Foyer’s looks</h3>
+      <Boundary name="looks">
+        <Looks />
+      </Boundary>
       <h3>Wallpaper</h3>
       <Row
         label="Automatic"
-        detail="Uses your theme’s own picture. Themes without one get the Valley photo"
+        detail="Uses your theme’s own picture. Themes without one get Harbor"
       >
         <Switch
           label="Automatic wallpaper"
@@ -635,7 +683,7 @@ function HealthTab() {
 const TABS = [
   { id: "features", label: "Features", icon: "customize", Content: FeaturesTab },
   { id: "home", label: "Home", icon: "home", Content: HomeTab },
-  { id: "look", label: "Wallpaper and glass", icon: "image", Content: LookTab },
+  { id: "look", label: "Look", icon: "image", Content: LookTab },
   { id: "nav", label: "Sidebar items", icon: "checklist", Content: NavEditor },
   { id: "projects", label: "Projects", icon: "folder", Content: ProjectsTab },
   { id: "vault", label: "Notes", icon: "book", Content: VaultTab },
@@ -661,7 +709,12 @@ export function SettingsDialog() {
           ))}
         </div>
         <div role="tabpanel" aria-label={active.label} className="fy-settings-panel" key={active.id}>
-          <Content />
+          <Boundary
+            name={`settings: ${active.label}`}
+            fallback={<Empty>This tab stopped working. The Health tab says why.</Empty>}
+          >
+            <Content />
+          </Boundary>
         </div>
       </div>
     </Dialog>

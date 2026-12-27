@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 
 import { saveProjectNotes, updateConfig, useConfig, EMPTY_NOTES } from "../../core/config";
 import { useStartThread, useWorkspace } from "../../core/data";
@@ -6,10 +6,10 @@ import { duration, plural, when } from "../../core/format";
 import { fill, inbox, nextStep, readyToReview, running, type ProjectActivity } from "../../core/model";
 import { useFolder, useLocalEnvironment } from "../../host/files";
 import { useLocation, useNavigation } from "../../host/navigation";
-import { ProjectIcon } from "../../host/projectIcon";
 import type { FoyerEntry, FoyerThread, FoyerView } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import { Button, Empty, Icon, useNow } from "../../ui/kit";
+import { ProjectIcon } from "../../ui/project-icon";
 import { DecisionsButton, LoopsButton } from "../header/Header";
 import { FilePreview, ProjectContext } from "../header/panels";
 import { WallpaperSwitcher } from "../wallpaper/Switcher";
@@ -31,8 +31,12 @@ function PageFrame({
         <p>{crumbs.join(" / ")}</p>
         <div className="fy-header-controls" data-room="full">
           {wallpaper.show === "home" ? null : <WallpaperSwitcher />}
-          <DecisionsButton />
-          <LoopsButton />
+          <Boundary name="header decisions">
+            <DecisionsButton />
+          </Boundary>
+          <Boundary name="header loops">
+            <LoopsButton />
+          </Boundary>
         </div>
       </header>
       <div className="fy-page-body">{children}</div>
@@ -202,7 +206,9 @@ function ProjectPage({ projectKey }: { readonly projectKey: string }) {
         {editing ? <ProjectDetails key={project.key} entry={entry} /> : null}
         <div className="fy-sheet-columns">
           <div>
-            <NextStep key={project.key} entry={entry} />
+            <Boundary key={project.key} name="next step">
+              <NextStep entry={entry} />
+            </Boundary>
           </div>
           <div>
             <h3>
@@ -227,7 +233,9 @@ function ProjectPage({ projectKey }: { readonly projectKey: string }) {
             <h3>
               <Icon name="book" size={16} /> Project context
             </h3>
-            <ProjectContext key={project.key} entry={entry} />
+            <Boundary key={project.key} name="project context">
+              <ProjectContext entry={entry} />
+            </Boundary>
           </div>
         </div>
       </section>
@@ -439,18 +447,26 @@ function pageFor(view: FoyerView): ReactNode {
 
 const PAGE_FEATURE = { project: "projectPage", loops: "openLoopsPage", vault: "vaultPage" } as const;
 
-/** Shows Foyer's page in place of T3's main area, which stays mounted behind it. */
-export function PageOutlet() {
-  const { view } = useLocation();
-  const { features } = useConfig();
-  const shown = view !== null && features[PAGE_FEATURE[view.page]] ? view : null;
-  const open = shown !== null;
-  useEffect(() => {
-    if (!open) return;
+/** Hides T3's main area. It sits inside the page's boundary, so a page that crashes brings T3's back. */
+function TakeOver() {
+  useLayoutEffect(() => {
     document.documentElement.dataset.foyerPage = "";
     return () => {
       delete document.documentElement.dataset.foyerPage;
     };
-  }, [open]);
-  return shown ? <Boundary name={`page:${shown.page}`}>{pageFor(shown)}</Boundary> : null;
+  }, []);
+  return null;
+}
+
+/** Shows Foyer's page in place of T3's main area, which stays mounted behind it. */
+export function PageOutlet() {
+  const { view } = useLocation();
+  const { features } = useConfig();
+  if (view === null || !features[PAGE_FEATURE[view.page]]) return null;
+  return (
+    <Boundary key={JSON.stringify(view)} name={`page:${view.page}`}>
+      <TakeOver />
+      {pageFor(view)}
+    </Boundary>
+  );
 }

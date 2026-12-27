@@ -1,77 +1,83 @@
-# What the video shows, and where it is in Foyer
+# What Foyer adds
 
-Source: [the 60 second walkthrough](https://x.com/emilylai/status/2135516570046874090), watched one frame per second.
-Every row has its own switch in **Customize Foyer**, except where the last column says otherwise.
+Every row has its own switch in **Customize Foyer**, except where it says otherwise.
+
+![The home screen](images/home.jpg)
 
 ## Home
 
-| Time | In the video | In Foyer |
-| --- | --- | --- |
-| 0:00 | "Good evening, Emily." with a line under it | Greeting. The name and the line are yours to set |
-| 0:00 | Project name and "or start without a project" by the composer | T3's own project picker, restyled as one small line |
-| 0:00 | One, Compare, Swarm | One, Compare, Swarm |
-| 0:00 | Translucent composer | Glass composer |
-| 0:00 | "Ask my brain" with a plus button | Ask my brain. The plus saves a note |
-| 0:00 | "LIFECHANGING drew 89 more visitors" pill | Insight pill |
-| 0:09 | Small pill with two icons on the right | One Customize button. The video never shows what its two icons do |
-| 0:23 | Inbox: count, update time, reason, Review or Open | Inbox card |
-| 0:23 | "Index new exhibitions, working 40 min" | Running rows at the end of the Inbox card |
-| 0:28 | Pick up where you left off, with tags, a note, a date and New brief | Pick up where you left off |
-| 0:31 | What's working: site visitors with bars | Activity bars |
-| 0:32 | Growth: followers with small line charts | Trend lines |
+| Part | What it does |
+| --- | --- |
+| Greeting | Good morning, with your name and a line of your own |
+| Project picker | T3's own picker, restyled as one small line. No switch |
+| One, Compare, Swarm | One agent, several models side by side, or one agent that leads a team |
+| Glass composer | The composer takes a clear tint of the wallpaper |
+| Composer colour strip | A band of the theme's accents under the composer. Off to begin with |
+| Ask my brain | Starts a thread that answers from your notes. The plus saves a new note |
+| Insight | One fact about your week. Click it for the next one |
+| Inbox | Approvals, questions, failures and interruptions, with what is still running |
+| Pick up where you left off | Finished threads to review, then recent projects with their next step |
+| Activity bars | Active threads for each project, or [your own numbers](../README.md#your-own-numbers) |
+| Trend lines | Threads for each model, or your own numbers |
+| Scheduled tasks | What runs without you, with **Run now**. Off to begin with |
+| Notes | A text box that stays on this device. Off to begin with |
 
 ## Header
 
-| Time | In the video | In Foyer |
-| --- | --- | --- |
-| 0:00 | Corner brackets icon | Focus mode. This is a guess, because the video never clicks it |
-| 0:19 | Round wallpaper thumbnails, none, and add | Wallpaper switcher |
-| 0:08 | Decisions, Artifacts, Loops, Context | Four switches, one for each |
-| 0:45 | Artifacts with a count in a chat | The count shows inside a thread |
+| Part | What it does |
+| --- | --- |
+| Focus mode | Hides the cards and controls until you want them back |
+| Wallpaper switcher | Your wallpapers, none, and add. You can drop an image on it |
+| Decisions | Everything that waits for your answer, across projects |
+| Artifacts | Files, plans, pages and pull requests a thread made |
+| Loops | Scheduled tasks |
+| Context | The project's guides, links and notes |
 
 ## Sidebar
 
-| Time | In the video | In Foyer |
-| --- | --- | --- |
-| 0:36 | Home, Executive Assistant, Research Library, Open Loops | Navigation. Add your own under **Sidebar items** |
-| 0:36 | More tools | Items marked **In More** |
-| 0:36 | All, Builds, Brand, EA, Fun, Setup | Categories. Rename, add or remove them |
-| 0:38 | A category lists its projects with icons | Projects by category |
-| 0:36 | Routed, 5 deliveries | Threads that an agent or a schedule started |
-| 0:36 | Agents & Functions | Your agents and active scheduled tasks |
-| 0:36 | 3 issues, 3 running | Status line. It opens Open Loops |
-| 0:38 | Moon icon in the footer | Light and dark button |
-| 0:36 | Pastel gradient | Sidebar tint, mixed from the active theme |
+| Part | What it does |
+| --- | --- |
+| Sidebar items | Links to pages, projects, notes folders or web addresses |
+| More tools | Items marked **In More** |
+| Categories | Group your projects, and list one group at a time |
+| Routed | Threads that an agent or a schedule started |
+| Agents & Functions | Your agents and active scheduled tasks |
+| Status line | Issues and running threads. It opens Open Loops |
+| Light and dark button | Switches T3's appearance |
+| Glow | Soft colour from the theme |
 
 ## Pages
 
-| Time | In the video | In Foyer |
-| --- | --- | --- |
-| 0:40 | Project page: next step, Draft a plan, recent conversations, context | Project page |
-| 0:36 | Open Loops in the sidebar | Open Loops page. The video never opens it, so the layout is Foyer's own |
-| 0:50 | A notes folder shown as a tree | Library page |
+| Page | What it shows |
+| --- | --- |
+| Project | Next step, **Draft a plan**, recent conversations and context |
+| Open Loops | What waits for you, what stopped early, what to review, what is running |
+| Library | A folder of Markdown notes as a tree |
 
-## Already in T3 Code
+![A project page](images/project.jpg)
 
-Foyer uses these as they are.
+![The library](images/library.jpg)
 
-- The model picker with reasoning, speed and permissions (0:05)
-- Images and video inside a reply (0:10)
-- Drafts, pinned threads and search in the sidebar (0:36)
-- Settings, pull requests, issues and usage in the footer (0:38)
+## Themes
 
-## Extra
+`node bin/foyer.mjs themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme and its wallpaper together. They are ordinary T3 themes, so they also work without Foyer.
 
-These are not in the video.
+| Theme | Wallpaper |
+| --- | --- |
+| Foyer | Harbor |
+| Foyer Coast | Coast |
+| Foyer Valley | Valley |
+| Foyer Orbit | Orbit |
 
-- A scheduled tasks card with **Run now**, and a notes card
-- Keyboard shortcuts
-- A switch that hides T3's floating details card on Home
-- Four presets, a card layout editor, and settings import and export
-- A Health page that shows what a T3 update switched off
+![Foyer in dark mode, Coast, Valley and Orbit](images/themes.jpg)
 
-## What differs from the video
+Foyer follows any other theme as well. It takes its colours from the theme, and corrects text that would be too faint to read. A theme can also name its own accents for Foyer in its CSS:
 
-- The numbers in **What's working** and **Growth** are website and follower counts that T3 Code does not have. Foyer shows your thread activity there until you point it at a file. See [Your own numbers](../README.md#your-own-numbers).
+- `--foyer-glow-1` to `--foyer-glow-5` colour the sidebar glow from top to bottom
+- `--foyer-ribbon-1` to `--foyer-ribbon-3` colour the bars and the current sidebar item
+
+## Good to know
+
 - **Swarm** adds instructions to your message that tell one agent to split the work between subagents. How well it splits depends on the agent.
-- **Compare** needs a new thread, because T3 starts one background thread per model.
+- **Compare** needs a new thread, because T3 starts one background thread for each model.
+- **Workflows** hides the sidebar while it is open. That is T3's own behaviour.

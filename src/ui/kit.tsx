@@ -12,6 +12,9 @@ import {
   type ReactNode,
 } from "react";
 
+import { createPortal } from "react-dom";
+
+import { Boundary } from "../kernel/slot";
 import { ICONS, type IconName } from "./icons";
 
 export type { IconName };
@@ -125,6 +128,15 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Says so when a panel or dialog crashes, because an empty box would look like missing data. */
+function Contained({ name, children }: { readonly name: string; readonly children: ReactNode }) {
+  return (
+    <Boundary name={name} fallback={<Empty>This part stopped working. Customize, Health says why.</Empty>}>
+      {children}
+    </Boundary>
+  );
+}
+
 /** A native modal dialog, which traps focus and closes on Escape by itself. */
 export function Dialog({
   title,
@@ -163,7 +175,7 @@ export function Dialog({
           <h2 id={titleId}>{title}</h2>
           <IconButton label="Close" icon="close" onClick={onClose} />
         </header>
-        {children}
+        <Contained name={`dialog: ${title}`}>{children}</Contained>
       </div>
     </dialog>
   );
@@ -220,17 +232,21 @@ export function Popover({
   return (
     <span ref={anchor} className="fy-popover-anchor">
       {trigger({ "aria-expanded": open, popoverTarget: id })}
-      <div
-        ref={panel}
-        id={id}
-        popover="auto"
-        data-slot="popover-popup"
-        className={`fy-popover ${className}`}
-        // Clear until it has a place. Hiding it outright would block focus inside it.
-        style={place ?? { opacity: 0 }}
-      >
-        {open ? children(() => panel.current?.hidePopover()) : null}
-      </div>
+      {/* In the body, because the header and wallpaper recolour everything inside them. */}
+      {createPortal(
+        <div
+          ref={panel}
+          id={id}
+          popover="auto"
+          data-slot="popover-popup"
+          className={`fy-popover ${className}`}
+          // Clear until it has a place. Hiding it outright would block focus inside it.
+          style={place ?? { opacity: 0 }}
+        >
+          {open ? <Contained name="panel">{children(() => panel.current?.hidePopover())}</Contained> : null}
+        </div>,
+        document.body,
+      )}
     </span>
   );
 }

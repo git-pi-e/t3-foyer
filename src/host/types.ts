@@ -140,6 +140,13 @@ export interface Navigation {
   readonly newThread: (project: FoyerProjectMember, prompt?: string) => Promise<NewThreadResult>;
 }
 
+export interface Themes {
+  readonly active: string;
+  readonly published: ReadonlyArray<{ readonly id: string; readonly label: string }>;
+  /** Returns false when T3 could not save the choice. */
+  readonly choose: (id: string) => boolean;
+}
+
 export interface Location {
   readonly view: FoyerView | null;
   readonly path: string;

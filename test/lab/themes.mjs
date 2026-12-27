@@ -10,9 +10,10 @@ const folder = Path.join(labFolder, "t3/userdata/themes");
 const own = FS.existsSync(folder)
   ? FS.readdirSync(folder)
       .filter((file) => file.endsWith(".json"))
-      .map((file) => {
-        const { appearance } = JSON.parse(FS.readFileSync(Path.join(folder, file), "utf8"));
-        return [file.replace(/\.json$/, ""), appearance ?? "dark"];
+      .flatMap((file) => {
+        const { appearance = "dark", variants = {}, css = "" } = JSON.parse(FS.readFileSync(Path.join(folder, file), "utf8"));
+        const pictured = css.includes("--theme-background-image");
+        return [appearance, ...Object.keys(variants)].map((mode) => [file.replace(/\.json$/, ""), mode, pictured]);
       })
   : [];
 const THEMES = [
@@ -22,7 +23,7 @@ const THEMES = [
   ]),
   ...own,
 ];
-const WALLPAPERS = ["auto", "none", "contour", "valley", "coast", ...(own.length > 0 ? ["theme"] : [])];
+const WALLPAPERS = ["auto", "none", "contour", "coast", "mist", "theme"];
 
 const TEXT = {
   greeting: ".fy-hero > h1",
@@ -41,6 +42,8 @@ const TEXT = {
   navigation: ".fy-nav-item > span",
   category: ".fy-categories button",
   "status line": ".fy-status > button:first-child",
+  "T3's thread list": '[data-slot="sidebar-content"] [data-thread-item]',
+  "T3's composer row": "[data-chat-composer-form] button:not(:disabled, .fy-modes *)",
 };
 const LARGE = new Set(["greeting"]);
 // Text that is T3's own until a Foyer wallpaper sits behind it.
@@ -84,7 +87,11 @@ const collect = (page) =>
       const texts = shown.slice(0, 3).flatMap((element) => {
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
         const nodes = [];
-        while (walker.nextNode()) if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
+        while (walker.nextNode()) {
+          const { parentElement, textContent } = walker.currentNode;
+          // T3 draws a project's initials as artwork, with its own fixed colours.
+          if (textContent.trim() && !(parentElement instanceof SVGElement)) nodes.push(walker.currentNode);
+        }
         return nodes;
       });
       for (const text of texts) {
@@ -96,7 +103,10 @@ const collect = (page) =>
         const range = document.createRange();
         range.selectNodeContents(text);
         for (const box of range.getClientRects()) {
-          if (box.width < 4) continue;
+          // Text that is hidden, scrolled away or under something else has nobody to read it.
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          const covered = !top || !(top.contains(text.parentElement) || text.parentElement.contains(top));
+          if (box.width < 4 || covered || opacity < 0.1 || getComputedStyle(text.parentElement).visibility === "hidden") continue;
           found.push({ name, color, opacity, box: [box.x, box.y, box.width, box.height].map(Math.round) });
         }
       }
@@ -143,9 +153,32 @@ const measure = async (page, texts) => {
 };
 
 let weak = 0;
-for (const [theme, appearance] of THEMES) {
+const only = process.argv[2] ?? "";
+const lowestOf = (results) => {
+  const lowest = new Map();
+  for (const { name, ratio } of results) lowest.set(name, Math.min(ratio, lowest.get(name) ?? Infinity));
+  return lowest;
+};
+
+/** T3's own text as T3 shows it. Some of it is faint to begin with, and Foyer only must not make it worse. */
+async function stockText(theme, appearance) {
+  const { page, context } = await openLab({
+    config: { wallpaper: { active: "none" }, features: { sidebarAurora: false, composerGlass: false } },
+    storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance },
+  });
+  const lowest = lowestOf(await measure(page, await collect(page)));
+  await context.close();
+  return lowest;
+}
+
+for (const [theme, appearance, pictured] of THEMES.filter(([id]) => id.includes(only))) {
+  const stock = await stockText(theme, appearance);
+  const needed = (name) =>
+    name.startsWith("T3's") && stock.has(name) ? Math.min(4.5, stock.get(name) - 0.15) : EASIER.has(name) ? 3 : 4.5;
   for (const wallpaper of WALLPAPERS) {
-    if (wallpaper === "theme" && !own.some(([id]) => id === theme)) continue;
+    if (wallpaper === "theme" && !pictured) continue;
+    // Random themes only need the two cases that differ most.
+    if (theme.startsWith("random-") && !["none", "auto"].includes(wallpaper)) continue;
     const { page, context, errors } = await openLab({
       config: { name: "Ada", wallpaper: { active: wallpaper } },
       storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance },
@@ -155,16 +188,14 @@ for (const [theme, appearance] of THEMES) {
       document.documentElement.classList.contains("dark") ? "dark" : "light",
       getComputedStyle(document.documentElement).getPropertyValue("--theme-background-image").trim() !== "",
     ]);
-    const results = await measure(page, await collect(page));
-    const lowest = new Map();
-    for (const { name, ratio } of results) lowest.set(name, Math.min(ratio, lowest.get(name) ?? Infinity));
+    const lowest = lowestOf(await measure(page, await collect(page)));
     const missing = Object.keys(TEXT).filter((name) => !lowest.has(name));
-    const low = [...lowest].filter(([name, ratio]) => ratio < (EASIER.has(name) ? 3 : 4.5));
+    const low = [...lowest].filter(([name, ratio]) => ratio < needed(name));
     if (low.length + errors.length + missing.length > 0 || active[0] !== appearance) weak += 1;
     const worst = [...lowest].sort((a, b) => a[1] - b[1])[0];
     console.log(
       `${low.length + errors.length === 0 ? "ok  " : "LOW "}  ${theme} ${appearance}, ${wallpaper}: lowest ${worst[1].toFixed(1)} (${worst[0]})` +
-        (low.length > 0 ? ` | ${low.map(([name, ratio]) => `${name} ${ratio.toFixed(1)}`).join(", ")}` : "") +
+        (low.length > 0 ? ` | ${low.map(([name, ratio]) => `${name} ${ratio.toFixed(1)} of ${needed(name).toFixed(1)}`).join(", ")}` : "") +
         (missing.length > 0 ? ` | not on screen: ${missing.join(", ")}` : "") +
         (active[0] === appearance ? "" : ` | T3 showed ${active[0]}`) +
         (errors.length > 0 ? ` | ${errors.join("; ")}` : ""),

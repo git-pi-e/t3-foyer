@@ -1,5 +1,7 @@
 /* Every colour comes from the active T3 theme's own variables. */
 /* The only fixed values are fallbacks for a variable that a future T3 might drop. */
+/* ui/theme-guard.ts publishes --fy-safe colours and --fy-share amounts for the active theme. */
+/* They match the theme's own look, and give way only where its text would be too faint to read. */
 
 :root {
   --fy-opacity: 62%;
@@ -12,40 +14,52 @@
   --fy-warn: var(--warning, #f59e0b);
   --fy-bad: var(--destructive, #ef4444);
   --fy-ask: var(--fy-primary);
-  --fy-page-fg: var(--foreground, #18181b);
-  --fy-page-muted: var(--muted-foreground, #71717a);
-  --fy-fg: var(--foreground, #18181b);
-  --fy-muted: var(--muted-foreground, #71717a);
+  --fy-page-fg: var(--fy-safe-page-fg, var(--foreground, #18181b));
+  --fy-page-muted: var(--fy-safe-page-muted, var(--muted-foreground, #71717a));
+  --fy-fg: var(--fy-safe-fg, var(--foreground, #18181b));
+  --fy-muted: var(--fy-safe-muted, var(--muted-foreground, #71717a));
+  --fy-good-text: var(--fy-safe-good, var(--fy-fg));
+  --fy-scrim: var(--background, #ffffff);
+  --fy-scrim-share: calc(var(--fy-share-scrim, 0.7) * 100%);
   --fy-base: var(--card, #ffffff);
   --fy-line: color-mix(in oklab, var(--fy-fg) 13%, transparent);
-  --fy-soft: color-mix(in oklab, var(--fy-fg) 7%, transparent);
-  --fy-lift: var(--fy-fg);
+  --fy-soft: color-mix(in oklab, var(--fy-fg) calc(var(--fy-share-soft, 0.07) * 100%), transparent);
+  --fy-hover: color-mix(in oklab, var(--fy-fg) calc(var(--fy-share-hover, 0.16) * 100%), transparent);
+  --fy-tint: calc(var(--fy-share-tint, 0.24) * 100%);
+  /* A theme can name its own sidebar glow with --foyer-glow-1 to 5. Others get it from their accents. */
+  --fy-glow-1: var(--foyer-glow-1, color-mix(in oklab, var(--info, var(--fy-primary)) 17%, transparent));
+  --fy-glow-2: var(--foyer-glow-2, color-mix(in oklab, var(--fy-primary) 19%, transparent));
+  --fy-glow-3: var(--foyer-glow-3, color-mix(in oklab, var(--fy-bad) 10%, transparent));
+  --fy-glow-4: var(--foyer-glow-4, color-mix(in oklab, var(--fy-warn) 8%, transparent));
+  --fy-glow-5: var(--foyer-glow-5, color-mix(in oklab, var(--fy-good) 15%, transparent));
 }
 
 /* Theme glass can sit on artwork of either brightness, so it is more solid than the setting says. */
-/* Some themes keep muted text right at the limit, so small text here leans a little to the main colour. */
 :root[data-foyer-tone="theme"] {
-  --fy-glass: min(100%, calc(var(--fy-opacity) + 22%));
-  --fy-muted: color-mix(in oklab, var(--muted-foreground, #71717a) 82%, var(--fy-fg));
+  --fy-glass: clamp(var(--fy-share-solid, 0.84) * 100%, var(--fy-opacity) + 22%, 100%);
 }
 
 /* Glass that is always dark or always light still leans toward the theme's accent. */
 :root[data-foyer-tone="dark"] :is(.fy-below, .fy-page, .fy-hero, .fy-on-wall) {
   --fy-fg: color-mix(in oklab, white 96%, var(--fy-primary));
-  --fy-muted: color-mix(in oklab, var(--fy-fg) 74%, transparent);
-  --fy-base: color-mix(in oklab, black 80%, var(--fy-primary));
+  --fy-muted: color-mix(in oklab, var(--fy-fg) 84%, transparent);
+  --fy-good-text: color-mix(in oklab, var(--fy-good) 35%, white);
+  --fy-base: color-mix(in oklab, black 84%, var(--fy-primary));
   --fy-line: color-mix(in oklab, white 17%, transparent);
   --fy-soft: color-mix(in oklab, white 11%, transparent);
-  --fy-lift: white;
+  --fy-hover: color-mix(in oklab, white 16%, transparent);
+  --fy-tint: 24%;
 }
 
 :root[data-foyer-tone="light"] :is(.fy-below, .fy-page, .fy-hero, .fy-on-wall) {
   --fy-fg: color-mix(in oklab, black 86%, var(--fy-primary));
-  --fy-muted: color-mix(in oklab, var(--fy-fg) 72%, transparent);
+  --fy-muted: color-mix(in oklab, var(--fy-fg) 84%, transparent);
+  --fy-good-text: color-mix(in oklab, var(--fy-good) 30%, black);
   --fy-base: color-mix(in oklab, white 92%, var(--fy-primary));
   --fy-line: color-mix(in oklab, black 12%, transparent);
   --fy-soft: color-mix(in oklab, black 6%, transparent);
-  --fy-lift: black;
+  --fy-hover: color-mix(in oklab, black 12%, transparent);
+  --fy-tint: 24%;
 }
 
 /* Text that sits on the wallpaper itself takes the same tone as the glass. */
@@ -92,7 +106,7 @@
 
 .fy-button-solid {
   background: var(--fy-primary);
-  color: var(--primary-foreground, white);
+  color: var(--fy-safe-on-primary, var(--primary-foreground, white));
 }
 
 .fy-button-icon {
@@ -101,11 +115,12 @@
 }
 
 .fy-button:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--fy-lift) 16%, transparent);
+  background: var(--fy-hover);
 }
 
 .fy-button-solid:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--fy-primary) 88%, var(--fy-lift));
+  background: var(--fy-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--fy-primary) 32%, transparent);
 }
 
 .fy-button:disabled {
@@ -115,7 +130,7 @@
 
 .fy-button[aria-pressed="true"] {
   background: var(--fy-soft);
-  color: var(--fy-primary);
+  box-shadow: inset 0 0 0 2px currentcolor;
 }
 
 :is(.fy-below, .fy-page, .fy-hero, .fy-popover, .fy-dialog, .fy-sidebar-top, .fy-sidebar-bottom, .fy-header-controls, .fy-segmented)
@@ -130,7 +145,8 @@
   width: 2.25rem;
   height: 1.375rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--fy-fg) 22%, transparent);
+  background: var(--fy-soft);
+  box-shadow: inset 0 0 0 1.5px var(--fy-muted);
   cursor: pointer;
   transition: background-color 140ms ease-out;
 }
@@ -142,8 +158,8 @@
   width: 1rem;
   height: 1rem;
   border-radius: 999px;
-  background: white;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  background: var(--fy-muted);
+  transform: scale(0.8);
   transition: transform 140ms ease-out;
 }
 
@@ -152,6 +168,7 @@
 }
 
 .fy-switch[aria-checked="true"] > span {
+  background: var(--fy-safe-on-primary, white);
   transform: translateX(0.875rem);
 }
 
@@ -165,14 +182,14 @@
   flex: none;
   padding: 0.1875rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--foreground, black) 8%, transparent);
+  background: var(--fy-soft);
 }
 
 .fy-segmented button {
   min-height: 1.625rem;
   padding: 0 0.7rem;
   border-radius: 999px;
-  color: color-mix(in oklab, var(--foreground, black) 82%, transparent);
+  color: var(--fy-fg);
   font-size: 0.75rem;
   font-weight: 550;
   white-space: nowrap;
@@ -180,19 +197,25 @@
 }
 
 .fy-segmented button:hover:not(:disabled) {
-  color: var(--foreground, inherit);
+  box-shadow: inset 0 0 0 1px var(--fy-line);
 }
 
-.fy-segmented button[aria-pressed="true"] {
-  background: var(--popover, white);
-  color: var(--foreground, inherit);
+:is(.fy-segmented, .fy-categories) button[aria-pressed="true"] {
+  background: var(--fy-safe-selected, var(--popover, white)) !important;
+  color: var(--fy-safe-selected-fg, var(--foreground, inherit));
   box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
 }
 
-/* Dark themes often use black for popovers, which would sink into the track. */
-:root.dark :is(.fy-segmented, .fy-categories) button[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--foreground, white) 20%, var(--popover, black));
-  color: var(--foreground, white);
+.fy-modes {
+  --fy-fg: var(--fy-safe-mode-fg, var(--foreground, #18181b));
+  --fy-track: var(--fy-share-mode-track, 0.08);
+  --fy-line: color-mix(in oklab, var(--fy-fg) 22%, transparent);
+  --fy-soft: color-mix(in oklab, var(--fy-fg) calc(var(--fy-track) * 100%), transparent);
+}
+
+:root[data-foyer-composer-glass] main[data-foyer-wall="home"] .fy-modes {
+  --fy-fg: var(--fy-safe-composer-fg, var(--foreground, #18181b));
+  --fy-track: var(--fy-share-track, 0.08);
 }
 
 .fy-segmented button:disabled {
@@ -210,15 +233,15 @@ select.fy-modes {
   height: 1.75rem;
   padding-inline: 0.5rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--foreground, black) 8%, transparent);
-  color: var(--foreground, inherit);
+  background: var(--fy-soft);
+  color: var(--fy-fg);
   font-size: 0.75rem;
   font-weight: 550;
 }
 
 select.fy-modes option {
   background: var(--popover, white);
-  color: var(--popover-foreground, black);
+  color: var(--fy-safe-pop-fg, var(--popover-foreground, black));
 }
 
 .fy-count {
@@ -248,23 +271,38 @@ select.fy-modes option {
 
 [data-severity="good"] {
   --fy-hue: var(--fy-good);
+  --fy-hue-text: var(--fy-safe-tag-good);
 }
 
 [data-severity="ask"] {
   --fy-hue: var(--fy-ask);
+  --fy-hue-text: var(--fy-safe-tag-ask);
 }
 
 [data-severity="warn"] {
   --fy-hue: var(--fy-warn);
+  --fy-hue-text: var(--fy-safe-tag-warn);
 }
 
 [data-severity="bad"] {
   --fy-hue: var(--fy-bad);
+  --fy-hue-text: var(--fy-safe-tag-bad);
+}
+
+/* The guard's label colours are made for the theme's own card, so dark and light glass mix theirs. */
+:root[data-foyer-tone]:not([data-foyer-tone="theme"])
+  :is(.fy-below, .fy-page, .fy-hero, .fy-on-wall)
+  [data-severity] {
+  --fy-hue-text: color-mix(in oklab, var(--fy-hue) 32%, var(--fy-fg));
+}
+
+html[data-foyer-tone] :is(.fy-popover, .fy-dialog) [data-severity][data-severity] {
+  --fy-hue-text: var(--fy-fg);
 }
 
 .fy-tag[data-severity] {
-  background: color-mix(in oklab, var(--fy-hue) 24%, transparent);
-  color: color-mix(in oklab, var(--fy-hue) 32%, var(--fy-fg));
+  background: color-mix(in oklab, var(--fy-hue) var(--fy-tint), transparent);
+  color: var(--fy-hue-text, var(--fy-fg));
 }
 
 .fy-badge-icon {
@@ -274,8 +312,8 @@ select.fy-modes option {
   width: 1.875rem;
   height: 1.875rem;
   border-radius: 0.55rem;
-  background: color-mix(in oklab, var(--fy-hue) 30%, transparent);
-  color: color-mix(in oklab, var(--fy-hue) 50%, var(--fy-fg));
+  background: color-mix(in oklab, var(--fy-hue) var(--fy-tint), transparent);
+  color: var(--fy-hue-text, var(--fy-fg));
 }
 
 .fy-dot {
@@ -289,7 +327,7 @@ select.fy-modes option {
 }
 
 .fy-good {
-  color: color-mix(in oklab, var(--fy-good) 42%, var(--fy-fg));
+  color: var(--fy-good-text);
 }
 
 .fy-faint,
@@ -357,12 +395,14 @@ select.fy-modes option {
 
 .fy-popover,
 .fy-dialog {
-  --fy-fg: var(--popover-foreground, var(--foreground, #18181b));
-  --fy-muted: var(--muted-foreground, #71717a);
+  --fy-fg: var(--fy-safe-pop-fg, var(--popover-foreground, #18181b));
+  --fy-muted: var(--fy-safe-pop-muted, var(--muted-foreground, #71717a));
+  --fy-good-text: var(--fy-fg);
   --fy-base: var(--popover, white);
   --fy-line: var(--border, color-mix(in oklab, var(--fy-fg) 13%, transparent));
-  --fy-soft: color-mix(in oklab, var(--fy-fg) 7%, transparent);
-  --fy-lift: var(--fy-fg);
+  --fy-soft: color-mix(in oklab, var(--fy-fg) calc(var(--fy-share-pop-soft, 0.07) * 100%), transparent);
+  --fy-hover: color-mix(in oklab, var(--fy-fg) calc(var(--fy-share-pop-hover, 0.16) * 100%), transparent);
+  --fy-tint: calc(var(--fy-share-pop-tint, 0.24) * 100%);
   border: 1px solid var(--fy-line);
   background: var(--fy-base);
   color: var(--fy-fg);
@@ -418,6 +458,7 @@ select.fy-modes option {
   max-height: inherit;
   padding: 1.1rem 1.25rem 1.25rem;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .fy-dialog-body > header {
@@ -447,7 +488,7 @@ select.fy-modes option {
   border: 1px solid var(--border, transparent);
   border-radius: 0.8rem;
   background: var(--popover, white);
-  color: var(--popover-foreground, inherit);
+  color: var(--fy-safe-pop-fg, var(--popover-foreground, inherit));
   box-shadow: 0 10px 30px -8px rgb(0 0 0 / 35%);
   font-size: 0.8125rem;
 }
@@ -469,14 +510,14 @@ select.fy-modes option {
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--fy-line);
   border-radius: 0.55rem;
-  background: color-mix(in oklab, var(--fy-fg) 4%, transparent);
+  background: var(--fy-soft);
   color: inherit;
   font-size: 0.8125rem;
 }
 
 :is(.fy-form, .fy-dialog, .fy-details) select option {
   background: var(--popover, white);
-  color: var(--popover-foreground, black);
+  color: var(--fy-safe-pop-fg, var(--popover-foreground, black));
 }
 
 .fy-actions {
@@ -539,17 +580,20 @@ main[data-foyer-wall] [data-workspace-area="conversation"]:is(*)::after {
   display: none !important;
 }
 
+/* The shade is measured from each photo, so the greeting reads on it without a patch of its own. */
 :root[data-foyer-tone="dark"] .fy-wall-veil {
+  --fy-top: max(var(--fy-shade-dark, 30%), var(--fy-dim));
   background: linear-gradient(
-    color-mix(in oklab, black calc(var(--fy-dim) + 16%), transparent),
-    color-mix(in oklab, black var(--fy-dim), transparent) 45%
+    color-mix(in srgb, black var(--fy-top), transparent) 46%,
+    color-mix(in srgb, black max(var(--fy-dim), var(--fy-top) * 0.6), transparent) 82%
   );
 }
 
 :root[data-foyer-tone="light"] .fy-wall-veil {
+  --fy-top: max(var(--fy-shade-light, 40%), var(--fy-dim));
   background: linear-gradient(
-    color-mix(in oklab, white calc(var(--fy-dim) + 24%), transparent),
-    color-mix(in oklab, white var(--fy-dim), transparent) 60%
+    color-mix(in srgb, white var(--fy-top), transparent) 46%,
+    color-mix(in srgb, white max(var(--fy-dim), var(--fy-top) * 0.6), transparent) 82%
   );
 }
 
@@ -711,14 +755,46 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
   --fy-fg: var(--foreground, inherit);
   --fy-line: color-mix(in oklab, var(--foreground, black) 16%, transparent);
   --fy-soft: color-mix(in oklab, var(--foreground, black) 8%, transparent);
-  --fy-lift: var(--foreground, black);
+  --fy-hover: color-mix(in oklab, var(--foreground, black) 16%, transparent);
+}
+
+/* Off the wallpaper, header buttons use the theme's own toolbar pair with a readable label. */
+html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button) {
+  border-color: var(--fy-line) !important;
+  background: var(--toolbar-control, var(--fy-soft));
+  color: var(--fy-safe-head-fg, var(--foreground, inherit));
+}
+
+/* Icon buttons sit inside a group that has its own outline. */
+html [data-chat-header] .fy-header-controls .fy-switcher .fy-button {
+  border-color: transparent !important;
+}
+
+html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hover:not(:disabled) {
+  background: var(--fy-safe-head-hover, var(--fy-hover));
+}
+
+:root[data-foyer-tone]:not([data-foyer-tone="theme"])
+  main[data-foyer-wall="home"]
+  [data-chat-header]
+  .fy-header-controls
+  :is(.fy-header-pill, .fy-button):hover:not(:disabled) {
+  background: var(--fy-hover);
+}
+
+:root[data-foyer-tone]:not([data-foyer-tone="theme"])
+  main[data-foyer-wall="home"]
+  [data-chat-header]
+  .fy-header-controls
+  :is(.fy-header-pill, .fy-button) {
+  color: var(--foreground);
 }
 
 .fy-header-pill em {
   min-width: 1.15rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--fy-lift) 18%, transparent);
+  background: color-mix(in oklab, currentcolor calc(var(--fy-share-head-count, 0.18) * 100%), transparent);
   font-size: 0.6875rem;
   font-style: normal;
   text-align: center;
@@ -774,7 +850,7 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
   flex-basis: clamp(12.5rem, 25vh, 16rem) !important;
 }
 
-:root[data-foyer-hide-details] main:has([data-foyer-home]) [data-thread-details-card] {
+:root[data-foyer-hide-details] main:has(.fy-hero) [data-thread-details-card] {
   display: none;
 }
 
@@ -794,22 +870,21 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
   text-wrap: balance;
 }
 
-/* A soft patch behind the greeting keeps it readable on any picture, including the user's own. */
-[data-foyer-wall] .fy-hero {
+/* In the theme's own tone nothing shades the picture, so a soft patch of the page colour sits behind the text. */
+.fy-hero {
   position: relative;
   isolation: isolate;
 }
 
-[data-foyer-wall] .fy-hero::before {
+:root[data-foyer-pictured] .fy-hero::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: -8rem -16rem -6rem;
   background: radial-gradient(
     closest-side,
-    color-mix(in oklab, var(--fy-base) 62%, transparent),
-    color-mix(in oklab, var(--fy-base) 54%, transparent) 45%,
-    color-mix(in oklab, var(--fy-base) 22%, transparent) 75%,
+    color-mix(in oklab, var(--fy-scrim) var(--fy-scrim-share), transparent) 48%,
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.35), transparent) 78%,
     transparent
   );
   pointer-events: none;
@@ -910,13 +985,9 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
   cursor: pointer;
 }
 
-.fy-ask .fy-popover button {
-  display: inline-flex;
-}
-
 .fy-ask > * > button:hover,
 .fy-insight:hover {
-  background-color: color-mix(in oklab, var(--fy-lift) 14%, var(--fy-base));
+  background: linear-gradient(var(--fy-hover) 0 0) var(--fy-base);
 }
 
 .fy-insight {
@@ -1108,8 +1179,9 @@ button.fy-row-text:not(:disabled):hover > strong {
   border-radius: inherit;
   background: linear-gradient(
     90deg,
-    color-mix(in oklab, var(--fy-primary) 72%, var(--fy-fg)),
-    color-mix(in oklab, var(--chart-2, var(--fy-good)) 72%, var(--fy-fg))
+    var(--foyer-ribbon-1, color-mix(in oklab, var(--fy-primary) 72%, var(--fy-fg))),
+    var(--foyer-ribbon-2, color-mix(in oklab, var(--fy-primary) 40%, var(--chart-2, var(--fy-good)))),
+    var(--foyer-ribbon-3, color-mix(in oklab, var(--chart-2, var(--fy-good)) 72%, var(--fy-fg)))
   );
 }
 
@@ -1134,7 +1206,7 @@ button.fy-row-text:not(:disabled):hover > strong {
 
 .fy-trends path {
   fill: none;
-  stroke: color-mix(in oklab, var(--fy-primary) 62%, var(--fy-fg));
+  stroke: color-mix(in oklab, var(--foyer-ribbon-1, var(--fy-primary)) 62%, var(--fy-fg));
   stroke-width: 2;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -1168,15 +1240,42 @@ button.fy-row-text:not(:disabled):hover > strong {
   align-items: center;
   gap: 0.4rem;
   padding-bottom: 0.75rem;
-  color: color-mix(in oklab, var(--fy-warn) 55%, var(--fy-fg));
+  color: var(--fy-fg);
   font-size: 0.8125rem;
+  font-weight: 560;
 }
 
 /* Composer */
 
 :root[data-foyer-composer-glass] main[data-foyer-wall="home"] [data-slot="composer-host"]::before {
-  background: color-mix(in oklab, var(--card, white) 68%, transparent) !important;
+  background: color-mix(
+    in oklab,
+    var(--chat-composer-glass-surface, var(--card, white)) calc(var(--fy-share-composer-solid, 0.68) * 100%),
+    transparent
+  ) !important;
   backdrop-filter: blur(var(--fy-blur)) saturate(1.35) !important;
+}
+
+/* T3 names a wrapper here for its phone layout transition, and a named element blocks blur inside it. */
+:root[data-foyer-composer-glass]
+  main[data-foyer-wall="home"]
+  [data-chat-composer-overlay]
+  :has([data-slot="composer-shell"]) {
+  view-transition-name: none !important;
+}
+
+/* Light glass lifts the shaded picture back up, so the composer takes a clear tint of it. */
+:root[data-foyer-composer-glass]:not(.dark) main[data-foyer-wall="home"] [data-slot="composer-host"]::before {
+  backdrop-filter: blur(var(--fy-blur)) saturate(1.7) brightness(2.1) !important;
+}
+
+/* T3's own text in the glass composer is matched to what can show through it. */
+:root[data-foyer-composer-glass] main[data-foyer-wall="home"] [data-slot="composer-host"] {
+  --contrast-foreground: var(--fy-safe-composer-fg, var(--foreground));
+  --contrast-muted-foreground: var(--fy-safe-composer-muted, var(--muted-foreground));
+  --contrast-secondary-label: var(--fy-safe-composer-muted, var(--muted-foreground));
+  --contrast-icon-muted: var(--fy-safe-composer-muted, var(--muted-foreground));
+  --contrast-placeholder: var(--fy-safe-composer-muted, var(--muted-foreground));
 }
 
 /* The row under the composer becomes a small tray, because it would vanish on a busy picture. */
@@ -1200,12 +1299,13 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 }
 
 :root[data-foyer-composer-accent] [data-chat-composer-form] {
+  --fy-fade: calc(var(--fy-share-accent-fade, 1) * 1%);
   background-image: linear-gradient(
     90deg,
-    color-mix(in oklab, var(--fy-bad) 9%, transparent),
-    color-mix(in oklab, var(--fy-warn) 9%, transparent) 30%,
-    color-mix(in oklab, var(--fy-good) 9%, transparent) 55%,
-    color-mix(in oklab, var(--fy-primary) 13%, transparent)
+    color-mix(in oklab, var(--fy-bad) calc(var(--fy-fade) * 9), transparent),
+    color-mix(in oklab, var(--fy-warn) calc(var(--fy-fade) * 9), transparent) 30%,
+    color-mix(in oklab, var(--fy-good) calc(var(--fy-fade) * 9), transparent) 55%,
+    color-mix(in oklab, var(--fy-primary) calc(var(--fy-fade) * 13), transparent)
   );
   background-position: bottom;
   background-size: 100% 2.9rem;
@@ -1217,29 +1317,44 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 /* T3 draws its paper grain through the same property, so the grain stays as the first layer. */
 :root[data-foyer-aurora] [data-slot="sidebar-inner"] {
-  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  --fy-glow: calc(var(--fy-share-glow, 1) * 100%);
+  /* T3's own text here moves with the glow, so it stays as clear as before. */
+  --contrast-sidebar-foreground: var(--fy-safe-side-fg, var(--sidebar-foreground));
+  --contrast-foreground: var(--fy-safe-side-fg, var(--foreground));
+  --contrast-sidebar-muted-foreground: var(--fy-safe-side-muted, var(--sidebar-muted-foreground));
+  --contrast-muted-foreground: var(--fy-safe-side-muted, var(--muted-foreground));
+  --contrast-secondary-label: var(--fy-safe-side-muted, var(--muted-foreground));
+  --contrast-icon-muted: var(--fy-safe-side-muted, var(--muted-foreground));
+  --success-foreground: var(--fy-safe-side-good, var(--success));
+  --warning-foreground: var(--fy-safe-side-warn, var(--warning));
+  --error-foreground: var(--fy-safe-side-bad, var(--destructive));
+  --destructive-foreground: var(--fy-safe-side-bad, var(--destructive));
+  --info-foreground: var(--fy-safe-side-info, var(--info));
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   background-size:
     var(--surface-grain-size, auto),
+    100% 100%,
     100% 100%,
     100% 100%,
     100% 100%,
     100% 100%;
   background-image:
     var(--surface-grain, none),
-    radial-gradient(120% 34% at 0% 0%, color-mix(in oklab, var(--info, var(--fy-primary)) 17%, transparent), transparent),
-    radial-gradient(110% 38% at 100% 20%, color-mix(in oklab, var(--fy-primary) 19%, transparent), transparent),
-    radial-gradient(130% 36% at 20% 62%, color-mix(in oklab, var(--fy-bad) 10%, transparent), transparent),
-    radial-gradient(120% 30% at 60% 100%, color-mix(in oklab, var(--fy-good) 15%, transparent), transparent);
+    radial-gradient(130% 36% at 0% 0%, color-mix(in srgb, var(--fy-glow-1) var(--fy-glow), transparent), transparent),
+    radial-gradient(120% 40% at 100% 18%, color-mix(in srgb, var(--fy-glow-2) var(--fy-glow), transparent), transparent),
+    radial-gradient(140% 34% at 10% 50%, color-mix(in srgb, var(--fy-glow-3) var(--fy-glow), transparent), transparent),
+    radial-gradient(130% 30% at 90% 76%, color-mix(in srgb, var(--fy-glow-4) var(--fy-glow), transparent), transparent),
+    radial-gradient(140% 30% at 40% 104%, color-mix(in srgb, var(--fy-glow-5) var(--fy-glow), transparent), transparent);
 }
 
 .fy-sidebar-top,
 .fy-sidebar-bottom {
-  --fy-fg: var(--sidebar-foreground, var(--foreground, #18181b));
-  --fy-muted: var(--sidebar-muted-foreground, var(--muted-foreground, #71717a));
+  --fy-fg: var(--fy-safe-side-fg, var(--sidebar-foreground, #18181b));
+  --fy-muted: var(--fy-safe-side-muted, var(--sidebar-muted-foreground, #71717a));
   --fy-base: var(--sidebar, white);
   --fy-line: var(--sidebar-border, var(--border, rgb(0 0 0 / 10%)));
-  --fy-soft: color-mix(in oklab, var(--fy-fg) 7%, transparent);
-  --fy-lift: var(--fy-fg);
+  --fy-soft: color-mix(in oklab, var(--fy-fg) calc(var(--fy-share-side-soft, 0.07) * 100%), transparent);
+  --fy-hover: var(--fy-safe-side-hover, var(--sidebar-row-hover, var(--fy-soft)));
   display: grid;
   gap: 0.6rem;
   color: var(--fy-fg);
@@ -1280,7 +1395,8 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   cursor: pointer;
 }
 
-:is(.fy-nav-item, .fy-thread-link, .fy-category-projects > button) > span {
+/* The label takes the free space. A project icon is a span as well, and must keep its own size. */
+:is(.fy-nav-item, .fy-thread-link, .fy-category-projects > button) > span:not(.foyer-project-icon) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1289,15 +1405,18 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 }
 
 :is(.fy-nav-item, .fy-thread-link, .fy-category-projects > button):hover {
-  background: var(--sidebar-row-hover, var(--fy-soft));
+  background: var(--fy-hover);
 }
 
 :is(.fy-nav-item, .fy-category-projects > button)[aria-current="page"] {
+  --fy-current: calc(var(--fy-share-side-current, 0.22) * 100%);
   background: linear-gradient(
     90deg,
-    color-mix(in oklab, var(--fy-primary) 22%, transparent),
-    color-mix(in oklab, var(--fy-primary) 10%, transparent)
+    color-mix(in oklab, var(--foyer-ribbon-1, var(--fy-primary)) var(--fy-current), transparent),
+    color-mix(in oklab, var(--foyer-ribbon-2, var(--fy-primary)) calc(var(--fy-current) * 0.8), transparent),
+    color-mix(in oklab, var(--foyer-ribbon-3, var(--fy-primary)) calc(var(--fy-current) * 0.6), transparent)
   );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foyer-ribbon-1, var(--fy-primary)) 34%, transparent);
 }
 
 .fy-categories {
@@ -1323,12 +1442,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-categories button:hover {
   color: var(--fy-fg);
-}
-
-.fy-categories button[aria-pressed="true"] {
-  background: var(--popover, white);
-  color: var(--popover-foreground, inherit);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
 }
 
 .fy-category-projects {
@@ -1397,10 +1510,17 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   align-items: center;
   min-width: 0;
   min-height: 1.875rem;
-  padding-inline: 0.55rem;
+  padding-inline: 0.55rem 0.3rem;
   border-radius: 0.5rem;
   font-size: 0.75rem;
   font-weight: 560;
+  white-space: nowrap;
+}
+
+/* T3's sidebar can get narrow, and both counts have to stay on one line. */
+.fy-status .fy-button-icon {
+  width: 1.75rem;
+  min-height: 1.75rem;
 }
 
 .fy-status > button:first-child:not(:disabled) {
@@ -1408,14 +1528,14 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 }
 
 .fy-status > button:first-child:not(:disabled):hover {
-  background: var(--sidebar-row-hover, var(--fy-soft));
+  background: var(--fy-hover);
 }
 
 .fy-status strong {
   margin-inline-start: auto;
   padding-inline-start: 0.5rem;
   white-space: nowrap;
-  color: color-mix(in oklab, var(--fy-primary) 38%, var(--fy-fg));
+  color: var(--fy-safe-side-accent, var(--fy-fg));
   font-weight: 600;
 }
 
@@ -1804,7 +1924,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-presets {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(13rem, 40%), 1fr));
   gap: 0.5rem;
 }
 
@@ -1825,7 +1945,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-presets button[aria-pressed="true"] {
   border-color: var(--fy-primary);
-  background: color-mix(in oklab, var(--fy-primary) 9%, transparent);
+  background: color-mix(in oklab, var(--fy-primary) calc(var(--fy-share-pop-chosen, 0.09) * 100%), transparent);
 }
 
 .fy-presets span {
@@ -1902,11 +2022,21 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   right: 0.35rem;
   width: 1.625rem;
   min-height: 1.625rem;
-  background: color-mix(in oklab, var(--fy-base) 82%, transparent);
+  background: var(--fy-base);
 }
 
 .fy-wall-grid .fy-button + .fy-button {
   right: 2.25rem;
+}
+
+/* A filled star says "in the header" without a second ring next to the chosen picture's own. */
+.fy-wall-grid .fy-button[aria-pressed="true"] {
+  background: var(--fy-base);
+  box-shadow: none;
+}
+
+.fy-wall-grid .fy-button[aria-pressed="true"] svg {
+  fill: currentcolor;
 }
 
 .fy-nav-edit {
@@ -1917,6 +2047,13 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   padding-block: 0.4rem;
   border-bottom: 1px solid var(--fy-line);
   font-size: 0.75rem;
+}
+
+.fy-nav-edit label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 
 .fy-nav-edit + .fy-button {

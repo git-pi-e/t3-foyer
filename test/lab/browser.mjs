@@ -40,7 +40,7 @@ export async function openLab({ width = 1440, height = 900, config = {}, storage
       for (const [key, value] of Object.entries(extra)) localStorage.setItem(key, value);
     },
     // The profile outlives each run, so the theme is always set and never left over.
-    [config, { "t3code:theme": "t3-code", "t3code:theme-appearance-mode": scheme, ...storage }],
+    [config, { "foyer:faults": "{}", "t3code:theme": "t3-code", "t3code:theme-appearance-mode": scheme, ...storage }],
   );
   await page.reload();
   await page.waitForFunction(() => globalThis.__foyer?.started === true);

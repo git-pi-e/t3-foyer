@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { CAPABILITIES, DOM_HOOKS, SLOTS } from "../engine/contract.mjs";
 import { moduleFile } from "../engine/plugin.mjs";
 import { smoke } from "../engine/smoke.mjs";
+import { installThemes, removeThemes } from "../engine/themes.mjs";
 
 const root = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..");
 const upstream = process.env.FOYER_UPSTREAM ?? Path.join(root, ".upstream/t3code");
@@ -237,9 +238,11 @@ function writeViteConfig() {
       `import base from "./vite.config";`,
       `import { foyerPlugin } from ${plugin};`,
       `const plan = JSON.parse(FS.readFileSync(process.env.FOYER_PLAN!, "utf8"));`,
+      `const extra = process.env.FOYER_TEST_PLUGIN;`,
+      `const plugins = [...(extra ? [(await import(extra)).default(plan)] : []), foyerPlugin(plan)];`,
       `export default ((env) => mergeConfig(`,
       `  (typeof base === "function" ? base(env) : base) as UserConfig,`,
-      `  { plugins: [foyerPlugin(plan)], build: { outDir: plan.outDir, sourcemap: false } },`,
+      `  { plugins, build: { outDir: plan.outDir, sourcemap: false } },`,
       `)) satisfies UserConfigFnObject;`,
       "",
     ].join("\n"),
@@ -438,12 +441,26 @@ function dev() {
   server.on("exit", (code) => process.exit(code ?? 0));
 }
 
+function themes(mode) {
+  if (mode === "remove") {
+    const removed = removeThemes();
+    say(removed.length > 0 ? `Removed ${removed.join(", ")}.` : "Foyer’s themes were not installed.");
+    return;
+  }
+  if (mode !== "install") fail("Use `foyer themes install` or `foyer themes remove`.");
+  for (const { id, name, installed } of installThemes()) {
+    say(installed ? `Installed ${name}` : `Left ${id}.json alone, because Foyer did not make it.`);
+  }
+  say("Your current theme is unchanged. Pick one under Customize, Look, or in T3 Code’s Appearance settings.");
+}
+
 const HELP = `foyer <command>
 
   update [--if-needed] [--skip-smoke]   Match the installed T3 Code, build, test and publish
   check                                 Show which connection points fit the installed release
   status                                Show versions and what is switched off
   rollback                              Go back to the build before this one
+  themes install|remove                 Add Foyer's own themes to T3 Code, or take them out
   auto-update on|off                    Rebuild whenever T3 Code updates (macOS)
   dev                                   Live edits against the installed release
 
@@ -470,6 +487,7 @@ const commands = {
     }),
   status,
   rollback: () => withLock(rollback),
+  themes: () => themes(flags[0]),
   "auto-update": () => autoUpdate(flags[0]),
   dev,
 };

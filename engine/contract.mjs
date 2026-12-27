@@ -67,6 +67,7 @@ export const CAPABILITIES = [
   { id: "schedules", label: "Scheduled tasks" },
   { id: "providers", label: "Agents" },
   { id: "appearance", label: "Light and dark mode" },
+  { id: "themes", label: "Themes" },
   { id: "projectIcon", label: "Project icons" },
   { id: "markdown", label: "Markdown preview" },
   { id: "artifacts", label: "Thread artifacts" },

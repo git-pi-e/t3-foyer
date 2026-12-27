@@ -5,6 +5,7 @@ import { useWorkspace } from "../../core/data";
 import { inbox } from "../../core/model";
 import { toggleFocus, useUi } from "../../core/ui-state";
 import { useNavigation } from "../../host/navigation";
+import { Boundary } from "../../kernel/slot";
 import type { HeaderProps } from "../../slots/props";
 import { Button, Icon, IconButton, Popover, useNow } from "../../ui/kit";
 import { ScheduleRows } from "../home/Dashboard";
@@ -117,24 +118,50 @@ function useRoom(root: React.RefObject<HTMLElement | null>): "full" | "icons" | 
   return room;
 }
 
-/** The controls at the right of T3's chat header. */
-export function HeaderControls({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
-  const props = slotProps as unknown as HeaderProps;
-  const config = useConfig();
-  const { focus } = useUi();
-  const onHome = useOnHome();
+/** The project that the open chat belongs to. */
+function useChatProject({ activeProject }: HeaderProps) {
   const { projects } = useWorkspace();
-  const root = useRef<HTMLDivElement>(null);
-  const room = useRoom(root);
-  const thread = props.isServerThread
-    ? { environmentId: props.activeThreadEnvironmentId, id: props.activeThreadId }
-    : null;
-  const artifacts = useThreadArtifacts(thread);
-  const { activeProject } = props;
   const projectRef = activeProject ? `${activeProject.environmentId}:${activeProject.id}` : "";
   const entry = projects.find(({ project }) => project.members.some(({ ref }) => ref === projectRef));
-  const member = entry?.project.members.find(({ ref }) => ref === projectRef);
-  const { features } = config;
+  return { entry, member: entry?.project.members.find(({ ref }) => ref === projectRef) };
+}
+
+function ArtifactsButton({ chat }: { readonly chat: HeaderProps }) {
+  const thread = chat.isServerThread
+    ? { environmentId: chat.activeThreadEnvironmentId, id: chat.activeThreadId }
+    : null;
+  const artifacts = useThreadArtifacts(thread);
+  const { member } = useChatProject(chat);
+  return (
+    <PanelButton icon="artifacts" label="Artifacts" count={thread ? artifacts.length : 0}>
+      {() => (
+        <ArtifactRows
+          artifacts={artifacts}
+          environmentId={member?.environmentId ?? null}
+          root={member?.root ?? ""}
+        />
+      )}
+    </PanelButton>
+  );
+}
+
+function ContextButton({ chat }: { readonly chat: HeaderProps }) {
+  const { entry } = useChatProject(chat);
+  return entry ? (
+    <PanelButton icon="context" label="Context">
+      {() => <ProjectContext entry={entry} />}
+    </PanelButton>
+  ) : null;
+}
+
+/** The controls at the right of T3's chat header. Each one can fail without the others. */
+export function HeaderControls({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
+  const props = slotProps as unknown as HeaderProps;
+  const { features, wallpaper } = useConfig();
+  const { focus } = useUi();
+  const onHome = useOnHome();
+  const root = useRef<HTMLDivElement>(null);
+  const room = useRoom(root);
   return (
     <div
       ref={root}
@@ -146,24 +173,26 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
       {onHome ? <FocusButton /> : null}
       {focus && onHome ? null : (
         <>
-          {onHome || config.wallpaper.show === "everywhere" ? <WallpaperSwitcher /> : null}
-          <DecisionsButton />
-          {features.headerArtifacts ? (
-            <PanelButton icon="artifacts" label="Artifacts" count={thread ? artifacts.length : 0}>
-              {() => (
-                <ArtifactRows
-                  artifacts={artifacts}
-                  environmentId={member?.environmentId ?? null}
-                  root={member?.root ?? ""}
-                />
-              )}
-            </PanelButton>
+          {onHome || wallpaper.show === "everywhere" ? (
+            <Boundary name="header wallpapers">
+              <WallpaperSwitcher />
+            </Boundary>
           ) : null}
-          <LoopsButton />
-          {features.headerContext && entry ? (
-            <PanelButton icon="context" label="Context">
-              {() => <ProjectContext entry={entry} />}
-            </PanelButton>
+          <Boundary name="header decisions">
+            <DecisionsButton />
+          </Boundary>
+          {features.headerArtifacts ? (
+            <Boundary name="header artifacts">
+              <ArtifactsButton chat={props} />
+            </Boundary>
+          ) : null}
+          <Boundary name="header loops">
+            <LoopsButton />
+          </Boundary>
+          {features.headerContext ? (
+            <Boundary name="header context">
+              <ContextButton chat={props} />
+            </Boundary>
           ) : null}
         </>
       )}

@@ -26,11 +26,12 @@ if (prompts().some((text) => text.includes("Plain message alpha"))) {
 }
 
 let failures = 0;
-async function check(name, options, work) {
+async function check(name, options, work, expected = []) {
   const { page, context, errors } = await openLab({ config: BASE, ...options });
   try {
     await work(page, context);
-    assert.deepEqual(errors, [], "The page reported errors");
+    const surprises = errors.filter((error) => !expected.some((pattern) => pattern.test(error)));
+    assert.deepEqual(surprises, [], "The page reported errors");
     console.log(`ok    ${name}`);
   } catch (error) {
     failures += 1;
@@ -329,9 +330,59 @@ await check("an added wallpaper shows, stays after a reload and can be deleted",
   await page.reload();
   await page.waitForFunction(() => document.querySelector(".fy-wall img")?.src.startsWith("blob:"));
   await page.getByRole("button", { name: "Customize Foyer" }).last().click();
-  await page.getByRole("tab", { name: "Wallpaper and glass" }).click();
+  await page.getByRole("tab", { name: "Look", exact: true }).click();
   await page.getByRole("button", { name: "Delete orbit" }).click();
   await page.waitForFunction(() => !document.querySelector(".fy-wall"));
+});
+
+await check("wallpapers outlive the server that sent them, and hills stand in for a lost one", {}, async (page, context) => {
+  await home(page);
+  await page.waitForTimeout(1_500);
+  // The app keeps running in the page while every photo address stops answering.
+  await context.route((url) => url.pathname.endsWith(".jpg"), (route) => route.abort());
+  await (await context.newCDPSession(page)).send("Network.clearBrowserCache");
+  await page.evaluate(() => {
+    for (const image of document.images) if (image.src.includes("valley")) image.src = `${image.src}?gone`;
+  });
+  await page.getByRole("button", { name: "Valley", exact: true }).click();
+  await page.waitForFunction(() => {
+    const image = document.querySelector("main .fy-wall img");
+    return image?.src.startsWith("blob:") && image.naturalWidth > 0;
+  });
+  // With no copy either, which is a reload after the files are gone, something is still drawn.
+  await page.reload();
+  await page.waitForFunction(() => globalThis.__foyer?.started === true);
+  await home(page);
+  await page.locator("main .fy-wall .fy-ridgeline").waitFor();
+}, [/hills stand in/]);
+
+await check("each of Foyer's looks sets T3's theme and the wallpaper", {}, async (page) => {
+  await home(page);
+  await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  for (const [theme, wallpaper] of [["foyer-coast", "coast"], ["foyer-valley", "valley"], ["foyer-orbit", "orbit"], ["foyer", "harbor"]]) {
+    const index = ["foyer", "foyer-coast", "foyer-valley", "foyer-orbit"].indexOf(theme);
+    await page.locator(".fy-presets button").nth(index).click();
+    await page.waitForFunction((id) => document.documentElement.dataset.themeId === id, theme);
+    await page.waitForFunction((id) => document.querySelector("main .fy-wall img")?.src.includes(id), wallpaper);
+  }
+});
+
+await check("panels in the header show their buttons in the theme's own colours", {}, async (page) => {
+  await home(page);
+  await page.locator(".fy-header-pill[title='Loops']").click();
+  const button = page.getByRole("button", { name: "Manage scheduled tasks" });
+  const [text, panel] = await button.evaluate((node) => [getComputedStyle(node).color, getComputedStyle(node.closest(".fy-popover")).backgroundColor]);
+  assert.notEqual(text, panel);
+});
+
+await check("project icons in a sidebar category keep their size", {}, async (page) => {
+  await page.locator(".fy-categories").getByRole("button", { name: "Builds" }).click();
+  await page.getByRole("button", { name: "Sort your projects" }).click();
+  await page.locator(".fy-dialog select[aria-label^='Category for']").first().selectOption({ label: "Builds" });
+  await page.keyboard.press("Escape");
+  const size = await page.locator(".fy-category-projects .foyer-project-icon").first().evaluate((node) => [node.offsetWidth, node.offsetHeight]);
+  assert.deepEqual(size, [22, 22]);
 });
 
 await check("a metrics file fills the cards, and a broken one says so", { config: { ...BASE, data: { metricsFile: `${labFolder}/metrics.json` } } }, async (page) => {

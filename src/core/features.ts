@@ -9,8 +9,6 @@ export interface FeatureInfo {
   readonly slots: ReadonlyArray<string>;
   /** Capability ids the feature cannot work without. */
   readonly needs: ReadonlyArray<string>;
-  /** Not in the video that Foyer started from. */
-  readonly extra?: true;
 }
 
 export const FEATURE_GROUPS: ReadonlyArray<{
@@ -40,7 +38,6 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         detail: "The floating card with the branch and changes covers the dashboard",
         slots: ["hero"],
         needs: [],
-        extra: true,
       },
       {
         id: "cardInbox",
@@ -76,7 +73,6 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         detail: "Upcoming runs, with a button to run one now",
         slots: ["hero"],
         needs: ["schedules"],
-        extra: true,
       },
       {
         id: "cardNotes",
@@ -84,7 +80,6 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         detail: "A scratchpad saved on this device",
         slots: ["hero"],
         needs: [],
-        extra: true,
       },
       {
         id: "askBar",
@@ -278,7 +273,6 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         detail: "⌘⌥G Home, ⌘⌥O Open Loops, ⌘⌥L Library, ⌘⌥F focus, ⌘⌥, settings",
         slots: ["layout"],
         needs: ["navigation"],
-        extra: true,
       },
     ],
   },
