@@ -236,6 +236,7 @@ export function safeTheme(theme: ThemeColors, pictured: boolean): SafeTheme {
       "tag-ask": tag(primary),
       "tag-warn": tag(warn),
       "tag-bad": tag(bad),
+      page: background,
       "page-fg": pageFg,
       "page-muted": pageMuted,
       "side-fg": sideFg,

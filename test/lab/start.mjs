@@ -57,6 +57,24 @@ const themes = Path.join(OS.homedir(), ".t3/userdata/themes");
 if (FS.existsSync(themes)) FS.cpSync(themes, Path.join(base, "userdata/themes"), { recursive: true });
 installThemes(Path.join(base, "userdata/themes"));
 
+// A theme whose own picture shows through its page colour, in both appearances. Its bands are as uneven as clouds.
+const { colors: day, variants } = THEMES[0].file;
+const seeThrough = (dark) => {
+  const [page, veil] = dark ? ["#000", "#0000008c"] : ["#fff", "#ffffffa6"];
+  return [
+    `:root { --theme-background-image: repeating-linear-gradient(20deg, #5b7f92 0 90px, #e8eef0 90px 200px); }`,
+    `html[data-theme-id] { background: linear-gradient(${veil} 0 0), ${page} var(--theme-background-image) !important; --background: transparent !important; }`,
+    `body, #root, [data-workspace-area="conversation"], [data-chat-header], [data-slot="sidebar-inner"] { background: transparent !important; }`,
+    `[data-slot="sidebar-container"] { background: ${veil} !important; }`,
+  ].join("\n");
+};
+for (const [appearance, colors] of [["light", day], ["dark", variants.dark.colors ?? variants.dark]]) {
+  FS.writeFileSync(
+    Path.join(base, "userdata/themes", `see-through-${appearance}.json`),
+    JSON.stringify({ version: 1, name: `See-through ${appearance}`, appearance, colors, css: seeThrough(appearance === "dark") }),
+  );
+}
+
 // Themes with random colours, for LAB_FUZZ=<how many>. The same number always gives the same themes.
 let seed = 7;
 const random = () => {
@@ -168,6 +186,8 @@ if (process.argv.includes("--seed")) {
   // The scripted agent needs a moment to finish the short threads.
   await new Promise((resolve) => setTimeout(resolve, 8_000));
   stop();
+  // The process ends as soon as the server has, so nothing below may run.
+  await new Promise(() => {});
 }
 proxy = CP.spawn(process.execPath, [Path.join(here, "proxy.mjs"), build, String(backend), String(port)], { stdio: "inherit" });
 const pairing = cli("pair", "--ttl", "12h", "--label", "lab");

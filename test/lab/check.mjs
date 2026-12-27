@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
-import { labFolder, mine, openLab, shoot } from "./browser.mjs";
+import { enlargeCard, labFolder, mine, openLab, shoot } from "./browser.mjs";
 
 const BASE = { name: "Lab", vault: { path: `${labFolder}/vault` } };
 const prompts = () =>
@@ -89,9 +89,10 @@ const SURFACES = {
   sidebarStatus: ".fy-status > button:first-child:not([aria-label])",
   sidebarAppearance: '.fy-status [aria-label^="Switch to"]',
   sidebarAurora: ":root[data-foyer-aurora]",
+  fleet: '.fy-nav-item:has-text("Fleet")',
 };
 const everything = Object.fromEntries(
-  [...Object.keys(SURFACES), "sidebarProjects", "projectPage", "openLoopsPage", "vaultPage", "shortcuts"].map(
+  [...Object.keys(SURFACES), "sidebarProjects", "projectPage", "openLoopsPage", "vaultPage", "shortcuts", "fleetChats"].map(
     (id) => [id, true],
   ),
 );
@@ -427,6 +428,126 @@ await check("the off switch in the address gives stock T3 Code", {}, async (page
   assert.equal(await page.locator('[class^="fy-"], [class*=" fy-"]').count(), 0);
   await page.goto(`${page.url().split("?")[0]}?foyer=on`);
   await page.locator(".fy-hero").waitFor();
+});
+
+const openFleet = async (page) => {
+  await page.locator(".fy-nav-item", { hasText: "Fleet" }).click();
+  await page.locator("#t3-fleet .node").first().waitFor();
+  await page.waitForTimeout(500);
+};
+const fleetCard = (page, title) => page.locator("#t3-fleet .node", { hasText: title }).first();
+
+await check("fleet shows a card for every thread, and Escape closes it", {}, async (page) => {
+  await openFleet(page);
+  const titles = await page.locator("#t3-fleet .node > strong").allInnerTexts();
+  for (const title of ["Publish the price list", "Sync the route file", "Packing list", "Museum map filters"]) {
+    assert.ok(titles.includes(title), `${title} has no card`);
+  }
+  assert.equal(await page.locator("#t3-fleet .hub").count(), 1);
+  await shoot(page, "fleet");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#t3-fleet").isVisible(), false);
+});
+
+await check("fleet's quick view gives Foyer's page back", {}, async (page) => {
+  await page.keyboard.press("ControlOrMeta+Alt+KeyO");
+  await page.locator(".fy-loop-groups").waitFor();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyK");
+  await fleetCard(page, "Packing list").waitFor();
+  await fleetCard(page, "Packing list").locator("strong").first().click();
+  await page.locator("[data-chat-header]", { hasText: "Packing list" }).waitFor();
+  await page.waitForTimeout(700);
+  const [frame, crumbs] = await page.evaluate(() => [
+    document.querySelector("#t3-fleet .peek-frame").getBoundingClientRect().toJSON(),
+    document.querySelector("[data-chat-header] h2, [data-chat-header] h1, [data-chat-header] nav")?.getBoundingClientRect().toJSON(),
+  ]);
+  if (crumbs) assert.ok(crumbs.left >= frame.left && crumbs.right <= frame.right, "The header runs out of the quick view");
+  await page.locator('#t3-fleet [data-action="peekClose"]').click();
+  await page.locator("#t3-fleet .peek-frame").waitFor({ state: "hidden" });
+  await page.keyboard.press("Escape");
+  await page.locator(".fy-loop-groups").waitFor();
+});
+
+await check("a chat in a fleet card sends, and stays unread until someone uses it", {}, async (page) => {
+  await openFleet(page);
+  const bell = fleetCard(page, "Weekend exhibitions").locator(".notice");
+  assert.equal(await bell.isVisible(), true, "The thread was already read");
+  await enlargeCard(page,"Weekend exhibitions");
+  const chat = page.locator("#t3-fleet .fleet-chat");
+  await chat.locator("[data-chat-composer-form]").waitFor();
+  await page.waitForTimeout(2_500);
+  assert.equal(await bell.isVisible(), true, "Showing the chat marked the thread as read");
+  await chat.locator(".composer-tiptap, [contenteditable=true]").first().click();
+  await page.keyboard.type("Message from a card delta");
+  await page.keyboard.press("Enter");
+  await waitForPrompt((text) => text.includes("Message from a card delta"));
+  // The reply lands at once and is news for a moment, until T3 records that the chat is in use.
+  await bell.waitFor({ state: "hidden", timeout: 4_000 });
+  // T3 keeps the room for its composer free, and the canvas is zoomed, so both must use the same size.
+  const covered = await chat.evaluate((node) => {
+    const composer = node.querySelector("[data-chat-composer-overlay]");
+    return Math.abs(composer.getBoundingClientRect().height - composer.offsetHeight) < 1;
+  });
+  assert.ok(covered, "The composer reports its zoomed height");
+});
+
+await check("a terminal on the fleet canvas runs a command in its project", {}, async (page) => {
+  await openFleet(page);
+  await fleetCard(page, "Write the gallery guide").click({ button: "right" });
+  await page.locator("#t3-fleet .ctx button", { hasText: "Terminal here" }).click();
+  await page.locator("#t3-fleet .shell-view canvas").first().waitFor();
+  await page.waitForTimeout(1_500);
+  await page.keyboard.type("echo from-fleet > fleet.txt\n");
+  const file = `${labFolder}/gallery-guide/fleet.txt`;
+  for (let attempt = 0; attempt < 40 && !FS.existsSync(file); attempt += 1) await page.waitForTimeout(250);
+  assert.equal(FS.readFileSync(file, "utf8").trim(), "from-fleet");
+  await shoot(page, "fleet-terminal");
+});
+
+await check("notes and drawings on the fleet canvas come back", {}, async (page) => {
+  await openFleet(page);
+  await page.mouse.click(1_330, 480, { button: "right" });
+  await page.locator("#t3-fleet .ctx button", { hasText: "Note" }).first().click();
+  await page.locator("#t3-fleet .tile textarea").first().fill("Ask about the ferry");
+  await page.locator('#t3-fleet [data-action="ink"]').click();
+  await page.mouse.move(60, 200);
+  await page.mouse.down();
+  await page.mouse.move(150, 300, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  await page.reload();
+  await page.waitForFunction(() => globalThis.__foyer?.started === true);
+  await openFleet(page);
+  assert.equal(await page.locator("#t3-fleet .tile textarea").first().inputValue(), "Ask about the ferry");
+  const inked = await page.locator("#t3-fleet").evaluate(async () => {
+    const names = (await indexedDB.databases()).map(({ name }) => name);
+    return names.some((name) => /fleet/i.test(name));
+  });
+  assert.ok(inked, "The drawing was not stored");
+});
+
+await check("a new session starts from the fleet canvas", {}, async (page) => {
+  await openFleet(page);
+  await page.keyboard.press("ControlOrMeta+n");
+  await page.locator("[data-chat-composer-form]").first().waitFor();
+  await page.waitForTimeout(1_200);
+  assert.equal(await page.locator(".fy-dashboard").isVisible(), false, "The dashboard is squeezed into quick view");
+  await shoot(page, "fleet-session");
+  await send(page, "Session from the canvas echo");
+  await page.keyboard.press("Enter");
+  await waitForPrompt((text) => text.includes("Session from the canvas echo"));
+});
+
+const quiet = Object.fromEntries(["fleetChats", "fleetDrawing", "fleetTerminals", "fleetScreens"].map((id) => [id, false]));
+await check("fleet's switches take away their own part", { config: { ...BASE, features: quiet } }, async (page) => {
+  await openFleet(page);
+  assert.equal(await page.locator('#t3-fleet [data-action="ink"]').isVisible(), false, "Draw is still there");
+  await enlargeCard(page,"Museum map filters");
+  await page.waitForTimeout(1_000);
+  assert.equal(await page.locator("#t3-fleet .fleet-chat").count(), 0, "The chat is still there");
+  await page.mouse.click(1_330, 480, { button: "right" });
+  const terminal = page.locator("#t3-fleet .ctx button", { hasText: "Terminal" }).first();
+  assert.ok((await terminal.count()) === 0 || (await terminal.getAttribute("aria-disabled")) === "true", "Terminal still works");
 });
 
 for (const width of [1100, 860, 620, 400]) {

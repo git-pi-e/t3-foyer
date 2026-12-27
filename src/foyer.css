@@ -19,7 +19,9 @@
   --fy-fg: var(--fy-safe-fg, var(--foreground, #18181b));
   --fy-muted: var(--fy-safe-muted, var(--muted-foreground, #71717a));
   --fy-good-text: var(--fy-safe-good, var(--fy-fg));
-  --fy-scrim: var(--background, #ffffff);
+  /* A theme with a picture has a see-through page colour, and this is the solid one behind it. */
+  --fy-page: var(--fy-safe-page, var(--background, white));
+  --fy-scrim: var(--fy-page);
   --fy-scrim-share: calc(var(--fy-share-scrim, 0.7) * 100%);
   --fy-base: var(--card, #ffffff);
   --fy-line: color-mix(in oklab, var(--fy-fg) 13%, transparent);
@@ -566,12 +568,12 @@ main[data-foyer-wall] > .fy-wall {
 .fy-wall-veil {
   position: absolute;
   inset: 0;
-  background: color-mix(in oklab, var(--background, white) var(--fy-dim), transparent);
+  background: color-mix(in oklab, var(--fy-page) var(--fy-dim), transparent);
 }
 
 /* A theme's picture was drawn for its own layout, so it needs more cover behind Foyer's text. */
 .fy-wall:has(.fy-theme-background) .fy-wall-veil {
-  background: color-mix(in oklab, var(--background, white) calc(var(--fy-dim) + 46%), transparent);
+  background: color-mix(in oklab, var(--fy-page) calc(var(--fy-dim) + 46%), transparent);
 }
 
 /* Some themes paint a picture behind the chat. A wallpaper chosen in Foyer replaces it. */
@@ -603,34 +605,34 @@ main[data-foyer-wall] [data-workspace-area="conversation"]:is(*)::after {
 
 .fy-ridgeline {
   background: linear-gradient(
-    color-mix(in oklab, var(--background, white) 76%, var(--fy-primary)),
-    var(--background, white) 62%
+    color-mix(in oklab, var(--fy-page) 76%, var(--fy-primary)),
+    var(--fy-page) 62%
   );
 }
 
 .fy-ridgeline circle {
-  fill: color-mix(in oklab, var(--background, white) 45%, var(--fy-warn));
+  fill: color-mix(in oklab, var(--fy-page) 45%, var(--fy-warn));
   opacity: 0.75;
 }
 
 .fy-ridgeline path {
-  fill: color-mix(in oklab, var(--background, white) 80%, var(--fy-primary));
+  fill: color-mix(in oklab, var(--fy-page) 80%, var(--fy-primary));
 }
 
 .fy-ridgeline path[data-depth="1"] {
-  fill: color-mix(in oklab, var(--background, white) 68%, var(--fy-primary));
+  fill: color-mix(in oklab, var(--fy-page) 68%, var(--fy-primary));
 }
 
 .fy-ridgeline path[data-depth="2"] {
-  fill: color-mix(in oklab, var(--background, white) 55%, var(--fy-primary));
+  fill: color-mix(in oklab, var(--fy-page) 55%, var(--fy-primary));
 }
 
 .fy-ridgeline path[data-depth="3"] {
-  fill: color-mix(in oklab, var(--background, white) 42%, var(--fy-primary));
+  fill: color-mix(in oklab, var(--fy-page) 42%, var(--fy-primary));
 }
 
 .fy-contour {
-  background: var(--background, white);
+  background: var(--fy-page);
 }
 
 .fy-contour path {
@@ -670,7 +672,7 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
 
 /* Chats keep the theme's own text colours, so the theme's background covers most of the image. */
 :root[data-foyer-tone] main[data-foyer-wall="chat"] .fy-wall-veil {
-  background: color-mix(in oklab, var(--background, white) calc(78% + var(--fy-dim) / 5), transparent);
+  background: color-mix(in oklab, var(--fy-page) calc(78% + var(--fy-dim) / 5), transparent);
 }
 
 :root[data-foyer-tone="dark"]
@@ -1287,7 +1289,7 @@ main[data-foyer-wall="home"] [data-slot="composer-shell"]::before {
 main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   padding-bottom: 0.4rem;
   border-radius: 0 0 1rem 1rem;
-  background: color-mix(in oklab, var(--background, white) 72%, transparent) !important;
+  background: color-mix(in oklab, var(--fy-page) 72%, transparent) !important;
 }
 
 :root[data-foyer-tone="dark"] main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
@@ -1554,7 +1556,8 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   min-width: 0;
   height: 100dvh;
   overflow: hidden;
-  background: var(--background, white);
+  /* Solid in most themes. Where the theme's picture shows through, it is dimmed enough to read on. */
+  background: linear-gradient(color-mix(in oklab, var(--fy-page) 80%, transparent) 0 0), var(--background, white);
   color: var(--fy-page-fg);
   isolation: isolate;
 }
@@ -2074,6 +2077,15 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   gap: 0.55rem;
   min-width: 0;
   font-size: 0.8125rem;
+}
+
+/* Fleet's quick view cuts T3's window down to its middle 1000 pixels, so the header moves inside that. */
+:root:has(#t3-fleet.peeking) main[data-slot="sidebar-inset"] [data-chat-header] {
+  padding-inline: calc(max(0px, 50% - 500px) + 1.25rem) !important;
+}
+
+:root:has(#t3-fleet.peeking) :is([data-thread-details-card], [data-panel-layout-controls], .fy-dashboard) {
+  display: none;
 }
 
 @media (max-width: 47.99rem) {

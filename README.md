@@ -1,6 +1,6 @@
 # Foyer
 
-A front page, sidebar, project pages and themes for the T3 Code desktop app.
+A front page, sidebar, project pages, themes and a canvas of all your threads for the T3 Code desktop app.
 Every part has a switch, and every colour comes from the T3 theme you use.
 
 ![Foyer's home screen](docs/images/home.jpg)
@@ -42,6 +42,7 @@ Settings are saved on this device. To set the defaults for a new device, export 
 | ⌘⌥G | Home |
 | ⌘⌥O | Open Loops |
 | ⌘⌥L | Library |
+| ⌘⌥K | Fleet |
 | ⌘⌥F | Focus mode |
 | ⌘⌥, | Customize |
 
@@ -94,7 +95,7 @@ To type `foyer update` from any folder, link the tool once: `ln -s "$PWD/bin/foy
 ### Why an update should not break it
 
 - **No T3 file is edited.** The build adds Foyer to a clean copy of the release that matches your app, so there is nothing to merge.
-- **T3 is touched in 18 named places.** Seven wrap one component each, and eleven read data. All of them are listed in [engine/contract.mjs](engine/contract.mjs).
+- **T3 is touched in 26 named places.** Eight wrap one component each, and eighteen read data. All of them are listed in [engine/contract.mjs](engine/contract.mjs).
 - **Each place is checked against the new release first.** One that no longer fits is switched off in that build. The rest ships, and **Health** names what is off.
 - **A crash stays small.** Each card, page, panel and sidebar part fails alone, and T3's own component comes back where Foyer replaced it.
 - **The settings stay reachable.** They live beside T3's layout, and move to another place in the window if a release takes that one away.
@@ -124,7 +125,10 @@ src/kernel/    the only code in T3's startup bundle
 src/host/      the only files that import T3's data, each with a stub
 src/slots/     the props Foyer reads, with a type check for each component
 src/features/  what you see
+src/features/fleet/board/  Fleet's own code, written by the importer below
 ```
+
+For a new Fleet release, check it out somewhere and run `node engine/import-fleet.mjs <that folder>`. The importer copies the code, moves its colours onto the theme, and applies the edits listed in the script. It stops when an edit no longer matches, so change the script and never the copied files.
 
 Use the folder `~/.t3/frontends/t3-foyer` for everyday work. T3 Code watches it, so `update` shows up in the open window by itself.
 
@@ -154,6 +158,8 @@ FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
 `test/lab/desktop.mjs` opens the real desktop app on the demo data. It refuses to run on a Mac, because a second T3 Code window full of invented threads looks like lost history. Use a contained Linux machine for it.
 
 ## Credits
+
+The canvas is [Fleet](https://github.com/Lxvi101/t3-grid) 1.6.0 by Levi B, under the [MIT license](src/features/fleet/board/LICENSE). It includes [Rough.js](https://roughjs.com) by Preet Shihn and [perfect-freehand](https://github.com/steveruizok/perfect-freehand) by Stephen Ruiz, both MIT, and the [Shantell Sans](https://shantellsans.com) font under the [Open Font License](src/features/fleet/board/fonts/OFL.txt).
 
 Photos, all from Wikimedia Commons:
 

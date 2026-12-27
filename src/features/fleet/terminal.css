@@ -1,0 +1,48 @@
+/* A terminal follows the theme until someone picks the other appearance for it. These are its frames then. */
+#t3-fleet[data-theme="dark"] .tile.shell.light {
+  --tone: #2f6f4e;
+  background: #fbfbf9;
+  border-color: #00000024;
+}
+
+#t3-fleet[data-theme="dark"] .tile.shell.light .bar {
+  background: #f1f2ef;
+  border-bottom-color: #0000000f;
+}
+
+#t3-fleet[data-theme="dark"] .tile.shell.light .bar :is(small, button) {
+  color: #4a4f49;
+}
+
+#t3-fleet[data-theme="dark"] .tile.shell.light .bar button:hover {
+  background: #0000000d;
+  color: #111;
+}
+
+#t3-fleet[data-theme="dark"] .tile.shell.light :is(.body, .shell-view) {
+  background: #fbfbf9;
+}
+
+#t3-fleet[data-theme="light"] .tile.shell:not(.light) {
+  --tone: #9fe3c0;
+  background: #0f1110;
+  border-color: #9fe3c033;
+}
+
+#t3-fleet[data-theme="light"] .tile.shell:not(.light) .bar {
+  background: #141614;
+  border-bottom-color: #ffffff0d;
+}
+
+#t3-fleet[data-theme="light"] .tile.shell:not(.light) .bar :is(small, button) {
+  color: #c9cbc6;
+}
+
+#t3-fleet[data-theme="light"] .tile.shell:not(.light) .bar button:hover {
+  background: #ffffff10;
+  color: #fff;
+}
+
+#t3-fleet[data-theme="light"] .tile.shell:not(.light) :is(.body, .shell-view) {
+  background: #0f1110;
+}

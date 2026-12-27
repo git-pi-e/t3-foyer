@@ -1,5 +1,6 @@
 // Reads the active theme's real colours and publishes readable ones for Foyer's stylesheet.
-import { mix, safeTheme, WHITE, type Rgb, type ThemeColors } from "../core/readable";
+import { safeTheme, type ThemeColors } from "../core/readable";
+import { withColors } from "./read-colors";
 
 const STYLE_ID = "foyer-theme-guard";
 
@@ -42,33 +43,17 @@ const SOURCES: Record<keyof ThemeColors, string> = {
   toolbarControlForeground: "var(--toolbar-control-foreground, var(--foreground, #18181b))",
 };
 
-function readTheme(): ThemeColors | null {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  const probe = document.createElement("span");
-  probe.hidden = true;
-  document.body.append(probe);
-  const read = (source: string, under: Rgb): Rgb => {
-    // Important, because a theme's own CSS may recolour every element.
-    probe.style.setProperty("color", source, "important");
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = getComputedStyle(probe).color;
-    context.fillRect(0, 0, 1, 1);
-    const [red = 0, green = 0, blue = 0, alpha = 255] = context.getImageData(0, 0, 1, 1).data;
-    return mix(under, [red, green, blue], alpha / 255);
-  };
-  // A theme may use see-through colours, so each one is read on top of what it covers.
-  const background = read(SOURCES.background, WHITE);
-  const sidebar = read(SOURCES.sidebar, background);
-  const entries = Object.entries(SOURCES).map(([name, source]) => [
-    name,
-    read(source, /^(sidebar.|glow)/.test(name) ? sidebar : background),
-  ]);
-  probe.remove();
-  return Object.fromEntries(entries) as unknown as ThemeColors;
-}
+const readTheme = (): ThemeColors | null =>
+  withColors((read, behind) => {
+    // A theme may use see-through colours, so each one is read on top of what it covers.
+    const background = read(SOURCES.background, behind);
+    const sidebar = read(SOURCES.sidebar, background);
+    const entries = Object.entries(SOURCES).map(([name, source]) => [
+      name,
+      name === "background" ? background : read(source, /^(sidebar.|glow)/.test(name) ? sidebar : background),
+    ]);
+    return Object.fromEntries(entries) as unknown as ThemeColors;
+  });
 
 function publish() {
   const theme = readTheme();
