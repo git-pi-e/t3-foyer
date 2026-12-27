@@ -1,11 +1,14 @@
 // Starts a throwaway T3 server with demo projects and scripted threads, then serves a Foyer build.
 // node test/lab/start.mjs <build folder>
-// It has its own data folder and never touches ~/.t3/userdata.
+// With --seed in place of a folder it only creates the demo data.
+// It has its own data folder, opens no window, and never touches ~/.t3/userdata.
 import * as CP from "node:child_process";
 import * as FS from "node:fs";
 import * as OS from "node:os";
 import * as Path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { installThemes, THEMES } from "../../engine/themes.mjs";
 
 const here = Path.dirname(fileURLToPath(import.meta.url));
 const build = Path.resolve(process.argv[2] ?? Path.join(OS.homedir(), ".t3/frontends/t3-foyer"));
@@ -45,6 +48,26 @@ FS.writeFileSync(
 // Copies of the user's own themes, so the theme check covers them too.
 const themes = Path.join(OS.homedir(), ".t3/userdata/themes");
 if (FS.existsSync(themes)) FS.cpSync(themes, Path.join(base, "userdata/themes"), { recursive: true });
+installThemes(Path.join(base, "userdata/themes"));
+
+// Themes with random colours, for LAB_FUZZ=<how many>. The same number always gives the same themes.
+let seed = 7;
+const random = () => {
+  seed = (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+  return seed / 4_294_967_296;
+};
+for (let index = 0; index < Number(process.env.LAB_FUZZ ?? 0); index += 1) {
+  const colors = Object.fromEntries(
+    Object.keys(THEMES[0].file.colors).map((role) => [
+      role,
+      `#${Array.from({ length: 3 }, () => Math.floor(random() * 256).toString(16).padStart(2, "0")).join("")}`,
+    ]),
+  );
+  FS.writeFileSync(
+    Path.join(base, "userdata/themes", `random-${index}.json`),
+    JSON.stringify({ version: 1, name: `Random ${index}`, appearance: index % 2 ? "light" : "dark", colors }),
+  );
+}
 
 const PROJECTS = {
   "Gallery Guide": "Next: check this weekend’s exhibition dates before updating the map.",
@@ -132,6 +155,11 @@ for (const [folder, title, message] of THREADS) {
   }
 }
 
+if (process.argv.includes("--seed")) {
+  // The scripted agent needs a moment to finish the short threads.
+  await new Promise((resolve) => setTimeout(resolve, 8_000));
+  stop();
+}
 CP.spawn(process.execPath, [Path.join(here, "proxy.mjs"), build, String(backend), String(port)], { stdio: "inherit" });
 const pairing = cli("pair", "--ttl", "12h", "--label", "lab");
 FS.writeFileSync(Path.join(lab, "pair.txt"), pairing);

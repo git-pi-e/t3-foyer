@@ -1,25 +1,31 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore, type ComponentType } from "react";
+import { createPortal } from "react-dom";
 
 import { useConfig } from "./core/config";
 import { openSettings, toggleFocus } from "./core/ui-state";
 import { PageOutlet } from "./features/pages/Pages";
 import { SettingsDialog } from "./features/settings/Settings";
-import { loadWallpapers } from "./features/wallpaper/store";
+import { keepCopies, loadWallpapers, useThemeBackground } from "./features/wallpaper/store";
 import { useActiveWallpaper, useTone, WallpaperHost } from "./features/wallpaper/Wallpaper";
 import { useNavigation } from "./host/navigation";
-import { Boundary, reportFault } from "./kernel/slot";
+import { Boundary, reportFault, type SlotId } from "./kernel/slot";
 import { Toasts } from "./ui/kit";
+import { startThemeGuard } from "./ui/theme-guard";
 
 /** Publishes the look settings as attributes and variables that the stylesheet reads. */
-function useDocumentStyle() {
+function DocumentStyle() {
   const { features, glass, wallpaper } = useConfig();
-  const tone = useTone(useActiveWallpaper());
+  const shown = useActiveWallpaper();
+  const tone = useTone(shown);
+  const themed = useThemeBackground();
+  const pictured = tone === "theme" && (themed || shown !== null);
   useEffect(() => {
     const { dataset, style } = document.documentElement;
     dataset.foyerTone = tone;
     for (const [name, on] of [
       ["foyerAurora", features.sidebarAurora],
       ["foyerHideDetails", features.hideDetails],
+      ["foyerPictured", pictured],
       ["foyerComposerAccent", features.composerAccent],
       ["foyerComposerGlass", features.composerGlass],
     ] as const) {
@@ -31,7 +37,13 @@ function useDocumentStyle() {
     style.setProperty("--fy-radius", `${glass.radius}px`);
     style.setProperty("--fy-dim", `${wallpaper.dim}%`);
     style.setProperty("--fy-wall-blur", `${wallpaper.blur}px`);
-  }, [features, glass, wallpaper, tone]);
+  }, [features, glass, wallpaper, tone, themed, pictured]);
+  return null;
+}
+
+function ThemeGuard() {
+  useEffect(startThemeGuard, []);
+  return null;
 }
 
 function Shortcuts() {
@@ -63,19 +75,32 @@ function Shortcuts() {
 
 let loaded = false;
 
-export function FoyerRoot() {
-  useDocumentStyle();
+/** Everything that belongs to the whole window. Each part can fail without the others. */
+function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
   useEffect(() => {
     if (loaded) return;
     loaded = true;
     loadWallpapers().catch((error) => reportFault("wallpaper images", error));
+    void keepCopies();
   }, []);
-  return (
+  // Outside the layout, a page still has to sit beside T3's main area.
+  const beside = inLayout ? null : document.querySelector('[data-slot="sidebar-wrapper"]');
+  const page = (
+    <Boundary name="pages">
+      <PageOutlet />
+    </Boundary>
+  );
+  const rest = (
     <>
+      <Boundary name="theme guard">
+        <ThemeGuard />
+      </Boundary>
+      <Boundary name="look">
+        <DocumentStyle />
+      </Boundary>
       <Boundary name="wallpaper">
         <WallpaperHost />
       </Boundary>
-      <PageOutlet />
       <Boundary name="settings">
         <SettingsDialog />
       </Boundary>
@@ -85,4 +110,59 @@ export function FoyerRoot() {
       <Toasts />
     </>
   );
+  return (
+    <>
+      {beside ? createPortal(page, beside) : page}
+      {inLayout ? rest : createPortal(rest, document.body)}
+    </>
+  );
+}
+
+// The layout is the natural home for the root.
+// If a T3 release takes that slot away, the first of the others on screen carries it instead.
+const HOSTS = ["layout", "sidebarBottom", "sidebarTop", "header", "composerBar"] as const;
+type Host = (typeof HOSTS)[number];
+
+const present = new Map<Host, number>();
+const listeners = new Set<() => void>();
+
+function count(host: Host, change: number) {
+  present.set(host, (present.get(host) ?? 0) + change);
+  for (const listener of listeners) listener();
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+const carrier = () => HOSTS.find((host) => (present.get(host) ?? 0) > 0);
+
+export function RootHost({ host }: { readonly host: Host }) {
+  useLayoutEffect(() => {
+    count(host, 1);
+    return () => count(host, -1);
+  }, [host]);
+  return useSyncExternalStore(subscribe, carrier) === host ? <FoyerRoot inLayout={host === "layout"} /> : null;
+}
+
+/** Adds a spare place for the root beside a slot's own feature. */
+export function hosting(
+  host: Host & SlotId,
+  Feature: ComponentType<{ slotProps: Record<string, unknown> }>,
+): ComponentType<{ slotProps: Record<string, unknown> }> {
+  return function Hosting(props) {
+    return (
+      <>
+        <Boundary name={host}>
+          <Feature {...props} />
+        </Boundary>
+        <Boundary name="root">
+          <RootHost host={host} />
+        </Boundary>
+      </>
+    );
+  };
 }

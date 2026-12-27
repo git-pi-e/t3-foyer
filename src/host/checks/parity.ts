@@ -8,6 +8,7 @@ import type * as ProjectIcon from "../projectIcon";
 import type * as Projects from "../projects";
 import type * as Providers from "../providers";
 import type * as Schedules from "../schedules";
+import type * as Themes from "../themes";
 import type * as Threads from "../threads";
 
 import * as appearance from "../stubs/appearance";
@@ -19,6 +20,7 @@ import * as projectIcon from "../stubs/projectIcon";
 import * as projects from "../stubs/projects";
 import * as providers from "../stubs/providers";
 import * as schedules from "../stubs/schedules";
+import * as themes from "../stubs/themes";
 import * as threads from "../stubs/threads";
 
 export const parity: [
@@ -31,6 +33,7 @@ export const parity: [
   typeof Projects,
   typeof Providers,
   typeof Schedules,
+  typeof Themes,
   typeof Threads,
 ] = [
   appearance,
@@ -42,5 +45,6 @@ export const parity: [
   projects,
   providers,
   schedules,
+  themes,
   threads,
 ];

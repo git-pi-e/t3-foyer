@@ -18,11 +18,11 @@ import {
 } from "../../core/model";
 import { openSettings } from "../../core/ui-state";
 import { useNavigation } from "../../host/navigation";
-import { ProjectIcon } from "../../host/projectIcon";
 import { useRunSchedule, useSchedules } from "../../host/schedules";
 import type { FoyerSchedule } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import { Button, Empty, Icon, IconButton, toast, useNow } from "../../ui/kit";
+import { ProjectIcon } from "../../ui/project-icon";
 import { useVaultStep } from "../pages/vault-step";
 import { AskBar } from "./AskBar";
 
@@ -131,12 +131,27 @@ function InboxCard() {
   );
 }
 
+function RowStep({ entry, now }: { readonly entry: ProjectActivity; readonly now: number }) {
+  const notes = useConfig().projects[entry.project.key];
+  const step = nextStep(notes, useVaultStep(entry.project), entry.threads);
+  return (
+    <>
+      {step.text ? <span>{step.text}</span> : null}
+      {step.at > 0 ? <span className="fy-faint">{when(step.at, now)}</span> : null}
+    </>
+  );
+}
+
+function BriefButton({ entry }: { readonly entry: ProjectActivity }) {
+  const { prompts } = useConfig();
+  const start = useStartThread();
+  return <Button onClick={() => void start(entry, prompts.brief)}>New brief</Button>;
+}
+
 function ProjectRow({ entry, now }: { readonly entry: ProjectActivity; readonly now: number }) {
   const config = useConfig();
   const navigation = useNavigation();
-  const start = useStartThread();
   const notes = config.projects[entry.project.key];
-  const step = nextStep(notes, useVaultStep(entry.project), entry.threads);
   const category = config.categories.find(({ id }) => id === notes?.category);
   return (
     <li className="fy-project-row">
@@ -163,10 +178,13 @@ function ProjectRow({ entry, now }: { readonly entry: ProjectActivity; readonly 
             ) : null}
           </span>
         ) : null}
-        {step.text ? <span>{step.text}</span> : null}
-        {step.at > 0 ? <span className="fy-faint">{when(step.at, now)}</span> : null}
+        <Boundary name="next step">
+          <RowStep entry={entry} now={now} />
+        </Boundary>
       </button>
-      <Button onClick={() => void start(entry, config.prompts.brief)}>New brief</Button>
+      <Boundary name="new brief">
+        <BriefButton entry={entry} />
+      </Boundary>
     </li>
   );
 }
@@ -454,8 +472,16 @@ export function Dashboard() {
     <div className="fy-dashboard">
       {features.askBar || features.insight ? (
         <div className="fy-strip">
-          {features.askBar ? <AskBar /> : null}
-          {features.insight ? <Insight /> : null}
+          {features.askBar ? (
+            <Boundary name="ask bar">
+              <AskBar />
+            </Boundary>
+          ) : null}
+          {features.insight ? (
+            <Boundary name="insight">
+              <Insight />
+            </Boundary>
+          ) : null}
           <span className="fy-pill fy-strip-end">
             <IconButton
               label="Customize Foyer"

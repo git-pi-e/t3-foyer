@@ -2,6 +2,8 @@
 import { useSyncExternalStore } from "react";
 
 import coast from "../../assets/wallpapers/coast.jpg";
+import harbor from "../../assets/wallpapers/harbor.jpg";
+import mist from "../../assets/wallpapers/mist.jpg";
 import orbit from "../../assets/wallpapers/orbit.jpg";
 import valley from "../../assets/wallpapers/valley.jpg";
 
@@ -18,9 +20,11 @@ export interface Wallpaper {
 }
 
 const BUILT_IN: ReadonlyArray<Wallpaper> = [
+  { id: "harbor", name: "Harbor", kind: "photo", url: harbor, tone: "dark", custom: false },
   { id: "valley", name: "Valley", kind: "photo", url: valley, tone: "dark", custom: false },
-  { id: "orbit", name: "Orbit", kind: "photo", url: orbit, tone: "dark", custom: false },
   { id: "coast", name: "Coast", kind: "photo", url: coast, tone: "dark", custom: false },
+  { id: "orbit", name: "Orbit", kind: "photo", url: orbit, tone: "dark", custom: false },
+  { id: "mist", name: "Mist", kind: "photo", url: mist, tone: "light", custom: false },
   { id: "ridgeline", name: "Ridgeline", kind: "drawn", url: "", tone: "theme", custom: false },
   { id: "contour", name: "Contour", kind: "drawn", url: "", tone: "theme", custom: false },
   { id: "theme", name: "Theme background", kind: "theme", url: "", tone: "theme", custom: false },
@@ -86,6 +90,22 @@ export async function loadWallpapers() {
   const stored = await withStore<StoredImage[]>("readonly", (store) => store.getAll());
   publish([...BUILT_IN, ...stored.map(present)]);
 }
+
+// Copies of the built-in photos that live in the page.
+// A preview server can stop while its window stays open, and every address from it then fails.
+const copies = new Map<string, string>();
+
+/** Keeps a copy of each built-in photo while the files can still be reached. */
+export async function keepCopies() {
+  await Promise.all(
+    BUILT_IN.filter(({ url }) => url !== "" && !copies.has(url)).map(async ({ url }) => {
+      const response = await fetch(url).catch(() => null);
+      if (response?.ok) copies.set(url, URL.createObjectURL(await response.blob()));
+    }),
+  );
+}
+
+export const copyOf = (url: string): string | undefined => copies.get(url);
 
 /** Samples a small copy, weighting the upper half where the greeting sits. */
 function toneOf(context: CanvasRenderingContext2D, width: number, height: number): Tone {
@@ -175,4 +195,4 @@ export function useThemeBackground(): boolean {
 }
 
 /** What Automatic shows with a theme that has no picture of its own. */
-export const AUTOMATIC_FALLBACK = "valley";
+export const AUTOMATIC_FALLBACK = "harbor";

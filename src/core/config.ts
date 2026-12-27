@@ -170,10 +170,10 @@ export const PRESETS: ReadonlyArray<{
   readonly features: Readonly<Record<FeatureId, boolean>>;
 }> = [
   {
-    id: "video",
-    label: "As in the video",
-    detail: "Every feature the video shows. Loops and notes cards stay off.",
-    features: { ...all(true), cardLoops: false, cardNotes: false },
+    id: "foyer",
+    label: "Foyer",
+    detail: "The full front page, sidebar and pages. The composer’s colour strip and two cards stay off.",
+    features: { ...all(true), cardLoops: false, cardNotes: false, composerAccent: false },
   },
   {
     id: "calm",
@@ -197,7 +197,7 @@ export const PRESETS: ReadonlyArray<{
   {
     id: "all",
     label: "Everything",
-    detail: "Turns on all features, including the two extra cards.",
+    detail: "Every feature, with the scheduled tasks and notes cards.",
     features: all(true),
   },
   {
@@ -223,7 +223,7 @@ export const DEFAULT_CONFIG: FoyerConfig = {
   glass: { tone: "auto", opacity: 62, blur: 22, radius: 18 },
   wallpaper: {
     active: "auto",
-    order: ["valley", "orbit", "coast", "ridgeline", "contour", "theme"],
+    order: ["harbor", "valley", "coast", "orbit", "mist", "ridgeline", "contour", "theme"],
     show: "pages",
     dim: 18,
     blur: 0,

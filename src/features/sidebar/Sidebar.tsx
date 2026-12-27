@@ -7,12 +7,13 @@ import { inbox, inCategory, running } from "../../core/model";
 import { openSettings, setUi, useUi } from "../../core/ui-state";
 import { useAppearance } from "../../host/appearance";
 import { useLocation, useNavigation } from "../../host/navigation";
-import { ProjectIcon } from "../../host/projectIcon";
 import { useAgents } from "../../host/providers";
 import { useSchedules } from "../../host/schedules";
 import type { FoyerView } from "../../host/types";
+import { Boundary } from "../../kernel/slot";
 import type { SidebarTopProps } from "../../slots/props";
 import { Empty, Icon, IconButton, useNow } from "../../ui/kit";
+import { ProjectIcon } from "../../ui/project-icon";
 import { useOnHome } from "../wallpaper/Wallpaper";
 
 function isCurrent(item: NavItem, view: FoyerView | null, onHome: boolean, path: string): boolean {
@@ -213,10 +214,16 @@ export function SidebarTop({ slotProps }: { readonly slotProps: Record<string, u
   const filtering = features.sidebarCategories && category !== "";
   return (
     <div className="fy-sidebar-top">
-      {features.sidebarNav ? <Nav /> : null}
-      {features.sidebarCategories ? <Categories /> : null}
-      {filtering && features.sidebarProjects ? <CategoryProjects category={category} /> : null}
-      {features.sidebarRouted && !filtering ? <Routed /> : null}
+      <Boundary name="sidebar items">{features.sidebarNav ? <Nav /> : null}</Boundary>
+      <Boundary name="sidebar categories">{features.sidebarCategories ? <Categories /> : null}</Boundary>
+      {filtering && features.sidebarProjects ? (
+        <Boundary name="sidebar projects">
+          <CategoryProjects category={category} />
+        </Boundary>
+      ) : null}
+      <Boundary name="sidebar deliveries">
+        {features.sidebarRouted && !filtering ? <Routed /> : null}
+      </Boundary>
     </div>
   );
 }
@@ -274,28 +281,38 @@ function AppearanceButton() {
   );
 }
 
-export function SidebarBottom() {
+function StatusButton() {
   const { features, home } = useConfig();
   const { threads } = useWorkspace();
   const navigation = useNavigation();
   const now = useNow();
   const issues = inbox(threads, home.days, now).length;
   const working = running(threads).length;
-  const openLoops = () => navigation.openView({ page: "loops" });
+  return (
+    <button
+      type="button"
+      disabled={!features.openLoopsPage}
+      onClick={() => navigation.openView({ page: "loops" })}
+    >
+      <span className="fy-dot" data-severity={issues > 0 ? "bad" : "good"} />
+      <span>{issues > 0 ? plural(issues, "issue") : "All clear"}</span>
+      {working > 0 ? <strong>{working} running</strong> : null}
+    </button>
+  );
+}
+
+export function SidebarBottom() {
+  const { features } = useConfig();
   return (
     <div className="fy-sidebar-bottom">
-      {features.sidebarAgents ? <AgentsAndFunctions /> : null}
+      <Boundary name="sidebar agents">{features.sidebarAgents ? <AgentsAndFunctions /> : null}</Boundary>
       <div className="fy-status">
-        {features.sidebarStatus ? (
-          <button type="button" disabled={!features.openLoopsPage} onClick={openLoops}>
-            <span className="fy-dot" data-severity={issues > 0 ? "bad" : "good"} />
-            <span>{issues > 0 ? plural(issues, "issue") : "All clear"}</span>
-            {working > 0 ? <strong>{working} running</strong> : null}
-          </button>
-        ) : (
-          <span />
-        )}
-        {features.sidebarAppearance ? <AppearanceButton /> : null}
+        <Boundary name="sidebar status" fallback={<span />}>
+          {features.sidebarStatus ? <StatusButton /> : <span />}
+        </Boundary>
+        <Boundary name="sidebar appearance">
+          {features.sidebarAppearance ? <AppearanceButton /> : null}
+        </Boundary>
         {/* Always here, so the settings stay reachable with every feature off. */}
         <IconButton label="Customize Foyer" icon="customize" onClick={() => openSettings()} />
       </div>
