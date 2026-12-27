@@ -29,7 +29,9 @@ function sandbox() {
     T3_APP: app,
   };
   delete env.FOYER_TARGET;
-  const run = (...args) => CP.spawnSync(process.execPath, [cli, ...args], { env, encoding: "utf8" });
+  const runFrom = (folder) => (...args) =>
+    CP.spawnSync(process.execPath, [Path.join(folder, "bin/foyer.mjs"), ...args], { env, encoding: "utf8" });
+  const run = Object.assign(runFrom(Path.dirname(Path.dirname(cli))), { from: runFrom });
   const build = (folder, name) => {
     FS.mkdirSync(folder, { recursive: true });
     FS.writeFileSync(Path.join(folder, ".foyer-build.json"), JSON.stringify({ t3: name, offSlots: [], offCapabilities: [] }));
@@ -71,6 +73,26 @@ test("automatic updates leave another frontend alone", () => {
   assert.match(result.stdout, /showing another frontend/);
 });
 
+test("the background job reads the last commit, not the files being edited", () => {
+  const { home, state, run } = sandbox();
+  const root = Path.resolve(import.meta.dirname, "..");
+  const copy = Path.join(home, "foyer");
+  const git = (...args) => CP.execFileSync("git", ["-C", copy, "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args]);
+  for (const name of ["bin", "engine", "src", "foyer.config.json", "package.json"]) {
+    FS.cpSync(Path.join(root, name), Path.join(copy, name), { recursive: true });
+  }
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-qm", "Start");
+  FS.writeFileSync(Path.join(copy, "bin/foyer.mjs"), `${FS.readFileSync(cli, "utf8")}\nconsole.log("an edit");`);
+  FS.mkdirSync(Path.join(home, ".t3/userdata"), { recursive: true });
+  const result = run.from(copy)("update", "--if-needed", "--if-shown");
+  // The outer process runs the edited tool, and the inner one that does the work runs the commit.
+  assert.equal(result.stdout.match(/showing another frontend/g)?.length, 1);
+  assert.equal(result.stdout.match(/an edit/g)?.length, 1);
+  assert.equal(FS.existsSync(Path.join(state, "lock")), false);
+});
+
 test("two builds cannot run at once, and a dead lock is ignored", () => {
   const { state, run } = sandbox();
   FS.mkdirSync(state, { recursive: true });
@@ -87,7 +109,14 @@ test("the launch agent is a valid file with lasting paths", { skip: process.plat
   const file = Path.join(home, "Library/LaunchAgents/com.foyer.t3-frontend.plist");
   CP.execFileSync("/usr/bin/plutil", ["-lint", file]);
   const agent = JSON.parse(CP.execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", file], { encoding: "utf8" }));
-  assert.ok(FS.existsSync(agent.ProgramArguments[0]));
+  // The version that set the job up is gone after an upgrade, so the next one in the list takes over.
+  const [shell, flag, script, name, cliPath] = agent.ProgramArguments;
+  const ask = (...nodes) =>
+    CP.spawnSync(shell, [flag, script, name, cliPath, ...nodes], { env: { HOME: home, PATH: "/usr/bin:/bin" }, encoding: "utf8" });
+  const stand = Path.join(home, "bin/node");
+  FS.writeFileSync(stand, `#!/bin/sh\necho "$@"\n`, { mode: 0o755 });
+  assert.equal(ask("/gone/bin/node", stand).stdout.trim(), `${cli} update --if-needed --if-shown`);
+  assert.equal(ask("/gone/bin/node").status, 1);
   assert.ok(!agent.EnvironmentVariables.PATH.includes("fnm_multishells"));
   assert.match(agent.WatchPaths[0], /T3 & Code\.app/);
   assert.match(FS.readFileSync(Path.join(home, "launchctl.log"), "utf8"), /bootstrap/);

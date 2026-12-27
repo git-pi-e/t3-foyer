@@ -33,16 +33,13 @@ export async function openLab({ width = 1440, height = 900, config = {}, storage
   });
   if (first) {
     const link = /https?:\/\/\S*\/pair#\S+/.exec(FS.readFileSync(Path.join(lab, "pair.txt"), "utf8"))[0];
-    await page.goto(origin + new URL(link).pathname + new URL(link).hash);
-    await page.waitForFunction(() => !location.pathname.startsWith("/pair"), undefined, { timeout: 30_000 });
+    // T3 loads itself again right after pairing, which would cut off a page load in the same tab.
+    const pairing = await context.newPage();
+    await pairing.goto(origin + new URL(link).pathname + new URL(link).hash);
+    await pairing.waitForFunction(() => !location.pathname.startsWith("/pair"), undefined, { timeout: 30_000 });
+    await pairing.close();
   }
-  const open = new Set();
-  page.on("request", (request) => open.add(request.url()));
-  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (request) => open.delete(request.url()));
-  await page.goto(origin).catch(async (error) => {
-    await context.close();
-    throw new Error(`${error.message}\nStill open: ${[...open].join(", ") || "nothing"}`);
-  });
+  await page.goto(origin);
   await page.evaluate(
     ([saved, extra]) => {
       localStorage.removeItem("foyer:off");

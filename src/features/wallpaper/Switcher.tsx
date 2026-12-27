@@ -30,7 +30,7 @@ export async function importWallpaper(file: File | null | undefined) {
 export function WallpaperThumb({ wallpaper }: { readonly wallpaper: Wallpaper }) {
   return (
     <span className="fy-thumb" aria-hidden="true">
-      <WallpaperArt wallpaper={wallpaper} />
+      <WallpaperArt wallpaper={{ ...wallpaper, url: wallpaper.thumb ?? wallpaper.url }} />
     </span>
   );
 }

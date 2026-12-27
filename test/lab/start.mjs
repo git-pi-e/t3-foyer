@@ -17,7 +17,14 @@ const base = Path.join(lab, "t3");
 const t3 = process.env.LAB_T3 ?? Path.join(OS.homedir(), ".local/bin/t3");
 const port = Number(process.env.LAB_PORT ?? 3_988);
 const backend = port - 1;
-const env = { ...process.env, T3CODE_HOME: base, T3CODE_NO_BROWSER: "1", LAB_LOG: Path.join(lab, "prompts.log") };
+const env = {
+  ...process.env,
+  // T3 reads PATH from the login shell, and a long shell profile makes that time out after 20 seconds.
+  SHELL: "/bin/sh",
+  T3CODE_HOME: base,
+  T3CODE_NO_BROWSER: "1",
+  LAB_LOG: Path.join(lab, "prompts.log"),
+};
 // A parent T3 thread sets these, and they would point the lab at the real server.
 for (const name of Object.keys(env)) {
   if (/^T3CODE_(?!HOME|NO_BROWSER)|^T3_/.test(name)) delete env[name];
