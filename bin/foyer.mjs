@@ -134,7 +134,8 @@ async function sync(version) {
   const lock = Crypto.createHash("sha256")
     .update(FS.readFileSync(Path.join(upstream, "pnpm-lock.yaml")))
     .digest("hex");
-  const stamp = Path.join(state, "installed-lock");
+  // It sits with the packages, so it can never describe a set that is no longer there.
+  const stamp = Path.join(upstream, "node_modules/.foyer-installed");
   const installed = FS.existsSync(stamp) ? FS.readFileSync(stamp, "utf8") : "";
   if (installed !== lock || !FS.existsSync(Path.join(web, "node_modules"))) {
     const install = ["install", "--frozen-lockfile", "--prefer-offline"];
@@ -144,7 +145,6 @@ async function sync(version) {
       // This still works for a release that renames the web package.
       if (only.code !== 0 || !FS.existsSync(Path.join(web, "node_modules"))) must("pnpm", install, { env: { CI: "1" } });
     });
-    FS.mkdirSync(state, { recursive: true });
     FS.writeFileSync(stamp, lock);
   }
 }

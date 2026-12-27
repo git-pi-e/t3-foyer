@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import { useConfig } from "./core/config";
 import { openSettings, toggleFocus } from "./core/ui-state";
+import { FleetHost, openFleet } from "./features/fleet/Fleet";
 import { PageOutlet } from "./features/pages/Pages";
 import { SettingsDialog } from "./features/settings/Settings";
 import { keepCopies, loadWallpapers, useThemeBackground } from "./features/wallpaper/store";
@@ -55,6 +56,7 @@ function Shortcuts() {
       Comma: () => openSettings(),
       KeyF: toggleFocus,
       KeyG: navigation.openHome,
+      ...(features.fleet ? { KeyK: openFleet } : {}),
       KeyL: () => navigation.openView({ page: "vault", folder: "" }),
       KeyO: () => navigation.openView({ page: "loops" }),
     };
@@ -69,7 +71,7 @@ function Shortcuts() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [features.shortcuts, navigation]);
+  }, [features.shortcuts, features.fleet, navigation]);
   return null;
 }
 
@@ -106,6 +108,9 @@ function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
       </Boundary>
       <Boundary name="shortcuts">
         <Shortcuts />
+      </Boundary>
+      <Boundary name="fleet">
+        <FleetHost />
       </Boundary>
       <Toasts />
     </>

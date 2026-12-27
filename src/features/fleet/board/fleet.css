@@ -1,0 +1,3490 @@
+/* Keep Fleet's button, typography and icon rules out of T3's chat. */
+@scope (:root) to (.fleet-chat) {
+#t3-fleet svg:not(.wires) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+#t3-fleet {
+  --bg: var(--fleet-bg);
+  --fg: color-mix(in srgb, var(--fleet-fg) max(99.7%, var(--fleet-faint)), var(--fleet-bg));
+  --fleet-muted: color-mix(in srgb, var(--fleet-fg) max(64.7%, var(--fleet-faint)), var(--fleet-bg));
+  --line: color-mix(in srgb, var(--fleet-fg) 9%, transparent);
+  --hot: var(--fleet-hot);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  /* clip, not hidden: focusing an input near the edge (like a terminal's)
+     must never scroll the whole canvas sideways. */
+  overflow: clip;
+  isolation: isolate;
+  user-select: none;
+  cursor: default;
+  background: var(--bg);
+  font:
+    13px/1.35 var(--font-sans, system-ui),
+    sans-serif;
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+#t3-fleet[data-theme="dark"] {
+  color-scheme: dark;
+}
+#t3-fleet[data-theme="light"] {
+  color-scheme: light;
+}
+#t3-fleet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 43%, color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.7% * var(--fleet-lift))), var(--fleet-bg)) 25.1%, transparent), transparent 75%),
+    linear-gradient(var(--fleet-bg) 0%, transparent 13%, transparent 88%, var(--fleet-bg) 100%);
+}
+#t3-fleet * {
+  box-sizing: border-box;
+}
+#t3-fleet [hidden] {
+  display: none !important;
+}
+#t3-fleet button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+#t3-fleet button:hover {
+  background: color-mix(in srgb, var(--fleet-fg) 6.3%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet button:focus-visible,
+#t3-fleet label:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--fleet-fg) 9.3%, var(--fleet-hot));
+  outline-offset: 3px;
+}
+#t3-fleet header,
+#t3-fleet footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: default;
+}
+#t3-fleet header {
+  top: 0;
+  padding: 14px 22px 14px 92px;
+  -webkit-app-region: drag;
+  background: linear-gradient(var(--fleet-bg) 45%, transparent);
+}
+#t3-fleet header strong {
+  font-size: 16px;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  margin-right: 12px;
+}
+/* A newer release: one click installs it. */
+#t3-fleet header button,
+#t3-fleet label,
+#t3-fleet .scope {
+  -webkit-app-region: no-drag;
+}
+#t3-fleet header > button {
+  width: 32px;
+  height: 32px;
+  background: color-mix(in srgb, var(--fleet-fg) 3.5%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(90.6%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet header > button:hover {
+  background: color-mix(in srgb, var(--fleet-fg) 9.4%, transparent);
+}
+#t3-fleet .scope,
+#t3-fleet label,
+#t3-fleet .tools,
+#t3-fleet .summary {
+  display: flex;
+  align-items: center;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg)) 92.9%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+  box-shadow:
+    0 3px 14px rgb(0 0 0 / calc(20% * var(--fleet-shade))),
+    inset 0 1px color-mix(in srgb, var(--fleet-fg) 1.6%, transparent);
+  backdrop-filter: blur(16px);
+  color: var(--fleet-muted);
+}
+#t3-fleet .scope button {
+  height: 28px;
+  padding: 0 13px;
+  font-weight: 500;
+  font-size: 12px;
+}
+#t3-fleet .scope button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(17.9% * var(--fleet-lift))), var(--fleet-bg));
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / calc(26.7% * var(--fleet-shade))),
+    inset 0 1px color-mix(in srgb, var(--fleet-fg) 3.5%, transparent);
+}
+#t3-fleet i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 59) var(--fleet-deep), rgb(121 218 161)));
+}
+#t3-fleet .scope i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
+  box-shadow: 0 0 9px #ff895799;
+}
+#t3-fleet label {
+  margin-left: auto;
+  width: min(224px, 27vw);
+  height: 36px;
+  padding: 0 11px;
+  gap: 8px;
+  cursor: text;
+}
+#t3-fleet input {
+  min-width: 0;
+  flex: 1;
+  background: none;
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+  outline: none;
+  border: none;
+  font: inherit;
+  padding: 0;
+  user-select: text;
+}
+#t3-fleet input::placeholder {
+  color: color-mix(in srgb, var(--fleet-fg) max(59.3%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet kbd {
+  font:
+    11px var(--font-mono, ui-monospace),
+    monospace;
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 12.5%, transparent);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+#t3-fleet footer {
+  bottom: 0;
+  padding: 18px 22px;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#t3-fleet .tools {
+  pointer-events: auto;
+}
+#t3-fleet .tools button {
+  height: 32px;
+  min-width: 32px;
+}
+#t3-fleet .tools b {
+  height: 16px;
+  border-left: 1px solid var(--line);
+  margin: 0 4px;
+}
+#t3-fleet [data-action="reset"] {
+  font:
+    12px var(--font-mono, ui-monospace),
+    monospace;
+  width: 54px;
+  color: color-mix(in srgb, var(--fleet-fg) max(90.1%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .summary {
+  padding: 10px 14px;
+  gap: 10px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(90.6%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .summary svg,
+#t3-fleet em {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
+  font-style: normal;
+}
+#t3-fleet .summary small {
+  padding-left: 12px;
+  border-left: 1px solid color-mix(in srgb, var(--fleet-fg) 14.1%, transparent);
+  font-size: 12px;
+  color: var(--fleet-muted);
+}
+#t3-fleet .board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+/* The dot grid is its own layer, oversized by one step on each side, and
+   moved with a transform, so panning never repaints the canvas. */
+#t3-fleet .grid {
+  position: absolute;
+  top: -64px;
+  left: -64px;
+  width: calc(100% + 128px);
+  height: calc(100% + 128px);
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--fleet-fg) 10.2%, transparent) 0.85px, transparent 1.15px) 0
+    0 / 24px 24px;
+  will-change: transform;
+}
+/* A change inside one card never lays out the rest of the board. */
+#t3-fleet :is(.hub, .node, .frame, .tile) {
+  contain: layout style;
+}
+#t3-fleet.space-pan, #t3-fleet.space-pan .node { cursor: grab; }
+#t3-fleet.panning,
+#t3-fleet.panning .node {
+  cursor: grabbing;
+}
+#t3-fleet [data-color="0"] {
+  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(18 87 217) var(--fleet-deep), rgb(143 182 255)));
+}
+#t3-fleet [data-color="1"] {
+  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(87 19 236) var(--fleet-deep), rgb(192 163 255)));
+}
+#t3-fleet [data-color="2"] {
+  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 84) var(--fleet-deep), rgb(98 222 186)));
+}
+#t3-fleet [data-color="3"] {
+  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(148 81 21) var(--fleet-deep), rgb(247 180 120)));
+}
+/* Wires, and cards drawn instead of shown on large boards. Fleet sizes and
+   places both canvases to cover the window; lod.js draws them. */
+#t3-fleet :is(.wires, .sketch) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+#t3-fleet .hub,
+#t3-fleet .node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  border-radius: 16px;
+  box-shadow:
+    0 8px 22px rgb(0 0 0 / calc(20% * var(--fleet-shade))),
+    0 2px 6px rgb(0 0 0 / calc(13.3% * var(--fleet-shade))),
+    inset 0 1px color-mix(in srgb, var(--fleet-fg) 2.4%, transparent);
+  text-align: left;
+}
+#t3-fleet .hub {
+  align-items: center;
+  height: 66px;
+  gap: 13px;
+  padding: 0 15px;
+  background: color-mix(in srgb, var(--tone) 9%, color-mix(in srgb, var(--fleet-raised) min(100%, calc(4% * var(--fleet-lift))), var(--fleet-bg)));
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+}
+#t3-fleet .hub .device {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 11px;
+}
+#t3-fleet .hub .device svg {
+  width: 21px;
+  height: 21px;
+}
+#t3-fleet .hub div {
+  min-width: 0;
+}
+#t3-fleet .hub strong {
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  font-weight: 590;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#t3-fleet .hub small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(73.7%, var(--fleet-faint)), var(--fleet-bg));
+  margin-top: 3px;
+}
+#t3-fleet i.offline {
+  background: color-mix(in srgb, var(--fleet-fg) 60.5%, var(--fleet-bg));
+}
+#t3-fleet .node {
+  height: 150px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  padding: 14px 17px 12px;
+  gap: 0;
+  --state: color-mix(in srgb, var(--fleet-fg) max(64.9%, var(--fleet-faint)), var(--fleet-bg));
+  --edge: color-mix(in srgb, var(--fleet-fg) 12.5%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.8% * var(--fleet-lift))), var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(5.7% * var(--fleet-lift))), var(--fleet-bg)));
+  border: 1px solid var(--edge);
+}
+#t3-fleet .node::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: calc(50% - 4px);
+  border: 2px solid color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.8% * var(--fleet-lift))), var(--fleet-bg));
+  background: var(--tone);
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+#t3-fleet .node[data-state="Running"] {
+  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
+  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(165 67 13) var(--fleet-deep), rgb(255 145 85))) 28.6%, transparent);
+}
+#t3-fleet
+  .node:is(
+    [data-state="Limited"],
+    [data-state="Waiting"]
+  ) {
+  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 91 20) var(--fleet-deep), rgb(244 206 121)));
+  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 92 10) var(--fleet-deep), rgb(255 211 91))) 37.6%, transparent);
+}
+#t3-fleet .node:is([data-state="Approval"], [data-state="Input"]) {
+  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255))) 37.6%, transparent);
+}
+#t3-fleet .node[data-state="Failed"] {
+  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(190 29 29) var(--fleet-deep), rgb(245 117 117))) 37.6%, transparent);
+}
+#t3-fleet .node[data-state="Done"] {
+  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(141 206 170)));
+}
+#t3-fleet .node.context {
+  opacity: 0.76;
+}
+/* News since you last looked, as in T3's sidebar. Reading it clears it. */
+#t3-fleet .node .notice {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--fleet-bg);
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--fleet-raised) min(100%, calc(2.6% * var(--fleet-lift))), var(--fleet-bg)),
+    0 4px 12px rgb(0 0 0 / calc(40% * var(--fleet-shade)));
+  animation: fleet-notice-in 0.42s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+#t3-fleet .node[data-state="Failed"] .notice {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+  color: var(--fleet-bg);
+}
+#t3-fleet .node .notice svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.1;
+  transform-origin: 50% 15%;
+  animation: fleet-notice-ring 0.9s 0.3s ease-in-out both;
+}
+#t3-fleet .node .notice::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid currentColor;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  opacity: 0;
+  animation: fleet-notice-pulse 2.4s 0.4s ease-out 3;
+  pointer-events: none;
+}
+#t3-fleet .node[data-state="Failed"] .notice::after {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+}
+#t3-fleet .node .notice:hover {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 61) var(--fleet-deep), rgb(142 227 179)));
+  color: var(--fleet-bg);
+}
+/* Unread: finished or failed since you last looked. The card lights up in
+   its state's colour until you open it or dismiss the bell. */
+#t3-fleet .node.unread {
+  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  border-color: color-mix(in srgb, var(--news) 62%, transparent);
+  background:
+    radial-gradient(
+      120% 80% at 0% 0%,
+      color-mix(in srgb, var(--news) 13%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(120deg, color-mix(in srgb, var(--fleet-raised) min(100%, calc(9.1% * var(--fleet-lift))), var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(5.7% * var(--fleet-lift))), var(--fleet-bg)));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--news) 22%, transparent),
+    0 0 26px color-mix(in srgb, var(--news) 16%, transparent),
+    0 8px 22px rgb(0 0 0 / calc(20% * var(--fleet-shade)));
+}
+#t3-fleet .node.unread[data-state="Failed"] {
+  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+}
+#t3-fleet .node.unread .status i {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--news) 18%, transparent),
+    0 0 9px var(--news);
+}
+#t3-fleet .node .status em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fleet-bg);
+  background: var(--news, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156))));
+  border-radius: 6px;
+  padding: 1px 6px 1px;
+  margin-left: 1px;
+}
+#t3-fleet .node.unread strong {
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+}
+/* Waiting on you: a question or an approval. Lit blue, like unread news,
+   until it's answered, whether or not you've looked. */
+#t3-fleet .node:is([data-state="Approval"], [data-state="Input"]) {
+  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  border-color: color-mix(in srgb, var(--news) 62%, transparent);
+  background:
+    radial-gradient(
+      120% 80% at 0% 0%,
+      color-mix(in srgb, var(--news) 13%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(120deg, color-mix(in srgb, var(--fleet-raised) min(100%, calc(9.1% * var(--fleet-lift))), var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(5.7% * var(--fleet-lift))), var(--fleet-bg)));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--news) 22%, transparent),
+    0 0 26px color-mix(in srgb, var(--news) 16%, transparent),
+    0 8px 22px rgb(0 0 0 / calc(20% * var(--fleet-shade)));
+}
+#t3-fleet .node:is([data-state="Approval"], [data-state="Input"]) .status i {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--news) 18%, transparent),
+    0 0 9px var(--news);
+}
+#t3-fleet .node:is([data-state="Approval"], [data-state="Input"]) strong {
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+}
+/* Read and finished cards step back so the new ones stand out. */
+#t3-fleet .node[data-state="Done"]:not(.unread) strong,
+#t3-fleet .node[data-state="Idle"]:not(.unread) strong {
+  color: color-mix(in srgb, var(--fleet-fg) max(88.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .node.leaving {
+  pointer-events: none;
+}
+#t3-fleet .node.leaving .notice {
+  animation: fleet-notice-out 0.2s ease-in forwards;
+}
+@keyframes fleet-notice-in {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+@keyframes fleet-notice-out {
+  to {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+@keyframes fleet-notice-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  20% {
+    rotate: 16deg;
+  }
+  40% {
+    rotate: -13deg;
+  }
+  60% {
+    rotate: 8deg;
+  }
+  80% {
+    rotate: -4deg;
+  }
+}
+@keyframes fleet-notice-pulse {
+  0% {
+    opacity: 0.7;
+    scale: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #t3-fleet .node .notice,
+  #t3-fleet .node .notice svg,
+  #t3-fleet .node .notice::after {
+    animation: none;
+  }
+}
+#t3-fleet .node:hover {
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(10.8% * var(--fleet-lift))), var(--fleet-bg));
+  border-color: var(--tone);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / calc(33.3% * var(--fleet-shade))),
+    0 0 0 3px color-mix(in srgb, var(--fleet-fg) 2.7%, transparent);
+}
+#t3-fleet .meta,
+#t3-fleet .foot,
+#t3-fleet .status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+#t3-fleet .status {
+  color: var(--state);
+  font-weight: 550;
+}
+#t3-fleet .status i {
+  background: currentColor;
+}
+#t3-fleet .node[data-state="Running"] i {
+  box-shadow:
+    0 0 0 3px #ff895519,
+    0 0 10px #ff895560;
+}
+#t3-fleet time {
+  margin-left: auto;
+  color: color-mix(in srgb, var(--fleet-fg) max(65.1%, var(--fleet-faint)), var(--fleet-bg));
+  font-variant-numeric: tabular-nums;
+}
+#t3-fleet .meta svg {
+  color: color-mix(in srgb, var(--fleet-fg) max(45.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .node:hover .meta svg {
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .node strong {
+  font-size: 16px;
+  letter-spacing: -0.023em;
+  line-height: 20px;
+  margin: 9px 0 4px;
+  font-weight: 570;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#t3-fleet .node p,
+#t3-fleet .foot span,
+#t3-fleet .foot small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#t3-fleet .node p {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(68.9%, var(--fleet-faint)), var(--fleet-bg));
+  margin: 0;
+  line-height: 18px;
+}
+#t3-fleet .foot {
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--fleet-fg) 6.3%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(73.5%, var(--fleet-faint)), var(--fleet-bg));
+  gap: 6px;
+}
+#t3-fleet .foot svg {
+  width: 14px;
+  height: 14px;
+  color: var(--tone);
+}
+#t3-fleet .foot small {
+  margin-left: auto;
+  max-width: 52%;
+  font:
+    11px var(--font-mono, ui-monospace),
+    monospace;
+  color: color-mix(in srgb, var(--fleet-fg) max(68%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .overview .foot,
+#t3-fleet .overview .node p {
+  display: none;
+}
+#t3-fleet .overview .node strong {
+  font-size: 23px;
+  line-height: 1.15;
+  -webkit-line-clamp: 3;
+}
+#t3-fleet .overview .status {
+  font-size: 18px;
+}
+#t3-fleet .empty {
+  position: absolute;
+  top: 63%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(78%, var(--fleet-faint)), var(--fleet-bg));
+  text-align: center;
+}
+#t3-fleet .empty strong {
+  font-size: 16px;
+  font-weight: 500;
+}
+#t3-fleet .empty button {
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--fleet-fg) 5.1%, transparent);
+  color: var(--hot);
+}
+#t3-fleet .board,
+#t3-fleet .node,
+#t3-fleet .hub {
+  touch-action: none;
+}
+#t3-fleet .node.top-port::before {
+  left: calc(50% - 4px);
+  top: -5px;
+}
+#t3-fleet header select {
+  font: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+  height: 34px;
+  max-width: 180px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg));
+  color: color-mix(in srgb, var(--fleet-fg) max(83.1%, var(--fleet-faint)), var(--fleet-bg));
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+#t3-fleet .board {
+  overflow: visible;
+}
+#t3-fleet .node .meta,
+#t3-fleet .node .foot {
+  flex-shrink: 0;
+}
+#t3-fleet .node .foot small {
+  text-transform: capitalize;
+}
+@media (max-width: 760px) {
+  #t3-fleet header {
+    padding-right: 10px;
+    padding-left: 80px;
+    gap: 6px;
+  }
+  #t3-fleet header strong {
+    margin-right: 2px;
+  }
+  #t3-fleet .scope button {
+    padding: 0 9px;
+  }
+  #t3-fleet header select {
+    max-width: 110px;
+  }
+  #t3-fleet label {
+    width: 125px;
+  }
+}
+#t3-fleet .board {
+  isolation: isolate;
+}
+#t3-fleet .scope.canvas-tools button {
+  padding: 0 10px;
+  gap: 6px;
+}
+#t3-fleet .canvas-tools svg {
+  color: color-mix(in srgb, var(--fleet-fg) max(85%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .node {
+  padding: 13px 15px 8px;
+  cursor: grab;
+}
+#t3-fleet .node strong {
+  cursor: pointer;
+  flex: none;
+  margin-top: 8px;
+}
+#t3-fleet .node p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 6px;
+  mask-image: linear-gradient(black calc(100% - 5px), transparent);
+}
+#t3-fleet .node .foot {
+  padding-top: 7px;
+}
+#t3-fleet .controls {
+  display: flex;
+  align-items: center;
+  margin: 5px -5px 0;
+  gap: 2px;
+  color: color-mix(in srgb, var(--fleet-fg) max(68.9%, var(--fleet-faint)), var(--fleet-bg));
+  flex: none;
+}
+#t3-fleet .controls button,
+#t3-fleet .bar button,
+#t3-fleet .note-tools button {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 6px;
+}
+#t3-fleet .controls button svg {
+  width: 15px;
+  height: 15px;
+}
+#t3-fleet .controls [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  color: var(--tone);
+}
+#t3-fleet .badge {
+  margin-left: auto;
+  margin-right: 6px;
+}
+#t3-fleet .context-size {
+  color: var(--tone, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(28 91 207) var(--fleet-deep), rgb(165 195 250))));
+  font:
+    11px var(--font-mono, ui-monospace),
+    monospace;
+  white-space: nowrap;
+  cursor: help;
+}
+#t3-fleet .resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  resize: none;
+  cursor: nwse-resize;
+}
+#t3-fleet .resize:before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-right: 2px solid color-mix(in srgb, var(--fleet-fg) 20%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--fleet-fg) 20%, transparent);
+  border-radius: 0 0 9px;
+}
+#t3-fleet .resize:hover:before {
+  border-color: var(--tone);
+}
+#t3-fleet .frame,
+#t3-fleet .tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(4.4% * var(--fleet-lift))), var(--fleet-bg));
+  overflow: hidden;
+}
+#t3-fleet .frame {
+  border-radius: 23px;
+  background: color-mix(in srgb, var(--tone) 4%, transparent);
+  z-index: -1;
+}
+#t3-fleet .bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 9px 13px;
+  color: var(--tone);
+  font-size: 13px;
+  cursor: grab;
+  border-bottom: 1px solid color-mix(in srgb, var(--fleet-fg) 5.9%, transparent);
+}
+#t3-fleet .bar small,
+#t3-fleet .window > span:first-child,
+#t3-fleet .delta span,
+#t3-fleet .git p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .bar small {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--fleet-fg) max(68.9%, var(--fleet-faint)), var(--fleet-bg));
+  margin-left: auto;
+}
+#t3-fleet .bar strong {
+  font-weight: 550;
+  white-space: nowrap;
+}
+#t3-fleet .bar button {
+  color: var(--fleet-muted);
+}
+#t3-fleet .frame .bar {
+  height: 52px;
+  font-size: 15px;
+  padding-inline: 16px;
+  border: 0;
+}
+#t3-fleet .frame [aria-expanded="false"] {
+  transform: rotate(-90deg);
+}
+#t3-fleet .tile {
+  z-index: 1;
+  box-shadow: 0 10px 24px rgb(0 0 0 / calc(26.7% * var(--fleet-shade)));
+}
+#t3-fleet .tile:focus-within,
+#t3-fleet .node:hover {
+  z-index: 2;
+}
+#t3-fleet .moving:not(.frame) {
+  z-index: 3;
+}
+/* A resize reached a stop: the card settles into it with a little give. */
+#t3-fleet .node.snapped {
+  transition:
+    width 0.2s cubic-bezier(0.25, 1.35, 0.45, 1),
+    height 0.2s cubic-bezier(0.25, 1.35, 0.45, 1);
+  animation: fleet-snap 0.32s ease-out;
+}
+@keyframes fleet-snap {
+  from {
+    outline: 2px solid color-mix(in srgb, var(--tone) 70%, transparent);
+    outline-offset: 0;
+  }
+  to {
+    outline: 2px solid transparent;
+    outline-offset: 7px;
+  }
+}
+#t3-fleet.scrolling .board {
+  pointer-events: none;
+}
+#t3-fleet.panning .wires {
+  opacity: 0.35;
+}
+#t3-fleet.panning iframe {
+  pointer-events: none;
+}
+#t3-fleet .body,
+#t3-fleet .report {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  cursor: default;
+  user-select: text;
+  padding: 14px;
+  scrollbar-width: thin;
+}
+#t3-fleet .terminal .body {
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(1.1% * var(--fleet-lift))), var(--fleet-bg));
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 114 46) var(--fleet-deep), rgb(198 223 204)));
+  font:
+    12px/1.6 var(--font-mono, ui-monospace),
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#t3-fleet .git .body {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#t3-fleet .git p {
+  margin: 6px 0;
+  color: var(--fleet-muted);
+}
+/* Git panel: the folder the thread works in, and merging a worktree back. */
+#t3-fleet .wt {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+#t3-fleet .wt .ex-head > div {
+  flex: 1;
+}
+#t3-fleet .wt-tools {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+#t3-fleet .wt-tools button,
+#t3-fleet .wt-merge button {
+  height: 26px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--fleet-muted);
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+}
+#t3-fleet .wt-tools button[data-git="copy"] {
+  width: 26px;
+  padding: 0;
+}
+#t3-fleet .wt-tools svg,
+#t3-fleet .wt-merge button svg {
+  width: 14px;
+  height: 14px;
+}
+#t3-fleet .wt-merge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+#t3-fleet .wt-merge .ex-state {
+  flex: 1;
+  min-width: 0;
+}
+#t3-fleet .wt-merge button {
+  color: color-mix(in srgb, var(--fleet-fg) max(99.7%, var(--fleet-faint)), var(--fleet-bg));
+  background: color-mix(in srgb, var(--fleet-fg) 4.7%, transparent);
+}
+#t3-fleet .wt-merge button.confirm,
+#t3-fleet .wt-merge button.confirm:hover {
+  color: color-mix(in srgb, var(--fleet-fg) max(0%, var(--fleet-faint)), var(--fleet-bg));
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+  border-color: transparent;
+}
+#t3-fleet .wt-merge button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#t3-fleet .wt .ex-hint b {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--fleet-fg) max(86.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .wt .ex-hint.warn {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 89 23) var(--fleet-deep), rgb(242 194 116)));
+}
+#t3-fleet .delta,
+#t3-fleet .window {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  margin: 9px 0;
+  color: color-mix(in srgb, var(--fleet-fg) max(86.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .delta:first-of-type {
+  padding: 9px 0;
+  border-block: 1px solid var(--line);
+}
+#t3-fleet .delta b,
+#t3-fleet .delta em {
+  font:
+    12px var(--font-mono, ui-monospace),
+    monospace;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 58) var(--fleet-deep), rgb(134 230 173)));
+}
+#t3-fleet .delta em {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(189 36 15) var(--fleet-deep), rgb(255 153 139)));
+}
+#t3-fleet .window span:first-child,
+#t3-fleet .delta span {
+  flex: 1;
+}
+#t3-fleet .preview .body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+#t3-fleet .preview form {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  gap: 10px;
+  background: rgb(0 0 0 / calc(13.3% * var(--fleet-shade)));
+}
+#t3-fleet .preview form button {
+  background: color-mix(in srgb, var(--fleet-fg) 7.1%, transparent);
+  padding: 5px 11px;
+  color: var(--tone);
+}
+#t3-fleet .preview .body > small {
+  margin: auto;
+  padding: 16px;
+  font-size: 13px;
+  text-align: center;
+  max-width: 320px;
+  color: var(--fleet-muted);
+}
+#t3-fleet .preview .body > small.via {
+  margin: 0;
+  padding: 0 12px 7px;
+  max-width: none;
+  text-align: left;
+  font-size: 11.5px;
+  background: rgb(0 0 0 / calc(13.3% * var(--fleet-shade)));
+}
+#t3-fleet .preview .body > small.error {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 16) var(--fleet-deep), rgb(255 143 143)));
+}
+/* Suggested addresses: running now, mentioned by the agent, used before. */
+#t3-fleet .preview .suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 9px;
+  background: rgb(0 0 0 / calc(13.3% * var(--fleet-shade)));
+}
+#t3-fleet .preview .suggest[hidden] {
+  display: none;
+}
+#t3-fleet .preview .suggest button {
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px 0 8px;
+  font-size: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fleet-fg) 4.7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+  max-width: 100%;
+}
+#t3-fleet .preview .suggest button:hover {
+  background: color-mix(in srgb, var(--fleet-fg) 10.2%, transparent);
+}
+#t3-fleet .preview .suggest i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: color-mix(in srgb, var(--fleet-fg) 22%, transparent);
+}
+#t3-fleet .preview .suggest .up i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  box-shadow: 0 0 7px #6fd39caa;
+}
+#t3-fleet .preview .suggest b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--fleet-fg) max(98.1%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .preview .suggest small {
+  color: var(--fleet-muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet iframe {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: none;
+  background: color-mix(in srgb, var(--fleet-fg) 100%, var(--fleet-bg));
+}
+/* Drawing. Finished objects are on a canvas inside the board and move with
+   it. The canvas over the window shows what is being drawn or selected. */
+#t3-fleet .ink-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 4;
+}
+#t3-fleet .ink-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#t3-fleet .ink-input {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  touch-action: none;
+  outline: none;
+}
+#t3-fleet.panning .ink-input { cursor: grabbing !important; }
+#t3-fleet [data-action=ink][aria-pressed=true] {
+  background: color-mix(in srgb, var(--fleet-hot) 14.9%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) 13.6%, var(--fleet-hot));
+}
+#t3-fleet.drawing .empty,
+#t3-fleet.drawing .shelf,
+#t3-fleet.drawing header > :is(.scope, select, .update) { display: none; }
+/* The whole window takes ink: the header neither covers it nor drags the
+   window while drawing. */
+#t3-fleet.drawing header {
+  pointer-events: none;
+  background: none;
+  -webkit-app-region: no-drag;
+}
+#t3-fleet.drawing header > button { pointer-events: auto; }
+#t3-fleet.drawing header .rings { margin-left: auto; }
+#t3-fleet.drawing > .notice {
+  top: auto;
+  bottom: 84px;
+  pointer-events: none;
+}
+#t3-fleet.drawing > .notice button { pointer-events: auto; }
+#t3-fleet .ink-panel {
+  position: absolute;
+  z-index: 5;
+  padding: 4px;
+  cursor: default;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / calc(33.3% * var(--fleet-shade)));
+  -webkit-app-region: no-drag;
+}
+#t3-fleet .ink-panel button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--fg);
+}
+#t3-fleet .ink-panel button:hover:not(:disabled) { background-color: color-mix(in srgb, var(--fleet-fg) 7.8%, transparent); }
+#t3-fleet .ink-panel button:disabled { opacity: .34; cursor: default; }
+#t3-fleet .ink-panel button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247)));
+  outline-offset: -1px;
+}
+#t3-fleet .ink-panel svg { width: 18px; height: 18px; }
+#t3-fleet .ink-swatch {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) 52.9%, var(--fleet-bg)) 40%, transparent);
+}
+#t3-fleet .ink-bar {
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+}
+#t3-fleet .ink-bar i {
+  width: 0;
+  height: 18px;
+  margin: 0 5px;
+  border-radius: 0;
+  background: none;
+  border-left: 1px solid var(--line);
+}
+#t3-fleet .ink-bar [data-cmd=panel] { display: none; }
+#t3-fleet .ink-bar :is([data-cmd=share], [data-cmd=done], [data-cmd=retry]) {
+  width: auto;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+#t3-fleet .ink-bar [data-cmd=retry] { color: color-mix(in srgb, var(--fleet-fg) 31.4%, var(--fleet-hot)); }
+#t3-fleet .ink-dock {
+  position: absolute;
+  z-index: 5;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#t3-fleet .ink-dock .ink-panel { box-shadow: 0 6px 26px rgb(0 0 0 / calc(40% * var(--fleet-shade))); }
+#t3-fleet .ink-panel [data-cmd=done],
+#t3-fleet .ink-panel [data-cmd=done]:hover:not(:disabled),
+#t3-fleet .ink-dock button:is([aria-pressed=true], [aria-expanded=true]),
+#t3-fleet .ink-dock button:is([aria-pressed=true], [aria-expanded=true]):hover:not(:disabled) {
+  background-color: var(--fg);
+  color: var(--bg);
+}
+#t3-fleet .ink-dock .ink-tools {
+  position: static;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+}
+#t3-fleet .ink-slot { display: contents; }
+#t3-fleet .ink-dock :is(.ink-tools, .ink-more) button { width: 38px; height: 38px; }
+#t3-fleet .ink-dock :is(.ink-tools, .ink-more) svg { width: 19px; height: 19px; }
+#t3-fleet .ink-dock .ink-lock {
+  right: calc(100% + 9px);
+  bottom: 7px;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  border-radius: 11px;
+  color: var(--fg);
+}
+#t3-fleet .ink-lock svg { width: 16px; height: 16px; }
+#t3-fleet .ink-dock .ink-more {
+  right: 0;
+  bottom: calc(100% + 9px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+#t3-fleet .ink-styles {
+  top: 62px;
+  right: 22px;
+  width: 152px;
+  max-height: calc(100% - 150px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#t3-fleet .ink-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  gap: 4px;
+}
+#t3-fleet .ink-styles > * + *,
+#t3-fleet .ink-styles [data-choice=text] > * + * { margin-top: 4px; }
+#t3-fleet .ink-styles button { border-radius: 7px; }
+#t3-fleet .ink-styles button:is([aria-pressed=true], [aria-expanded=true]) { background-color: color-mix(in srgb, var(--fleet-fg) 12.2%, transparent); }
+#t3-fleet .ink-styles b { font-size: 13px; font-weight: 650; }
+#t3-fleet .ink-styles [data-choice=family] b { font-size: 15px; font-weight: 500; }
+#t3-fleet .ink-styles hr {
+  height: 1px;
+  margin: 6px -4px;
+  border: 0;
+  background: var(--line);
+}
+#t3-fleet .ink-mixer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 5px;
+}
+#t3-fleet .ink-mixer input[type=color] {
+  appearance: none;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 29) var(--fleet-deep), rgb(255 119 129))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 95 10) var(--fleet-deep), rgb(255 217 98))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 69) var(--fleet-deep), rgb(104 221 166))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(13 101 165) var(--fleet-deep), rgb(103 191 255))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(89 19 236) var(--fleet-deep), rgb(181 146 255))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 29) var(--fleet-deep), rgb(255 119 129))));
+}
+#t3-fleet .ink-mixer input[type=color]::-webkit-color-swatch-wrapper { padding: 4px; }
+#t3-fleet .ink-mixer input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+#t3-fleet .ink-mixer input[type=range] {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247))) calc(var(--at, 1) * 100%), color-mix(in srgb, var(--fleet-fg) 18%, transparent) 0);
+}
+#t3-fleet .ink-mixer input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid var(--fg);
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg));
+}
+#t3-fleet .ink-ends { display: flex; gap: 4px; }
+#t3-fleet .ink-ends button { flex: 1; }
+#t3-fleet .ink-styles :is(.ink-ends, .ink-heads) { margin-top: 4px; }
+/* The text being edited, over the canvas and at its scale. */
+#t3-fleet .ink-label,
+#t3-fleet .ink-label:focus {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+  background: transparent;
+  border: none;
+  border-radius: 1px;
+  box-shadow: none;
+  outline: 1px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247)));
+  outline-offset: 4px;
+  caret-color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247)));
+  user-select: text;
+}
+#t3-fleet .ink-scale-text {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fleet-fg) 100%, var(--fleet-bg));
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(31 96 184) var(--fleet-deep), rgb(47 128 237)));
+  cursor: nwse-resize;
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 1180px) {
+  #t3-fleet.drawing .summary { visibility: hidden; }
+}
+@media (max-width: 990px) {
+  #t3-fleet.drawing header { visibility: hidden; }
+}
+/* Narrow: the styles open from the swatch in the top bar. */
+@media (max-width: 880px) {
+  #t3-fleet .ink-bar { top: 36px; }
+  #t3-fleet .ink-bar [data-cmd=panel] { display: inline-flex; }
+  #t3-fleet .ink-styles { display: none; top: 88px; right: 8px; }
+  #t3-fleet .ink-styles.open { display: block; }
+  #t3-fleet.drawing .tools { visibility: hidden; }
+}
+@media (max-width: 520px) {
+  #t3-fleet .ink-dock .ink-tools { gap: 0; padding: 3px; }
+  #t3-fleet .ink-dock .ink-tools button { width: clamp(28px, 8.8vw, 38px); }
+  #t3-fleet .ink-dock .ink-lock { right: auto; left: 0; bottom: calc(100% + 9px); }
+}
+
+#t3-fleet .tile.note {
+  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(124 92 19) var(--fleet-deep), rgb(247 215 141)));
+  background: linear-gradient(145deg, color-mix(in srgb, rgb(234 176 62) 16%, var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.4% * var(--fleet-lift))), var(--fleet-bg)));
+}
+#t3-fleet .note .body {
+  padding: 10px 15px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#t3-fleet .note textarea {
+  resize: none;
+  flex: 1 0 70px;
+  background: transparent;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 93 10) var(--fleet-deep), rgb(255 244 213)));
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  outline: none;
+  border: none;
+  padding: 0;
+  user-select: text;
+}
+#t3-fleet .note-tools,
+#t3-fleet .tasks > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(126 93 27) var(--fleet-deep), rgb(238 213 163)));
+}
+#t3-fleet .note-tools {
+  position: sticky;
+  bottom: 0;
+  background: color-mix(in srgb, rgb(234 176 62) 16%, var(--fleet-bg));
+  padding: 6px 0;
+}
+#t3-fleet .note-tools [data-add] {
+  width: auto;
+  margin-right: auto;
+  font-size: 12px;
+}
+#t3-fleet .tasks > div {
+  margin-bottom: 5px;
+}
+#t3-fleet .tasks input[type="checkbox"] {
+  flex: none;
+  accent-color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(131 87 12) var(--fleet-deep), rgb(254 214 146)));
+}
+#t3-fleet .tasks input:checked + input {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+#t3-fleet .tasks button,
+#t3-fleet .pictures button {
+  width: 22px;
+  height: 22px;
+}
+#t3-fleet .pictures > div {
+  position: relative;
+}
+#t3-fleet .pictures button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(0.2% * var(--fleet-lift))), var(--fleet-bg)) 73.3%, transparent);
+}
+#t3-fleet .pictures img {
+  width: 100%;
+  max-height: 110px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+#t3-fleet .pictures img.expanded {
+  max-height: none;
+  cursor: zoom-out;
+}
+#t3-fleet .usage,
+#t3-fleet .notice {
+  position: absolute;
+  right: 22px;
+  top: 68px;
+  width: min(350px, 90vw);
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 12.9%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(5.5% * var(--fleet-lift))), var(--fleet-bg)) 98.8%, transparent);
+  box-shadow: 0 12px 50px rgb(0 0 0 / calc(53.3% * var(--fleet-shade)));
+  cursor: default;
+  overflow: hidden;
+}
+#t3-fleet .usage {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 150px);
+}
+#t3-fleet .usage .bar {
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: default;
+}
+#t3-fleet .report h3 {
+  margin: 20px 0 10px;
+  color: color-mix(in srgb, var(--fleet-fg) 27.1%, var(--fleet-hot));
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+}
+#t3-fleet .report h3:first-child {
+  margin-top: 0;
+}
+#t3-fleet .report h4 {
+  margin: 14px 0 4px;
+  font-weight: 560;
+}
+#t3-fleet .report small {
+  color: color-mix(in srgb, var(--fleet-fg) max(68%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11px;
+}
+#t3-fleet .report meter {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: -4px 0 4px;
+}
+#t3-fleet .report meter::-webkit-meter-bar {
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(18.6% * var(--fleet-lift))), var(--fleet-bg));
+  border: 0;
+}
+#t3-fleet .report meter::-webkit-meter-optimum-value {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 66) var(--fleet-deep), rgb(148 219 183)));
+}
+#t3-fleet > .notice {
+  right: 50%;
+  transform: translateX(50%);
+  padding: 12px 16px;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 90 23) var(--fleet-deep), rgb(245 211 153)));
+  text-align: center;
+}
+#t3-fleet > .notice button {
+  margin-left: 8px;
+  padding: 3px 10px;
+  font-weight: 600;
+  color: var(--fleet-onHot);
+  background: color-mix(in srgb, var(--fleet-fg) 7.5%, var(--fleet-hot));
+}
+#t3-fleet > .notice button:hover {
+  color: var(--fleet-onHot);
+  background: color-mix(in srgb, var(--fleet-fg) 24%, var(--fleet-hot));
+}
+@media (max-width: 1040px) {
+  #t3-fleet .canvas-tools span {
+    display: none;
+  }
+  #t3-fleet header select {
+    max-width: 125px;
+  }
+  #t3-fleet .scope.canvas-tools button {
+    padding: 0 8px;
+  }
+  #t3-fleet label {
+    min-width: 70px;
+    flex-shrink: 1;
+  }
+}
+@media (max-width: 750px) {
+  #t3-fleet header {
+    flex-wrap: wrap;
+  }
+  #t3-fleet header strong,
+  #t3-fleet kbd {
+    display: none;
+  }
+  #t3-fleet header select {
+    max-width: 86px;
+  }
+}
+#t3-fleet .hub {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: 40px 1fr;
+  gap: 9px 12px;
+  padding: 12px 15px;
+}
+#t3-fleet .host-load,
+#t3-fleet .host-meters {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 13px;
+  width: 100%;
+  grid-column: 1/-1;
+}
+/* Machines can be dragged. A click opens the machine. */
+#t3-fleet .hub {
+  cursor: pointer;
+}
+#t3-fleet .hub.moving {
+  cursor: grabbing;
+  z-index: 3;
+}
+#t3-fleet .host-load {
+  border-top: 1px solid color-mix(in srgb, var(--fleet-fg) 8.2%, transparent);
+  padding: 8px 0 2px;
+  border-radius: 0;
+}
+#t3-fleet .host-load:hover {
+  background: none;
+  filter: brightness(1.25);
+}
+#t3-fleet .load-meter > div:first-child,
+#t3-fleet .host-title,
+#t3-fleet .host-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+#t3-fleet .load-meter {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 81) var(--fleet-deep), rgb(122 218 186)));
+  color: color-mix(in srgb, var(--fleet-fg) max(73.7%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11px;
+  line-height: 14px;
+}
+#t3-fleet .load-meter.busy {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 92 28) var(--fleet-deep), rgb(235 190 116)));
+}
+#t3-fleet .load-meter.high {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 137 94)));
+}
+#t3-fleet .load-meter b {
+  color: color-mix(in srgb, var(--fleet-fg) max(99.9%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+#t3-fleet .load-meter.missing b {
+  color: var(--fleet-muted);
+}
+#t3-fleet .load-meter .track {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fleet-fg) 10.2%, transparent);
+  height: 4px;
+  margin-top: 5px;
+  overflow: hidden;
+}
+#t3-fleet .load-meter .track > div {
+  height: 100%;
+  background: var(--level);
+  border-radius: inherit;
+}
+#t3-fleet .machines {
+  width: min(380px, 94vw);
+}
+/* Project explorer: each place the project lives, what's uncommitted there
+   and which sessions work in it. */
+#t3-fleet .explorer {
+  width: min(400px, 94vw);
+}
+#t3-fleet .explorer-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .explorer .bar > button {
+  width: 28px;
+  height: 28px;
+}
+#t3-fleet .explorer-report {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 14px;
+  scrollbar-width: thin;
+}
+#t3-fleet .ex-place {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+#t3-fleet .ex-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#t3-fleet .ex-head > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--fleet-muted);
+}
+#t3-fleet .ex-head > div {
+  min-width: 0;
+  display: grid;
+}
+#t3-fleet .ex-head strong {
+  font-size: 13.5px;
+  font-weight: 570;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .ex-head small,
+#t3-fleet .ex-sync,
+#t3-fleet .ex-none,
+#t3-fleet .ex-hint {
+  font-size: 11.5px;
+  color: var(--fleet-muted);
+}
+#t3-fleet .ex-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+#t3-fleet .ex-state svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+#t3-fleet .ex-state.ok {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+}
+#t3-fleet .ex-state.warn {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 89 23) var(--fleet-deep), rgb(242 194 116)));
+}
+#t3-fleet .ex-state.off {
+  color: var(--fleet-muted);
+  font-weight: 450;
+}
+#t3-fleet .ex-dirty summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+#t3-fleet .ex-dirty summary::-webkit-details-marker {
+  display: none;
+}
+#t3-fleet .ex-dirty summary::after {
+  content: "›";
+  display: inline-block;
+  margin-left: auto;
+  color: var(--fleet-muted);
+  transition: rotate 0.15s;
+}
+#t3-fleet .ex-dirty[open] summary::after {
+  rotate: 90deg;
+}
+#t3-fleet .ex-dirty summary b,
+#t3-fleet .ex-dirty .delta b {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+  font-weight: 550;
+  font-size: 11.5px;
+}
+#t3-fleet .ex-dirty summary em,
+#t3-fleet .ex-dirty .delta em {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(189 39 15) var(--fleet-deep), rgb(255 154 138)));
+  font-style: normal;
+  font-size: 11.5px;
+}
+#t3-fleet .ex-dirty .delta {
+  font-size: 11.5px;
+  padding: 2px 0 2px 4px;
+}
+#t3-fleet .ex-sessions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#t3-fleet .ex-session {
+  max-width: 100%;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px 0 8px;
+  font-size: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fleet-fg) 4.7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+}
+#t3-fleet .ex-session:hover {
+  background: color-mix(in srgb, var(--fleet-fg) 10.2%, transparent);
+}
+#t3-fleet .ex-session span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .ex-session small {
+  color: var(--fleet-muted);
+  font-size: 10.5px;
+}
+#t3-fleet .ex-session i {
+  flex: none;
+  background: color-mix(in srgb, var(--fleet-fg) 64.9%, var(--fleet-bg));
+}
+#t3-fleet .ex-session[data-state="Running"] i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
+}
+#t3-fleet .ex-session[data-state="Waiting"] i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 91 20) var(--fleet-deep), rgb(244 206 121)));
+}
+#t3-fleet .ex-session:is([data-state="Input"], [data-state="Approval"]) i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+}
+#t3-fleet .ex-session[data-state="Done"] i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(141 206 170)));
+}
+#t3-fleet .ex-session[data-state="Failed"] i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+}
+#t3-fleet .ex-hint {
+  margin: 14px 0 0;
+}
+/* Project names open the explorer. */
+#t3-fleet .frame .bar strong,
+#t3-fleet .node .foot span {
+  cursor: pointer;
+}
+#t3-fleet .frame .bar strong:hover,
+#t3-fleet .node .foot span:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#t3-fleet .machine-report {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 14px;
+  scrollbar-width: thin;
+}
+#t3-fleet .host-row {
+  display: block;
+  text-align: left;
+  padding: 14px 10px;
+  margin: 0 -10px;
+  width: calc(100% + 20px);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+#t3-fleet .host-row:hover {
+  background: color-mix(in srgb, var(--fleet-fg) 3.1%, transparent);
+}
+#t3-fleet .host-row:last-child {
+  border-bottom: 0;
+}
+#t3-fleet .host-title > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: var(--fleet-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#t3-fleet .host-title {
+  gap: 9px;
+}
+#t3-fleet .host-title strong {
+  font-size: 14px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+#t3-fleet .host-title small,
+#t3-fleet .host-detail small,
+#t3-fleet .machine-report p {
+  color: color-mix(in srgb, var(--fleet-fg) max(70.2%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+#t3-fleet .host-meters {
+  margin: 13px 0 11px;
+  gap: 20px;
+}
+#t3-fleet .host-detail button {
+  flex: none;
+  padding: 6px 9px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--fleet-fg) 4.3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 8.6%, transparent);
+}
+#t3-fleet .host-detail button:hover {
+  background: color-mix(in srgb, var(--fleet-fg) 9.8%, transparent);
+}
+#t3-fleet .machine-report p {
+  margin: 13px 0 0;
+}
+#t3-fleet .machines .bar {
+  justify-content: flex-start;
+}
+#t3-fleet .machine-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .machine-back,
+#t3-fleet .machines .bar > button:last-child {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+#t3-fleet .machine-back svg,
+#t3-fleet .machines .bar > button:last-child svg {
+  width: 16px;
+  height: 16px;
+}
+#t3-fleet .host-meters.wide {
+  margin: 14px 0 0;
+  gap: 16px;
+}
+#t3-fleet .machine-report .machine-note {
+  margin: 10px 0 0;
+}
+#t3-fleet .machine-note button {
+  color: var(--hot);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#t3-fleet .machine-report h3 {
+  margin: 18px 0 8px;
+  color: color-mix(in srgb, var(--fleet-fg) 27.1%, var(--fleet-hot));
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 600;
+}
+/* What's using the CPU: one row per process, busiest first. */
+#t3-fleet .procs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 11px;
+}
+#t3-fleet .procs li {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 81) var(--fleet-deep), rgb(122 218 186)));
+  min-width: 0;
+}
+#t3-fleet .procs li.busy {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 92 28) var(--fleet-deep), rgb(235 190 116)));
+}
+#t3-fleet .procs li.high {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 137 94)));
+}
+#t3-fleet .procs li > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+#t3-fleet .procs strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 540;
+}
+#t3-fleet .procs b {
+  font-size: 12px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  color: var(--level);
+}
+#t3-fleet .procs .track {
+  height: 3px;
+  margin: 5px 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+  overflow: hidden;
+}
+#t3-fleet .procs .track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--level);
+  transition: width 0.4s ease;
+}
+#t3-fleet .procs small {
+  display: block;
+  color: color-mix(in srgb, var(--fleet-fg) max(64%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .procs small .long {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 92 28) var(--fleet-deep), rgb(235 190 116)));
+}
+/* The cleaner sits at the foot of a machine's panel. */
+#t3-fleet .machines .machine-report {
+  flex: 1 1 auto;
+  min-height: 90px;
+}
+#t3-fleet .cleaner {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fleet-fg) 2%, transparent);
+}
+#t3-fleet .cleaner-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+#t3-fleet .cleaner-head > div {
+  flex: 1;
+  min-width: 0;
+}
+#t3-fleet .cleaner-head strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 570;
+}
+#t3-fleet .cleaner-head small {
+  display: block;
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--fleet-fg) max(68%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+#t3-fleet .cleaner-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: color-mix(in srgb, var(--fleet-fg) 30.8%, var(--fleet-hot));
+  background: color-mix(in srgb, var(--fleet-hot) 10.2%, transparent);
+}
+#t3-fleet .cleaner svg {
+  width: 16px;
+  height: 16px;
+}
+#t3-fleet .cleaner-head button {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: var(--fleet-muted);
+}
+#t3-fleet .cleaner-head button[aria-expanded="true"] {
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+  background: color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+}
+#t3-fleet .cleaner-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 8px;
+}
+#t3-fleet .cleaner select,
+#t3-fleet .cleaner textarea {
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: color-mix(in srgb, var(--fleet-fg) 4.3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 11%, transparent);
+  border-radius: 8px;
+  min-width: 0;
+}
+#t3-fleet .cleaner select {
+  height: 32px;
+  padding: 0 8px;
+}
+#t3-fleet .cleaner select:focus-visible,
+#t3-fleet .cleaner textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--fleet-fg) 9.3%, var(--fleet-hot));
+  outline-offset: 1px;
+}
+#t3-fleet .cleaner-settings {
+  display: grid;
+  gap: 9px;
+}
+#t3-fleet .cleaner-settings[hidden] {
+  display: none;
+}
+/* Undo the search field's label style. */
+#t3-fleet .cleaner label {
+  margin: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  cursor: default;
+  color: inherit;
+}
+#t3-fleet .cleaner label:focus-within {
+  outline: none;
+}
+#t3-fleet .cleaner input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+  accent-color: color-mix(in srgb, var(--fleet-fg) 7.5%, var(--fleet-hot));
+}
+#t3-fleet .cleaner-settings > label:first-child {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+}
+#t3-fleet .cleaner-settings label small {
+  color: var(--fleet-muted);
+  font-weight: 400;
+  margin-left: 4px;
+}
+#t3-fleet .cleaner textarea {
+  resize: vertical;
+  padding: 8px 10px;
+  line-height: 1.5;
+  min-height: 120px;
+}
+#t3-fleet .cleaner-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(82.2%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .cleaner-settings > button {
+  justify-self: start;
+  font-size: 11.5px;
+  color: var(--fleet-muted);
+  padding: 4px 6px;
+  margin-left: -6px;
+}
+#t3-fleet .cleaner-start {
+  height: 36px;
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--fleet-onHot);
+  background: color-mix(in srgb, var(--fleet-fg) 7.5%, var(--fleet-hot));
+}
+#t3-fleet .cleaner-start:hover {
+  color: var(--fleet-onHot);
+  background: color-mix(in srgb, var(--fleet-fg) 24%, var(--fleet-hot));
+}
+#t3-fleet .cleaner-start:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+@media (max-width: 1150px) {
+  #t3-fleet .canvas-tools span {
+    display: none;
+  }
+}
+
+#t3-fleet .summary button {
+  pointer-events: auto;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  margin: -5px 0;
+  padding: 5px 7px;
+  background: #8fb8ff17;
+  gap: 4px;
+}
+#t3-fleet .summary button:hover,
+#t3-fleet .summary button[aria-expanded="true"] {
+  background: #8fb8ff30;
+}
+#t3-fleet .summary button svg {
+  color: inherit;
+}
+#t3-fleet .summary button[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+#t3-fleet .attention {
+  top: auto;
+  bottom: 72px;
+  left: 22px;
+  right: auto;
+}
+#t3-fleet .requests {
+  overflow: auto;
+  padding: 6px;
+}
+#t3-fleet .requests button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px;
+  text-align: left;
+  padding: 11px;
+  gap: 4px;
+}
+#t3-fleet .requests button:hover {
+  background: color-mix(in srgb, var(--fleet-fg) 3.5%, transparent);
+}
+#t3-fleet .requests strong {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+#t3-fleet .requests span,
+#t3-fleet .requests small {
+  grid-column: 1/-1;
+  color: var(--fleet-muted);
+}
+#t3-fleet .requests span {
+  color: color-mix(in srgb, var(--fleet-fg) 29.5%, var(--fleet-hot));
+  font-size: 12px;
+}
+#t3-fleet .quota {
+  width: min(446px, 94vw);
+  font-variant-numeric: tabular-nums;
+}
+#t3-fleet .quota .bar strong {
+  margin-right: auto;
+}
+#t3-fleet .report {
+  padding: 16px 19px 20px;
+  scrollbar-gutter: stable;
+}
+#t3-fleet .range {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(1.1% * var(--fleet-lift))), var(--fleet-bg));
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+#t3-fleet .range button {
+  height: 29px;
+  flex: 1;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(75.3%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .range button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(16.6% * var(--fleet-lift))), var(--fleet-bg));
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+  box-shadow: 0 1px 5px rgb(0 0 0 / calc(33.3% * var(--fleet-shade)));
+}
+#t3-fleet .usage-total {
+  display: flex;
+  justify-content: space-between;
+  margin: 20px 0 12px;
+}
+#t3-fleet .usage-total > div:last-child {
+  text-align: right;
+}
+#t3-fleet .usage-total strong {
+  display: block;
+  font-weight: 550;
+  font-size: 25px;
+  letter-spacing: -0.04em;
+  margin-top: 1px;
+}
+#t3-fleet .usage-total small {
+  font-size: 12px;
+}
+#t3-fleet .distribution {
+  display: flex;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+#t3-fleet .distribution i {
+  height: 7px;
+  min-width: 0;
+  width: 0;
+  border-radius: 0;
+}
+#t3-fleet .legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 25px;
+  margin: 14px 0 10px;
+}
+#t3-fleet .legend div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(79.5%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .legend span {
+  margin-left: auto;
+  color: var(--fg);
+}
+#t3-fleet .usage-row {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) 65px 92px;
+  padding: 5px 0;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(86.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .usage-row > :first-child {
+  overflow-wrap: anywhere;
+}
+#t3-fleet .usage-row span:not(:first-child) {
+  text-align: right;
+}
+#t3-fleet .usage-row.provider {
+  font-weight: 550;
+  color: var(--fg);
+  margin-top: 5px;
+}
+#t3-fleet .report h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin: 16px 0 7px;
+}
+#t3-fleet .report p,
+#t3-fleet .report .coverage {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(139 84 29) var(--fleet-deep), rgb(228 186 144)));
+  font-size: 11px;
+  margin: 0 0 6px;
+  display: block;
+}
+#t3-fleet .report p {
+  margin-top: 12px;
+}
+#t3-fleet .report section {
+  margin-top: 10px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--fleet-fg) 2.4%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+#t3-fleet .report section > b {
+  display: block;
+  font-weight: 550;
+}
+#t3-fleet .report section > small {
+  display: block;
+  margin: 4px 0;
+}
+#t3-fleet .report section h4 {
+  color: color-mix(in srgb, var(--fleet-fg) max(77.5%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 12px;
+  margin: 10px 0 4px;
+}
+#t3-fleet .report .window {
+  font-size: 12px;
+}
+#t3-fleet .report .window b {
+  font-weight: 500;
+}
+#t3-fleet .controls button:is([data-action="browser"], [data-action="device"]) {
+  position: relative;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 68) var(--fleet-deep), rgb(130 231 182)));
+  background: #79daa116;
+}
+#t3-fleet
+  .controls
+  button:is([data-action="browser"], [data-action="device"]):after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  position: absolute;
+  right: 2px;
+  top: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(143 240 187)));
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--fleet-raised) min(100%, calc(6.2% * var(--fleet-lift))), var(--fleet-bg));
+}
+#t3-fleet
+  .controls
+  button:is([data-action="browser"], [data-action="device"]):is(
+    :hover,
+    [aria-pressed="true"]
+  ) {
+  background: #79daa139;
+}
+#t3-fleet .context-size {
+  font-family: inherit;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--fleet-fg) max(69.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .screen .body {
+  display: flex;
+  flex-direction: column;
+  background: var(--fleet-bg);
+  padding: 0;
+  position: relative;
+}
+#t3-fleet .screen-tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(3.7% * var(--fleet-lift))), var(--fleet-bg));
+  font-size: 11px;
+  color: var(--fleet-muted);
+}
+#t3-fleet .screen-tools select {
+  min-width: 0;
+  flex: 1;
+  color: color-mix(in srgb, var(--fleet-fg) max(92.4%, var(--fleet-faint)), var(--fleet-bg));
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(9.7% * var(--fleet-lift))), var(--fleet-bg));
+  border: none;
+  border-radius: 5px;
+  padding: 4px;
+}
+#t3-fleet .screen-tools button {
+  color: color-mix(in srgb, var(--fleet-fg) 21%, var(--fleet-hot));
+}
+#t3-fleet .screen-tools select[hidden],
+#t3-fleet .screen-tools .screen-name[hidden] {
+  display: none;
+}
+#t3-fleet .screen-tools select {
+  cursor: pointer;
+}
+#t3-fleet .screen-tools .screen-name {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  color: color-mix(in srgb, var(--fleet-fg) max(92.4%, var(--fleet-faint)), var(--fleet-bg));
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .screen-view {
+  flex: 1;
+  min-height: 0;
+}
+#t3-fleet .screen-view.live {
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+#t3-fleet .screen-view.live:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone) 70%, transparent);
+}
+#t3-fleet .screen-view :is(canvas, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+#t3-fleet .screen .body small:not(:empty) {
+  position: absolute;
+  bottom: 12px;
+  align-self: center;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(9.3% * var(--fleet-lift))), var(--fleet-bg)) 91%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(98.1%, var(--fleet-faint)), var(--fleet-bg));
+  padding: 6px 12px;
+  border-radius: 7px;
+}
+#t3-fleet .quota .bar [data-action="nativeUsage"] {
+  width: auto;
+  font-size: 12px;
+  gap: 4px;
+  padding-inline: 6px;
+  font-weight: 450;
+}
+#t3-fleet .quota .bar [data-action="nativeUsage"] svg {
+  height: 13px;
+  width: 13px;
+}
+#t3-fleet .report-modes {
+  display: flex;
+  flex: none;
+  gap: 19px;
+  padding: 0 19px;
+  border-bottom: 1px solid var(--line);
+}
+#t3-fleet .report-modes button {
+  color: var(--fleet-muted);
+  height: 39px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+#t3-fleet .report-modes button[aria-pressed="true"] {
+  color: var(--fg);
+  border-color: var(--hot);
+}
+#t3-fleet .week-heading {
+  display: flex;
+  justify-content: space-between;
+  font-size: 16px;
+  align-items: baseline;
+  font-weight: 550;
+  margin-bottom: 12px;
+}
+#t3-fleet .week-heading small {
+  font-weight: 400;
+}
+#t3-fleet .report .week {
+  padding: 12px 14px 2px;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.6% * var(--fleet-lift))), var(--fleet-bg));
+}
+#t3-fleet .week > b {
+  font-size: 14px;
+}
+#t3-fleet .week-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 14px;
+  padding: 8px 0 11px;
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+}
+#t3-fleet .week-row + .week-row {
+  border-top: 1px solid var(--line);
+}
+#t3-fleet .week-row.low {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(184 41 15) var(--fleet-deep), rgb(255 138 117)));
+}
+#t3-fleet .week-row.warn {
+  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 89 23) var(--fleet-deep), rgb(242 194 116)));
+}
+#t3-fleet .week-row strong {
+  color: var(--level);
+  font-size: 19px;
+  font-weight: 570;
+  letter-spacing: -0.03em;
+  text-align: right;
+}
+#t3-fleet .week-row strong small {
+  font-size: 12px;
+  color: inherit;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+#t3-fleet .week-row > span {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(86.8%, var(--fleet-faint)), var(--fleet-bg));
+  overflow-wrap: anywhere;
+}
+#t3-fleet .week-row > small {
+  text-align: right;
+}
+#t3-fleet .week-track {
+  overflow: hidden;
+  height: 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--fleet-fg) 8.6%, transparent);
+}
+#t3-fleet .week-track div {
+  height: 100%;
+  background: var(--level);
+  border-radius: 5px;
+}
+/* One account: its ring, who it is and where it runs, then its windows. */
+#t3-fleet .acct + .acct {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+#t3-fleet .acct-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 2px;
+}
+#t3-fleet .acct-head > div {
+  min-width: 0;
+  display: grid;
+}
+#t3-fleet .acct-head span {
+  font-size: 13px;
+  font-weight: 550;
+  color: color-mix(in srgb, var(--fleet-fg) max(98.1%, var(--fleet-faint)), var(--fleet-bg));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .acct-head small {
+  font-size: 11px;
+  color: var(--fleet-muted);
+  overflow-wrap: anywhere;
+}
+#t3-fleet .acct-head .fleet-ring {
+  flex: none;
+}
+#t3-fleet .acct.quiet .acct-head span {
+  color: color-mix(in srgb, var(--fleet-fg) max(75.1%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .acct-note {
+  margin: 4px 0 12px 40px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--fleet-fg) max(74.6%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .acct-note a {
+  color: var(--hot);
+}
+#t3-fleet .week-row.minor strong {
+  font-size: 15px;
+}
+#t3-fleet .week-row.minor .week-track {
+  height: 4px;
+}
+/* The ring strip in the header opens Usage. */
+#t3-fleet header .rings {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 7px;
+  margin-left: auto;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg)) 92.9%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: auto;
+}
+#t3-fleet header .rings[hidden] {
+  display: none;
+}
+#t3-fleet header .rings span {
+  display: grid;
+}
+#t3-fleet header .rings small {
+  font-size: 11px;
+  color: var(--fleet-muted);
+  margin: 0 3px;
+}
+#t3-fleet .fleet-ring circle {
+  transition: stroke-dasharray 0.5s ease;
+}
+@media (max-width: 1050px) {
+  #t3-fleet header .rings span:nth-child(n + 4) {
+    display: none;
+  }
+}
+#t3-fleet .no-week {
+  font-size: 12px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+#t3-fleet .no-week small {
+  display: block;
+  margin-top: 3px;
+}
+#t3-fleet .daily {
+  display: flex;
+  gap: 1px;
+  height: 53px;
+  margin: 12px 0 17px;
+  border-bottom: 1px solid var(--line);
+}
+#t3-fleet .daily div {
+  display: flex;
+  flex: 1;
+  align-items: end;
+  justify-content: center;
+  cursor: help;
+}
+#t3-fleet .daily span {
+  background: var(--fleet-hot);
+  border-radius: 3px 3px 0 0;
+  width: 85%;
+  max-width: 28px;
+  min-height: 1px;
+}
+#t3-fleet .daily div:hover span {
+  background: color-mix(in srgb, var(--fleet-fg) 43.6%, var(--fleet-hot));
+}
+
+/* Thread panels float above the canvas, so opening one never moves cards. */
+#t3-fleet .tile.pop {
+  z-index: 6;
+  cursor: default;
+  border-color: color-mix(in srgb, var(--tone) 38%, color-mix(in srgb, var(--fleet-fg) 7.8%, transparent));
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(4.4% * var(--fleet-lift))), var(--fleet-bg));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / calc(40% * var(--fleet-shade))),
+    0 18px 60px rgb(0 0 0 / calc(66.7% * var(--fleet-shade)));
+  transform-origin: top left;
+  animation: fleet-pop-in 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  will-change: transform;
+}
+#t3-fleet .tile.pop.note {
+  background: linear-gradient(145deg, color-mix(in srgb, rgb(234 176 62) 16%, var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.4% * var(--fleet-lift))), var(--fleet-bg)));
+}
+#t3-fleet .pop .bar {
+  cursor: default;
+}
+#t3-fleet .pop .bar [data-action="panelSize"] {
+  margin-left: 2px;
+}
+#t3-fleet .pop .bar small {
+  margin-left: auto;
+}
+#t3-fleet .tile.pop.expanded {
+  position: absolute;
+  inset: 70px max(24px, 6vw) 64px;
+  width: auto;
+  height: auto;
+  z-index: 8;
+  animation: fleet-modal-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+#t3-fleet .tile.pop.screen.expanded .screen-view :is(canvas, img) {
+  object-fit: contain;
+}
+#t3-fleet .pop-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  background: color-mix(in srgb, var(--fleet-bg) 72.2%, transparent);
+  backdrop-filter: blur(3px);
+  cursor: zoom-out;
+  animation: fleet-fade 0.18s ease-out;
+}
+#t3-fleet .controls button.noted {
+  position: relative;
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(124 92 19) var(--fleet-deep), rgb(247 215 141)));
+}
+#t3-fleet .controls button.noted:after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(124 92 19) var(--fleet-deep), rgb(247 215 141)));
+}
+#t3-fleet .usage,
+#t3-fleet .notice {
+  z-index: 9;
+}
+@keyframes fleet-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+@keyframes fleet-modal-in {
+  from {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+@keyframes fleet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #t3-fleet .tile.pop,
+  #t3-fleet .pop-scrim {
+    animation: none;
+  }
+}
+#t3-fleet .bar-tools {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+#t3-fleet .tile.flash {
+  animation: fleet-flash 0.9s ease-out;
+}
+@keyframes fleet-flash {
+  30% {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--tone) 70%, transparent),
+      0 10px 24px rgb(0 0 0 / calc(26.7% * var(--fleet-shade)));
+  }
+}
+
+/* Right-click menu */
+#t3-fleet .ctx {
+  position: absolute;
+  z-index: 20;
+  min-width: 210px;
+  max-width: 300px;
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 12.2%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(6.4% * var(--fleet-lift))), var(--fleet-bg));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / calc(46.7% * var(--fleet-shade))),
+    0 16px 40px rgb(0 0 0 / calc(73.3% * var(--fleet-shade)));
+  cursor: default;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  animation: fleet-fade 0.1s ease-out;
+}
+#t3-fleet .ctx button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  gap: 9px;
+  border-radius: 7px;
+  color: color-mix(in srgb, var(--fleet-fg) max(93.9%, var(--fleet-faint)), var(--fleet-bg));
+  text-align: left;
+  white-space: nowrap;
+}
+#t3-fleet .ctx button > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: color-mix(in srgb, var(--fleet-fg) max(72.4%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .ctx button > i {
+  width: 15px;
+  flex: none;
+}
+#t3-fleet .ctx button span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#t3-fleet .ctx button small {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--fleet-fg) max(55.4%, var(--fleet-faint)), var(--fleet-bg));
+  font:
+    11px var(--font-mono, ui-monospace),
+    monospace;
+}
+#t3-fleet .ctx button > svg:last-child:not(:first-child) {
+  width: 13px;
+  height: 13px;
+}
+/* One highlight at a time: the row the pointer or keyboard last chose, and
+   the row whose submenu is open. Rows the pointer only crosses on its way to
+   a submenu stay unlit. */
+#t3-fleet .ctx button:hover {
+  background: none;
+  color: color-mix(in srgb, var(--fleet-fg) max(93.9%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .ctx button:focus-visible {
+  outline: none;
+}
+#t3-fleet .ctx button:is(.hot, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(100%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .ctx button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
+}
+#t3-fleet .ctx:focus {
+  outline: none;
+}
+#t3-fleet .ctx-filter {
+  position: sticky;
+  top: -5px;
+  z-index: 1;
+  display: block;
+  width: calc(100% + 10px);
+  margin: -5px -5px 4px;
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(6.4% * var(--fleet-lift))), var(--fleet-bg));
+  color: color-mix(in srgb, var(--fleet-fg) max(99%, var(--fleet-faint)), var(--fleet-bg));
+  font: inherit;
+  outline: none;
+}
+#t3-fleet .ctx-filter::placeholder {
+  color: color-mix(in srgb, var(--fleet-fg) max(51.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .ctx button[aria-checked="true"]::after {
+  content: "✓";
+  color: var(--hot);
+  font-size: 12px;
+}
+#t3-fleet .ctx hr {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+  margin: 5px 4px;
+}
+#t3-fleet .ctx-head {
+  padding: 8px 9px 4px;
+  color: color-mix(in srgb, var(--fleet-fg) max(55.4%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#t3-fleet .ctx-head:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--fleet-fg) 6.3%, transparent);
+}
+
+/* Terminal node */
+#t3-fleet .tile.shell {
+  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 65) var(--fleet-deep), rgb(159 227 192)));
+  background: var(--fleet-bg);
+}
+#t3-fleet .shell .body {
+  padding: 0;
+  display: flex;
+  position: relative;
+  background: var(--fleet-bg);
+}
+#t3-fleet .shell-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 4px 4px 8px;
+  position: relative;
+  overflow: hidden;
+}
+#t3-fleet .shell-state {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(9.3% * var(--fleet-lift))), var(--fleet-bg)) 94.1%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(98.1%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 12px;
+}
+#t3-fleet .shell-state button {
+  padding: 3px 9px;
+  background: color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+  color: var(--tone);
+}
+#t3-fleet:focus {
+  outline: none;
+}
+
+/* Card: open fully */
+#t3-fleet .node .meta [data-action="open"] {
+  width: 24px;
+  height: 24px;
+  margin: -5px -6px -5px 2px;
+  border-radius: 6px;
+}
+#t3-fleet .node .meta [data-action="open"] svg {
+  width: 14px;
+  height: 14px;
+}
+/* Settle: a quiet check beside Open. Right-click it to hide instead. */
+#t3-fleet .node .meta .settle {
+  width: 24px;
+  height: 24px;
+  margin: -5px 0 -5px 4px;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--fleet-fg) max(45.8%, var(--fleet-faint)), var(--fleet-bg));
+}
+#t3-fleet .node .meta .settle[hidden] {
+  display: none;
+}
+#t3-fleet .node .meta .settle svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+#t3-fleet .node:hover .meta .settle {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 60) var(--fleet-deep), rgb(207 233 218)));
+}
+#t3-fleet .node .meta .settle:hover {
+  color: var(--fleet-bg);
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+}
+#t3-fleet .node.departing {
+  pointer-events: none;
+  z-index: 2;
+}
+/* Settled: a check pops in over the card before it leaves. */
+#t3-fleet .node .settled-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(5.7% * var(--fleet-lift))), var(--fleet-bg)) 55%, transparent);
+  backdrop-filter: blur(2px);
+  animation: fleet-settle-veil 0.22s ease-out both;
+}
+#t3-fleet .node .settled-mark svg {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 50%;
+  color: var(--fleet-bg);
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  stroke-width: 2.6;
+  box-shadow: 0 0 0 6px #6fd39c2e, 0 8px 24px rgb(0 0 0 / calc(40% * var(--fleet-shade)));
+  animation: fleet-settle-check 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+#t3-fleet .node .settled-mark path {
+  stroke-dasharray: 24;
+  animation: fleet-settle-draw 0.22s 0.06s ease-out both;
+}
+#t3-fleet .node.settled {
+  border-color: #6fd39c99;
+}
+@keyframes fleet-settle-veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fleet-settle-check {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+@keyframes fleet-settle-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #t3-fleet .node .settled-mark,
+  #t3-fleet .node .settled-mark svg,
+  #t3-fleet .node .settled-mark path {
+    animation: none;
+  }
+}
+
+/* Shelf of hidden threads, between the summary and the zoom tools */
+#t3-fleet .shelf {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 7.8%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(3.1% * var(--fleet-lift))), var(--fleet-bg)) 90.2%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / calc(40% * var(--fleet-shade)));
+  transition: max-width 0.2s ease;
+}
+#t3-fleet .shelf.collapsed {
+  max-width: 120px;
+  background: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(3.1% * var(--fleet-lift))), var(--fleet-bg)) 60%, transparent);
+}
+#t3-fleet .shelf-toggle {
+  flex: none;
+  height: 30px;
+  padding: 0 9px;
+  gap: 6px;
+  color: color-mix(in srgb, var(--fleet-fg) max(74.6%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#t3-fleet .shelf-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+#t3-fleet .shelf-list {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent);
+}
+#t3-fleet .shelf.collapsed .shelf-list {
+  display: none;
+}
+#t3-fleet .chip {
+  flex: none;
+  max-width: 220px;
+  height: 30px;
+  padding: 0 10px;
+  gap: 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fleet-fg) 3.5%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(90.8%, var(--fleet-faint)), var(--fleet-bg));
+  cursor: grab;
+  touch-action: none;
+}
+#t3-fleet .chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+#t3-fleet .chip small {
+  color: color-mix(in srgb, var(--fleet-fg) max(54.9%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+#t3-fleet .chip i,
+#t3-fleet .peek-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fleet-fg) 42.3%, var(--fleet-bg));
+}
+#t3-fleet .chip:is([data-state="Running"], [data-state="Waiting"]) i,
+#t3-fleet .peek-bar:is([data-state="Running"], [data-state="Waiting"]) .peek-dot {
+  background: var(--hot);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fleet-hot) 14.9%, transparent);
+}
+#t3-fleet .chip[data-state="Limited"] i,
+#t3-fleet .peek-bar[data-state="Limited"] .peek-dot {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(120 92 18) var(--fleet-deep), rgb(245 207 107)));
+}
+#t3-fleet .chip:is([data-state="Input"], [data-state="Approval"]) i,
+#t3-fleet .peek-bar:is([data-state="Input"], [data-state="Approval"]) .peek-dot {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  box-shadow: 0 0 0 3px #8fb8ff33;
+}
+#t3-fleet .chip[data-state="Failed"] i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(189 34 15) var(--fleet-deep), rgb(255 123 107)));
+}
+#t3-fleet .chip.dragging {
+  opacity: 0.35;
+}
+#t3-fleet .drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(9.9% * var(--fleet-lift))), var(--fleet-bg));
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 14.9%, transparent);
+  box-shadow: 0 12px 30px rgb(0 0 0 / calc(66.7% * var(--fleet-shade)));
+  cursor: grabbing;
+}
+#t3-fleet .drag-ghost.invalid {
+  opacity: 0.5;
+}
+
+/* Quick view */
+#t3-fleet.peeking {
+  position: fixed;
+  z-index: 1;
+}
+#t3-fleet .peek-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  /* Like Arc: the canvas stays readable behind the window. */
+  background: color-mix(in srgb, var(--fleet-bg) 45.1%, transparent);
+  cursor: zoom-out;
+  animation: fleet-fade 0.22s ease-out;
+}
+#t3-fleet .peek-frame {
+  position: absolute;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 12.2%, transparent);
+  border-radius: 15px;
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / calc(66.7% * var(--fleet-shade))),
+    0 30px 90px rgb(0 0 0 / calc(80% * var(--fleet-shade)));
+  cursor: default;
+  transform-origin: 0 0;
+}
+#t3-fleet .peek-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  flex: none;
+  padding: 0 8px 0 15px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fleet-fg) 6.3%, transparent);
+}
+#t3-fleet .peek-bar strong {
+  font-size: 13.5px;
+  font-weight: 560;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#t3-fleet .peek-bar small {
+  color: color-mix(in srgb, var(--fleet-fg) max(56.2%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11.5px;
+  white-space: nowrap;
+  margin-right: auto;
+}
+#t3-fleet .peek-bar button {
+  height: 28px;
+  padding: 0 8px;
+  color: color-mix(in srgb, var(--fleet-fg) max(81.5%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 12px;
+}
+#t3-fleet .peek-bar button svg {
+  width: 14px;
+  height: 14px;
+}
+#t3-fleet .peek-bar [data-action="peekClose"] {
+  width: 28px;
+  padding: 0;
+}
+/* T3's header can be a window-drag region. Never let it swallow clicks
+   meant for the quick view or its backdrop. */
+#t3-fleet .peek-scrim,
+#t3-fleet .peek-frame,
+#t3-fleet .peek-bar button {
+  -webkit-app-region: no-drag;
+}
+
+/* Terminal: the screen runs edge to edge into the tile's rounded corners,
+   in Fleet's dark palette or, with the switch, a light one. */
+#t3-fleet .tile.shell {
+  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 65) var(--fleet-deep), rgb(159 227 192)));
+  background: var(--fleet-bg);
+  border-color: #9fe3c033;
+  border-radius: 14px;
+}
+#t3-fleet .tile.shell .bar {
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(2% * var(--fleet-lift))), var(--fleet-bg));
+  border-bottom-color: color-mix(in srgb, var(--fleet-fg) 5.1%, transparent);
+}
+#t3-fleet .shell .body,
+#t3-fleet .shell-view {
+  background: var(--fleet-bg);
+}
+#t3-fleet .shell-view {
+  padding: 8px 6px 6px 12px;
+}
+/* Hover preview of a shelf thread */
+#t3-fleet .chip-preview {
+  position: absolute;
+  z-index: 24;
+  width: 340px;
+  padding: 12px 14px 10px;
+  border: 1px solid color-mix(in srgb, var(--fleet-fg) 11%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(5.1% * var(--fleet-lift))), var(--fleet-bg));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / calc(53.3% * var(--fleet-shade))),
+    0 18px 50px rgb(0 0 0 / calc(80% * var(--fleet-shade)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  animation: fleet-pop-in 0.14s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+#t3-fleet .pv-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: color-mix(in srgb, var(--fleet-fg) max(67.5%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11.5px;
+}
+#t3-fleet .pv-head i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fleet-fg) 42.3%, var(--fleet-bg));
+}
+#t3-fleet .chip-preview:is([data-state="Running"], [data-state="Waiting"]) .pv-head i {
+  background: var(--hot);
+}
+#t3-fleet .chip-preview[data-state="Limited"] .pv-head i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(120 92 18) var(--fleet-deep), rgb(245 207 107)));
+}
+#t3-fleet .chip-preview:is([data-state="Input"], [data-state="Approval"]) .pv-head i {
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+}
+#t3-fleet .pv-head time {
+  margin-left: auto;
+}
+#t3-fleet .chip-preview > strong {
+  display: block;
+  margin: 7px 0 2px;
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+#t3-fleet .chip-preview > small {
+  display: block;
+  color: color-mix(in srgb, var(--fleet-fg) max(56.2%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 11.5px;
+}
+/* Newest message at the bottom and in view. Scroll up for older ones. */
+#t3-fleet .pv-msgs {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: 7px;
+  max-height: 260px;
+  margin: 10px -2px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(transparent, black 26px);
+}
+#t3-fleet .pv-msgs p {
+  flex: none;
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fleet-fg) 3.1%, transparent);
+  color: color-mix(in srgb, var(--fleet-fg) max(86.4%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#t3-fleet .pv-msgs p.you {
+  background: color-mix(in srgb, var(--fleet-hot) 7.8%, transparent);
+}
+#t3-fleet .pv-msgs b {
+  display: block;
+  margin-bottom: 2px;
+  color: color-mix(in srgb, var(--fleet-fg) max(56.2%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 10.5px;
+  font-weight: 560;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#t3-fleet .pv-msgs p.empty {
+  color: color-mix(in srgb, var(--fleet-fg) max(56.2%, var(--fleet-faint)), var(--fleet-bg));
+  background: none;
+}
+#t3-fleet .pv-foot {
+  margin-top: 9px;
+  color: color-mix(in srgb, var(--fleet-fg) max(47.8%, var(--fleet-faint)), var(--fleet-bg));
+  font-size: 10.5px;
+}
+#t3-fleet .shell .body,
+#t3-fleet .shell-view {
+  overflow: clip;
+}
+#t3-fleet .chip-preview:hover {
+  border-color: color-mix(in srgb, var(--fleet-fg) 18%, transparent);
+}
+
+#t3-fleet:has(.fleet-chat):not(.peeking) {
+  position: fixed;
+  z-index: 1;
+}
+#root.fleet-under {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
+#t3-fleet .node:has(> .fleet-chat) > p {
+  display: none;
+}
+#t3-fleet .node:has(> .fleet-chat) > :is(.foot, .controls) {
+  order: 1;
+}
+#t3-fleet .node:has(> .fleet-chat) > strong {
+  -webkit-line-clamp: 1;
+}
+}
+.fleet-chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: 4px -8px 0;
+  overflow: clip;
+  border-radius: 9px;
+  background: var(--background);
+  color: var(--foreground);
+  font: normal 1rem/1.5 var(--font-sans, system-ui);
+  letter-spacing: normal;
+  user-select: text;
+  cursor: auto;
+}
+
+/* "N new" in the summary: jumps to threads with news and pings them. */
+#t3-fleet .summary button.news {
+  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 60) var(--fleet-deep), rgb(127 224 168)));
+  background: #6fd39c1c;
+  gap: 6px;
+}
+#t3-fleet .summary button.news:hover {
+  background: #6fd39c33;
+}
+#t3-fleet .summary button.news i {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+}
+#t3-fleet .summary button.news i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  animation: fleet-news-dot 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes fleet-news-dot {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+/* Shockwave ping around a card: a bright burst, then three waves in the
+   card's own shape rolling outward from its edge. */
+#t3-fleet .radar {
+  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  position: absolute;
+  pointer-events: none;
+}
+#t3-fleet .radar[data-state="Failed"] {
+  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+}
+#t3-fleet .radar i,
+#t3-fleet .radar b {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+#t3-fleet .radar i {
+  /* Undo the global status-dot style for <i>. */
+  width: auto;
+  height: auto;
+  background: none;
+  border: 3px solid var(--news);
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--news) 55%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--news) 30%, transparent);
+  opacity: 0;
+  animation: fleet-shockwave 1.2s cubic-bezier(0.1, 0.7, 0.25, 1) forwards;
+}
+#t3-fleet .radar i:nth-of-type(2) {
+  animation-delay: 0.22s;
+}
+#t3-fleet .radar i:nth-of-type(3) {
+  animation-delay: 0.44s;
+}
+#t3-fleet .radar b {
+  background: color-mix(in srgb, var(--news) 30%, transparent);
+  filter: blur(18px);
+  opacity: 0;
+  animation: fleet-shock-burst 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes fleet-shockwave {
+  0% {
+    inset: 0;
+    border-radius: 18px;
+    border-width: 4px;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  100% {
+    inset: -110px;
+    border-radius: 120px;
+    border-width: 1px;
+    opacity: 0;
+  }
+}
+@keyframes fleet-shock-burst {
+  0% {
+    inset: 0;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    inset: -60px;
+    opacity: 0;
+  }
+}
+
+#t3-fleet .tile-unavailable .body {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 14px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--fleet-muted);
+}
+#t3-fleet .tile-unavailable button {
+  background: color-mix(in srgb, var(--fleet-fg) 5.9%, transparent);
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--tone);
+}
+/* After the scoped block: theme.js reads that one first. */
+@font-face {
+  font-family: "Shantell Sans";
+  src: url("./fonts/shantell-sans.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}

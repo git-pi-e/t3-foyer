@@ -52,11 +52,33 @@ const ON_WALLPAPER = {
   breadcrumb: 'main[data-foyer-wall="home"] [data-chat-header] h2',
   "T3's header icons": 'main[data-foyer-wall="home"] [data-panel-layout-controls] button svg',
 };
+const FLEET = {
+  "machine name": "#t3-fleet .hub strong",
+  "machine detail": "#t3-fleet .hub small",
+  "card title": "#t3-fleet .node > strong",
+  "card text": "#t3-fleet .node > p",
+  "card project": "#t3-fleet .node .foot",
+  "card time": "#t3-fleet .node time",
+  "running status": '#t3-fleet .node[data-state="Running"] .status',
+  "approval status": '#t3-fleet .node[data-state="Approval"] .status',
+  "failed status": '#t3-fleet .node[data-state="Failed"] .status',
+  "done status": '#t3-fleet .node[data-state="Done"] .status',
+  toolbar: "#t3-fleet header button",
+  summary: "#t3-fleet .summary",
+  zoom: "#t3-fleet .tools button",
+  menu: "#t3-fleet .ctx button",
+  "usage panel": "#t3-fleet .quota",
+};
+const TILES = {
+  "terminal title": "#t3-fleet .tile.shell .bar",
+  "note title": "#t3-fleet .tile.note .bar",
+  "note checklist": "#t3-fleet .tile.note .body",
+};
 // Icons and large text need less contrast than small text.
 const EASIER = new Set([...LARGE, "T3's header icons"]);
 
 /** Reads each text's colour and place, then hides all text so only its background is left. */
-const collect = (page) =>
+const collect = (page, selectors = { ...TEXT, ...ON_WALLPAPER }) =>
   page.evaluate((selectors) => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
@@ -102,7 +124,12 @@ const collect = (page) =>
         const color = rgba(getComputedStyle(text.parentElement).color);
         const range = document.createRange();
         range.selectNodeContents(text);
-        for (const box of range.getClientRects()) {
+        const frame = text.parentElement.getBoundingClientRect();
+        const cut = getComputedStyle(text.parentElement).overflowX !== "visible";
+        for (const line of range.getClientRects()) {
+          // The end of a shortened title is not on screen, whatever its box says.
+          const right = cut ? Math.min(line.right, frame.right) : line.right;
+          const box = { x: line.x, y: line.y, width: right - line.x, height: line.height };
           // Text that is hidden, scrolled away or under something else has nobody to read it.
           const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
           const covered = !top || !(top.contains(text.parentElement) || text.parentElement.contains(top));
@@ -116,7 +143,7 @@ const collect = (page) =>
       "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;transition:none!important} svg{visibility:hidden!important} .fy-wall svg{visibility:visible!important}";
     document.head.append(style);
     return found;
-  }, { ...TEXT, ...ON_WALLPAPER });
+  }, selectors);
 
 /** The contrast that nine tenths of the pixels behind each text reach. */
 const measure = async (page, texts) => {
@@ -153,7 +180,7 @@ const measure = async (page, texts) => {
 };
 
 let weak = 0;
-const only = process.argv[2] ?? "";
+const only = process.argv[2] ?? process.env.LAB_THEME ?? "";
 const lowestOf = (results) => {
   const lowest = new Map();
   for (const { name, ratio } of results) lowest.set(name, Math.min(ratio, lowest.get(name) ?? Infinity));
@@ -171,7 +198,49 @@ async function stockText(theme, appearance) {
   return lowest;
 }
 
+const openPanels = async (page) => {
+  await page.locator('#t3-fleet header [data-action="usage"]').click();
+  await page.mouse.click(60, 500, { button: "right" });
+};
+const openTiles = async (page) => {
+  await page.locator("#t3-fleet .node", { hasText: "Sync the route file" }).first().click({ button: "right" });
+  await page.locator("#t3-fleet .ctx button", { hasText: "Terminal here" }).click();
+  await page.locator("#t3-fleet .shell-view canvas").first().waitFor();
+  await page.mouse.click(60, 500, { button: "right" });
+  await page.locator("#t3-fleet .ctx button", { hasText: "Note" }).first().click();
+  await page.locator("#t3-fleet .tile.note textarea").first().fill("Ask about the ferry");
+};
+
+/** Fleet covers the window, so the wallpaper plays no part. */
+async function fleetText(theme, appearance, part, selectors, prepare) {
+  // Wide enough that neither panel, nor its shadow, lies over a card.
+  const { page, context, errors } = await openLab({
+    width: 2_200,
+    storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance, "fleet.canvas.v1": "{}" },
+  });
+  await page.locator('.fy-nav-item:has-text("Fleet")').click();
+  await page.locator("#t3-fleet .node").first().waitFor();
+  await prepare(page);
+  await page.waitForTimeout(700);
+  await shoot(page, `theme-${theme}-${appearance}-fleet-${part}`);
+  const lowest = lowestOf(await measure(page, await collect(page, selectors)));
+  await context.close();
+  const missing = Object.keys(selectors).filter((name) => !lowest.has(name));
+  const low = [...lowest].filter(([, ratio]) => ratio < 4.5);
+  if (low.length + errors.length + missing.length > 0) weak += 1;
+  const worst = [...lowest].sort((a, b) => a[1] - b[1])[0];
+  console.log(
+    `${low.length + errors.length === 0 ? "ok  " : "LOW "}  ${theme} ${appearance}, fleet ${part}: lowest ${worst[1].toFixed(1)} (${worst[0]})` +
+      (low.length > 0 ? ` | ${low.map(([name, ratio]) => `${name} ${ratio.toFixed(1)}`).join(", ")}` : "") +
+      (missing.length > 0 ? ` | not on screen: ${missing.join(", ")}` : "") +
+      (errors.length > 0 ? ` | ${errors.join("; ")}` : ""),
+  );
+}
+
 for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.includes(only) && mine(index))) {
+  await fleetText(theme, appearance, "cards", FLEET, openPanels);
+  await fleetText(theme, appearance, "tiles", TILES, openTiles);
+  if (process.env.LAB_ONLY === "fleet") continue;
   const stock = await stockText(theme, appearance);
   const needed = (name) =>
     name.startsWith("T3's") && stock.has(name) ? Math.min(4.5, stock.get(name) - 0.15) : EASIER.has(name) ? 3 : 4.5;

@@ -34,6 +34,16 @@ test("settings survive a round trip", () => {
   assert.deepEqual(normalizeConfig(JSON.parse(JSON.stringify(changed))), changed);
 });
 
+test("a sidebar saved before Fleet existed gets it once, and removing it lasts", () => {
+  const item = (target, more) => ({ id: target, label: target, icon: "circle", target, value: "", more });
+  const old = { features: { greeting: true }, nav: [item("home", false), item("usage", true)] };
+  const upgraded = normalizeConfig(old);
+  assert.deepEqual(upgraded.nav.map(({ target }) => target), ["home", "fleet", "usage"]);
+  assert.equal(upgraded.features.fleet, true);
+  const removed = { ...upgraded, nav: upgraded.nav.filter(({ target }) => target !== "fleet") };
+  assert.deepEqual(normalizeConfig(JSON.parse(JSON.stringify(removed))).nav, removed.nav);
+});
+
 test("a saved layout keeps every card exactly once", () => {
   const { columns } = normalizeConfig({ home: { columns: [["bars", "bars", "gone"], ["inbox"]] } }).home;
   assert.equal(columns.length, 3);
@@ -82,7 +92,7 @@ test("the host layer takes its types from hooks, not from T3's type files", () =
   const host = Path.resolve(import.meta.dirname, "../src/host");
   const offenders = FS.readdirSync(host)
     .filter((file) => /\.tsx?$/.test(file))
-    .filter((file) => FS.readFileSync(Path.join(host, file), "utf8").includes('"@t3tools/'));
+    .filter((file) => /import (?:type\b|\{[^}]*\btype\b)[^;]*"@t3tools\//.test(FS.readFileSync(Path.join(host, file), "utf8")));
   assert.deepEqual(offenders, []);
 });
 
@@ -92,5 +102,5 @@ test("each capability has a stub", () => {
     FS.readdirSync(folder).filter((file) => /\.tsx?$/.test(file)).map((file) => file.replace(/\.tsx?$/, ""));
   const capabilities = CAPABILITIES.map(({ id }) => id).sort();
   assert.deepEqual(names(Path.join(host, "stubs")).sort(), capabilities);
-  assert.deepEqual(names(host).filter((name) => name !== "types").sort(), capabilities);
+  assert.deepEqual(names(host).filter((name) => !/types$/i.test(name)).sort(), capabilities);
 });

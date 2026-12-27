@@ -55,6 +55,17 @@ export async function openLab({ width = 1440, height = 900, config = {}, storage
   return { page, context, errors };
 }
 
-export const shots = process.env.LAB_SHOTS ?? Path.join(OS.tmpdir(), "foyer-shots");
+/** Drags the corner of a card in Fleet until it is large enough for a chat. */
+export async function enlargeCard(page, title) {
+  const corner = page.locator("#t3-fleet .node", { hasText: title }).first().locator(".resize");
+  const { x, y, width, height } = await corner.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y + 120, { steps: 5 });
+  await page.mouse.move(x + 320, y + 380, { steps: 8 });
+  await page.mouse.up();
+}
+
+export const shots =process.env.LAB_SHOTS ?? Path.join(OS.tmpdir(), "foyer-shots");
 FS.mkdirSync(shots, { recursive: true });
 export const shoot = (page, name) => page.screenshot({ path: Path.join(shots, `${name}.png`) });

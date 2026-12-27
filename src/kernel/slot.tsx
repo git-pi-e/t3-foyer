@@ -16,7 +16,8 @@ export type SlotId =
   | "hero"
   | "header"
   | "composerBar"
-  | "composer";
+  | "composer"
+  | "visits";
 
 type Props = Record<string, unknown>;
 

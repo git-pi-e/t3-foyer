@@ -1,6 +1,7 @@
 import "./foyer.css";
 
 import { ComposerModes, patchComposer, trackAnswering } from "./features/composer/Modes";
+import { VisitGate } from "./features/fleet/visits";
 import { HeaderControls } from "./features/header/Header";
 import { Hero } from "./features/home/Hero";
 import { SidebarBottom, SidebarTop } from "./features/sidebar/Sidebar";
@@ -21,5 +22,6 @@ export function start() {
       return patchComposer(props);
     },
   });
+  contribute("visits", { replace: VisitGate });
   (globalThis as { __foyer?: unknown }).__foyer = { started: true, build: __FOYER_BUILD__ };
 }

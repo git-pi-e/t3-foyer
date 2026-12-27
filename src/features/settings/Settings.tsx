@@ -390,6 +390,7 @@ const TARGETS: ReadonlyArray<{ readonly value: NavTarget; readonly label: string
   { value: "home", label: "Home" },
   { value: "loops", label: "Open Loops" },
   { value: "vault", label: "Library folder" },
+  { value: "fleet", label: "Fleet" },
   { value: "project", label: "Project" },
   { value: "link", label: "Web address" },
   { value: "schedules", label: "Scheduled tasks" },

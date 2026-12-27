@@ -58,6 +58,34 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 
 ![The library](images/library.jpg)
 
+## Fleet
+
+Every thread on one canvas, across all your machines. Open it from the sidebar or with ⌘⌥K. It is [Fleet by Levi B](https://github.com/Lxvi101/t3-grid), running inside Foyer.
+
+![The fleet canvas](images/fleet.jpg)
+
+| Part | What it does | Switch |
+| --- | --- | --- |
+| Cards | Status, project, model and news for each thread, linked to its machine, parent and subagents | Fleet |
+| Quick view | Click a card to read and reply, then go back to the canvas. ⌘N starts a new session | Fleet |
+| Projects, Home, Live, 7d | Group the cards, or choose which ones show | Fleet |
+| Git changes | What a thread changed, and merging its worktree | Fleet |
+| Notes and web previews | Right-click the canvas to add them | Fleet |
+| Usage | Each provider account's limits, and your recent activity | Fleet |
+| Chats inside cards | Drag a card's corner until the whole conversation fits | Chats inside cards |
+| Drawing | Pens, shapes, sticky notes and arrows that follow a thread. **To agent** attaches a drawing to a draft | Drawing |
+| Terminals | A shell in a project folder on any machine | Terminals and machine checks |
+| Machines | Load, busy processes, and an agent that cleans up | Terminals and machine checks |
+| Screens | The browser tabs, phones and simulators a thread uses | Browser and device screens |
+
+The notes, drawings and layout stay on this device. Foyer reads them from the same place as Fleet's own frontend, so a canvas you already have is still there.
+
+What is different from Fleet's own frontend:
+
+- It takes its colours from your T3 theme. Status colours stay the same in every theme.
+- It updates with Foyer. Fleet's own updater downloads and runs a script, so it is left out.
+- Clicking a file change inside a card's chat opens the thread. In Fleet it stops with an error.
+
 ## Themes
 
 `node bin/foyer.mjs themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme and its wallpaper together. They are ordinary T3 themes, so they also work without Foyer.

@@ -244,6 +244,46 @@ export const FEATURE_GROUPS: ReadonlyArray<{
     ],
   },
   {
+    label: "Fleet",
+    features: [
+      {
+        id: "fleet",
+        label: "Fleet",
+        detail: "Every thread on one canvas, across your machines, with notes and Git changes",
+        slots: [],
+        needs: ["fleet"],
+      },
+      {
+        id: "fleetChats",
+        label: "Chats inside cards",
+        detail: "Make a card large enough and it shows the whole conversation",
+        slots: [],
+        needs: ["fleet", "fleetChat"],
+      },
+      {
+        id: "fleetDrawing",
+        label: "Drawing",
+        detail: "Pens, shapes, sticky notes and arrows on the canvas",
+        slots: [],
+        needs: ["fleet"],
+      },
+      {
+        id: "fleetTerminals",
+        label: "Terminals and machine checks",
+        detail: "Runs commands on your machines when you open a terminal, a machine’s details or a merge",
+        slots: [],
+        needs: ["fleet", "fleetTools"],
+      },
+      {
+        id: "fleetScreens",
+        label: "Browser and device screens",
+        detail: "Watch the browser tabs, phones and simulators that a thread uses",
+        slots: [],
+        needs: ["fleet", "fleetScreens"],
+      },
+    ],
+  },
+  {
     label: "Pages",
     features: [
       {
@@ -270,7 +310,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "shortcuts",
         label: "Keyboard shortcuts",
-        detail: "⌘⌥G Home, ⌘⌥O Open Loops, ⌘⌥L Library, ⌘⌥F focus, ⌘⌥, settings",
+        detail: "⌘⌥G Home, ⌘⌥O Open Loops, ⌘⌥L Library, ⌘⌥K Fleet, ⌘⌥F focus, ⌘⌥, settings",
         slots: ["layout"],
         needs: ["navigation"],
       },

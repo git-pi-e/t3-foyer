@@ -76,6 +76,7 @@ const ICONS = {
   page: "app-window",
   brain: "brain",
   route: "route",
+  fleet: "network",
 };
 
 const entry = require.resolve("lucide-react");

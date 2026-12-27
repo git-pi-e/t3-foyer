@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as FS from "node:fs";
 
 import { CAPABILITIES, SLOTS } from "../../engine/contract.mjs";
-import { labFolder, mine, openLab, shoot } from "./browser.mjs";
+import { enlargeCard, labFolder, mine, openLab, shoot } from "./browser.mjs";
 
 // Each part, and the connection points it may go away with. Anything else must leave it in place.
 const PARTS = {
@@ -34,6 +34,7 @@ const PARTS = {
   loops: [".fy-header-pill[title=Loops]", "header navigation"],
   context: [".fy-header-pill[title=Context]", "header threads projects"],
   modes: [".fy-modes", "composerBar"],
+  "Fleet item": ['.fy-nav-item:has-text("Fleet")', "sidebarTop navigation fleet"],
 };
 // The whole-window parts move to another slot when theirs goes, so they only leave with all of these.
 const CARRIERS = ["layout", "sidebarBottom", "sidebarTop", "header", "composerBar"];
@@ -106,6 +107,22 @@ async function runCase(name, faults, index) {
       if ((await page.locator(selector).count()) > 0) continue;
       lost.push(part);
       assert.ok(excused, `${part} went away, and it does not use what is missing`);
+    }
+
+    // The canvas needs only its own core. Every other part may be missing or crash.
+    const fleet = page.locator('.fy-nav-item:has-text("Fleet")');
+    if (rooted && (await fleet.count()) > 0) {
+      await fleet.click();
+      await page.locator("#t3-fleet .node").first().waitFor({ timeout: 10_000 });
+      await page.locator('#t3-fleet header [data-action="usage"]').click();
+      await page.waitForTimeout(300);
+      assert.equal(await visible(page, "#t3-fleet .summary [data-action=retryBoard]"), false, "The canvas failed to draw");
+      await page.locator('#t3-fleet header [data-action="usage"]').click();
+      if ("fleetChat" in faults) {
+        await enlargeCard(page, "Sync the route file");
+        await page.locator("#t3-fleet .fleet-chat > p").waitFor({ timeout: 5_000 });
+      }
+      await page.locator('#t3-fleet header [data-action="back"]').click();
     }
 
     // The settings open from any Customize button, or from the keyboard when none is left.

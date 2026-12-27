@@ -14,6 +14,7 @@ import { Boundary } from "../../kernel/slot";
 import type { SidebarTopProps } from "../../slots/props";
 import { Empty, Icon, IconButton, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
+import { fleetFits, openFleet } from "../fleet/Fleet";
 import { useOnHome } from "../wallpaper/Wallpaper";
 
 function isCurrent(item: NavItem, view: FoyerView | null, onHome: boolean, path: string): boolean {
@@ -64,6 +65,7 @@ function NavButton({ item }: { readonly item: NavItem }) {
     else if (target === "loops") navigation.openView({ page: "loops" });
     else if (target === "vault") navigation.openView({ page: "vault", folder: value });
     else if (target === "project") navigation.openView({ page: "project", key: value });
+    else if (target === "fleet") openFleet();
     else if (target !== "link") navigation.openStock(target);
   };
   return (
@@ -85,6 +87,7 @@ function Nav() {
     ({ target }) =>
       (target !== "loops" || features.openLoopsPage) &&
       (target !== "vault" || features.vaultPage) &&
+      (target !== "fleet" || (features.fleet && fleetFits())) &&
       (target !== "project" || features.projectPage),
   );
   const extra = available.filter((item) => item.more);

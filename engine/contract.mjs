@@ -53,6 +53,12 @@ export const SLOTS = [
     export: "ChatComposer",
     label: "Composer send",
   },
+  {
+    id: "visits",
+    module: "components/chat/ThreadVisitWatermark",
+    export: "ThreadVisitWatermark",
+    label: "Read marks",
+  },
 ];
 
 /**
@@ -71,6 +77,13 @@ export const CAPABILITIES = [
   { id: "projectIcon", label: "Project icons" },
   { id: "markdown", label: "Markdown preview" },
   { id: "artifacts", label: "Thread artifacts" },
+  { id: "fleet", label: "Fleet canvas" },
+  { id: "fleetActions", label: "New sessions in Fleet" },
+  { id: "fleetChat", label: "Chats in Fleet" },
+  { id: "fleetScreens", label: "Screens in Fleet" },
+  { id: "fleetTerminal", label: "Terminals in Fleet" },
+  { id: "fleetTools", label: "Git and machine checks in Fleet" },
+  { id: "fleetUsage", label: "Usage in Fleet" },
 ];
 
 /** Attributes in T3's markup that Foyer's stylesheet relies on. */
@@ -82,6 +95,7 @@ export const DOM_HOOKS = [
   "data-chat-composer-form",
   "data-chat-column",
   "data-thread-details-card",
+  "data-panel-layout-controls",
   'data-slot="composer-host"',
   'data-slot="composer-shell"',
   'data-slot="composer-context-strip"',

@@ -2,6 +2,13 @@
 import type * as Appearance from "../appearance";
 import type * as Artifacts from "../artifacts";
 import type * as Files from "../files";
+import type * as Fleet from "../fleet";
+import type * as FleetActions from "../fleetActions";
+import type * as FleetChat from "../fleetChat";
+import type * as FleetScreens from "../fleetScreens";
+import type * as FleetTerminal from "../fleetTerminal";
+import type * as FleetTools from "../fleetTools";
+import type * as FleetUsage from "../fleetUsage";
 import type * as Markdown from "../markdown";
 import type * as Navigation from "../navigation";
 import type * as ProjectIcon from "../projectIcon";
@@ -14,6 +21,13 @@ import type * as Threads from "../threads";
 import * as appearance from "../stubs/appearance";
 import * as artifacts from "../stubs/artifacts";
 import * as files from "../stubs/files";
+import * as fleet from "../stubs/fleet";
+import * as fleetActions from "../stubs/fleetActions";
+import * as fleetChat from "../stubs/fleetChat";
+import * as fleetScreens from "../stubs/fleetScreens";
+import * as fleetTerminal from "../stubs/fleetTerminal";
+import * as fleetTools from "../stubs/fleetTools";
+import * as fleetUsage from "../stubs/fleetUsage";
 import * as markdown from "../stubs/markdown";
 import * as navigation from "../stubs/navigation";
 import * as projectIcon from "../stubs/projectIcon";
@@ -27,6 +41,13 @@ export const parity: [
   typeof Appearance,
   typeof Artifacts,
   typeof Files,
+  typeof Fleet,
+  typeof FleetActions,
+  typeof FleetChat,
+  typeof FleetScreens,
+  typeof FleetTerminal,
+  typeof FleetTools,
+  typeof FleetUsage,
   typeof Markdown,
   typeof Navigation,
   typeof ProjectIcon,
@@ -39,6 +60,13 @@ export const parity: [
   appearance,
   artifacts,
   files,
+  fleet,
+  fleetActions,
+  fleetChat,
+  fleetScreens,
+  fleetTerminal,
+  fleetTools,
+  fleetUsage,
   markdown,
   navigation,
   projectIcon,

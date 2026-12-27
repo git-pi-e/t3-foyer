@@ -36,6 +36,11 @@ export type FeatureId =
   | "projectPage"
   | "openLoopsPage"
   | "vaultPage"
+  | "fleet"
+  | "fleetChats"
+  | "fleetDrawing"
+  | "fleetTerminals"
+  | "fleetScreens"
   | "shortcuts";
 
 export type CardId = "inbox" | "resume" | "bars" | "trends" | "loops" | "notes";
@@ -43,6 +48,7 @@ export type NavTarget =
   | "home"
   | "loops"
   | "vault"
+  | "fleet"
   | "schedules"
   | "usage"
   | "pullRequests"
@@ -157,6 +163,11 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "projectPage",
   "openLoopsPage",
   "vaultPage",
+  "fleet",
+  "fleetChats",
+  "fleetDrawing",
+  "fleetTerminals",
+  "fleetScreens",
   "shortcuts",
 ];
 
@@ -208,6 +219,8 @@ export const PRESETS: ReadonlyArray<{
   },
 ];
 
+const FLEET: NavItem = { id: "fleet", label: "Fleet", icon: "fleet", target: "fleet", value: "", more: false };
+
 export const DEFAULT_CONFIG: FoyerConfig = {
   version: 1,
   name: "",
@@ -232,6 +245,7 @@ export const DEFAULT_CONFIG: FoyerConfig = {
     { id: "home", label: "Home", icon: "home", target: "home", value: "", more: false },
     { id: "loops", label: "Open Loops", icon: "checklist", target: "loops", value: "", more: false },
     { id: "library", label: "Library", icon: "library", target: "vault", value: "", more: false },
+    FLEET,
     {
       id: "schedules",
       label: "Scheduled tasks",
@@ -307,6 +321,7 @@ const TARGETS: ReadonlyArray<NavTarget> = [
   "home",
   "loops",
   "vault",
+  "fleet",
   "schedules",
   "usage",
   "pullRequests",
@@ -333,9 +348,13 @@ function readColumns(value: unknown, fallback: FoyerConfig["home"]["columns"]) {
   return columns;
 }
 
-function readNav(value: unknown, fallback: ReadonlyArray<NavItem>): ReadonlyArray<NavItem> {
+function readNav(
+  value: unknown,
+  fallback: ReadonlyArray<NavItem>,
+  savedBeforeFleet: boolean,
+): ReadonlyArray<NavItem> {
   if (!Array.isArray(value)) return fallback;
-  return value.filter(isObject).slice(0, 30).map((item, index) => ({
+  const items = value.filter(isObject).slice(0, 30).map((item, index) => ({
     id: text(item.id, `nav-${index}`, 80),
     label: text(item.label, "Untitled", 60),
     icon: text(item.icon, "circle", 40),
@@ -343,6 +362,10 @@ function readNav(value: unknown, fallback: ReadonlyArray<NavItem>): ReadonlyArra
     value: text(item.value, "", 1_000),
     more: flag(item.more, false),
   }));
+  // A saved list has no room for an item that came later, so Fleet joins it once, above the More items.
+  if (!savedBeforeFleet || items.some(({ target }) => target === "fleet")) return items;
+  const place = items.findIndex(({ more }) => more);
+  return items.toSpliced(place < 0 ? items.length : place, 0, FLEET);
 }
 
 function readProjects(value: unknown): Record<string, ProjectNotes> {
@@ -402,7 +425,7 @@ export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONF
       dim: within(wallpaper.dim, base.wallpaper.dim, 0, 90),
       blur: within(wallpaper.blur, base.wallpaper.blur, 0, 40),
     },
-    nav: readNav(value.nav, base.nav),
+    nav: readNav(value.nav, base.nav, isObject(value.features) && !("fleet" in value.features)),
     categories: Array.isArray(value.categories)
       ? value.categories
           .filter(isObject)
