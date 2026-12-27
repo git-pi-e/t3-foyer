@@ -85,7 +85,11 @@ T3 Code updates often, and a custom frontend has to match the installed version.
 node bin/foyer.mjs auto-update on
 ```
 
-That adds a launch agent which rebuilds Foyer when the app changes, and checks again every six hours. It does nothing while T3 Code shows another frontend. The window reloads when a new build lands. `auto-update off` removes it.
+That adds a launch agent which rebuilds Foyer when the app changes, and checks again every six hours. It builds the last commit, so an edit you are still working on is never published. It does nothing while T3 Code shows another frontend. The window reloads when a new build lands. `auto-update off` removes it.
+
+An update takes about 25 seconds, or 35 when T3 Code changed its packages. T3's own bundler takes 20 of them, and each step prints its time.
+
+To type `foyer update` from any folder, link the tool once: `ln -s "$PWD/bin/foyer.mjs" ~/.local/bin/foyer`
 
 ### Why an update should not break it
 
@@ -131,16 +135,21 @@ Use the folder `~/.t3/frontends/t3-foyer` for everyday work. T3 Code watches it,
 None of these open a window or touch `~/.t3/userdata`.
 
 - `npm test` runs the unit tests.
-- `node test/resilience.mjs` breaks a copy of T3's source in seven ways, and builds Foyer against each.
-- `node test/lab/start.mjs <build folder>` starts a throwaway T3 server with demo projects and a scripted agent that uses no real model. The next three run against it.
-- `node test/lab/check.mjs` uses every feature in a headless browser.
-- `node test/lab/themes.mjs` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` on the start command adds that many themes with random colours.
-- `node test/lab/matrix.mjs` takes away each connection point in turn, or makes it crash, and then sends a message. It needs the build below.
+- `node test/resilience.mjs` breaks copies of T3's source in seven ways, and builds Foyer against each.
+- `node test/lab/run.mjs <build folder> check themes` starts three throwaway T3 servers with demo projects and a scripted agent that uses no real model, and splits the suites over them.
+
+The suites for `run.mjs`:
+
+- `check` uses every feature in a headless browser.
+- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` adds that many themes with random colours.
+- `matrix` takes away each connection point in turn, or makes it crash, and then sends a message. It needs the build below.
 
 ```sh
 FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
   FOYER_TARGET=/tmp/foyer-faults/build node bin/foyer.mjs update
 ```
+
+`node test/lab/start.mjs <build folder>` keeps one server up, for looking around or running a suite by itself.
 
 `test/lab/desktop.mjs` opens the real desktop app on the demo data. It refuses to run on a Mac, because a second T3 Code window full of invented threads looks like lost history. Use a contained Linux machine for it.
 

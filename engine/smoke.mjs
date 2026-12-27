@@ -70,7 +70,6 @@ export async function smoke({ directory, upstream, say }) {
     say("No Chrome or Chromium found, so the smoke test was skipped.");
     return;
   }
-  say("Smoke test");
   const server = await serve(directory);
   const chromium = await loadPlaywright(upstream);
   const browser = await chromium.launch({ executablePath, headless: true });

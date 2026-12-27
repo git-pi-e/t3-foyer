@@ -1,6 +1,11 @@
 // The wallpapers on offer, and the user's own images in this browser's database.
 import { useSyncExternalStore } from "react";
 
+import coastThumb from "../../assets/thumbs/coast.jpg?inline";
+import harborThumb from "../../assets/thumbs/harbor.jpg?inline";
+import mistThumb from "../../assets/thumbs/mist.jpg?inline";
+import orbitThumb from "../../assets/thumbs/orbit.jpg?inline";
+import valleyThumb from "../../assets/thumbs/valley.jpg?inline";
 import coast from "../../assets/wallpapers/coast.jpg";
 import harbor from "../../assets/wallpapers/harbor.jpg";
 import mist from "../../assets/wallpapers/mist.jpg";
@@ -14,17 +19,19 @@ export interface Wallpaper {
   readonly name: string;
   readonly kind: "photo" | "drawn" | "theme";
   readonly url: string;
+  /** A small version for the header and the settings. The full photo takes 9 MB once it is decoded. */
+  readonly thumb?: string;
   /** Whether text on it should be light or dark, or follow the theme. */
   readonly tone: Tone;
   readonly custom: boolean;
 }
 
 const BUILT_IN: ReadonlyArray<Wallpaper> = [
-  { id: "harbor", name: "Harbor", kind: "photo", url: harbor, tone: "dark", custom: false },
-  { id: "valley", name: "Valley", kind: "photo", url: valley, tone: "dark", custom: false },
-  { id: "coast", name: "Coast", kind: "photo", url: coast, tone: "dark", custom: false },
-  { id: "orbit", name: "Orbit", kind: "photo", url: orbit, tone: "dark", custom: false },
-  { id: "mist", name: "Mist", kind: "photo", url: mist, tone: "light", custom: false },
+  { id: "harbor", name: "Harbor", kind: "photo", url: harbor, thumb: harborThumb, tone: "dark", custom: false },
+  { id: "valley", name: "Valley", kind: "photo", url: valley, thumb: valleyThumb, tone: "dark", custom: false },
+  { id: "coast", name: "Coast", kind: "photo", url: coast, thumb: coastThumb, tone: "dark", custom: false },
+  { id: "orbit", name: "Orbit", kind: "photo", url: orbit, thumb: orbitThumb, tone: "dark", custom: false },
+  { id: "mist", name: "Mist", kind: "photo", url: mist, thumb: mistThumb, tone: "light", custom: false },
   { id: "ridgeline", name: "Ridgeline", kind: "drawn", url: "", tone: "theme", custom: false },
   { id: "contour", name: "Contour", kind: "drawn", url: "", tone: "theme", custom: false },
   { id: "theme", name: "Theme background", kind: "theme", url: "", tone: "theme", custom: false },

@@ -50,6 +50,17 @@ function must(command, args, options) {
   return result.out.trim();
 }
 
+async function timed(label, work) {
+  const begin = performance.now();
+  const result = await work();
+  say(`  ${label.padEnd(20)}${((performance.now() - begin) / 1_000).toFixed(1).padStart(6)} s`);
+  return result;
+}
+
+/** On a Mac the copy shares its disk blocks with the original until either one changes. */
+const copyFolder = (from, to) =>
+  FS.cpSync(from, to, { recursive: true, mode: FS.constants.COPYFILE_FICLONE });
+
 const readJson = (file) => {
   try {
     return JSON.parse(FS.readFileSync(file, "utf8"));
@@ -96,22 +107,29 @@ function hashSource() {
 }
 
 /** Checks out the release that matches the app. This folder is Foyer's own and holds no user work. */
-function sync(version) {
+async function sync(version) {
   const tag = `v${version}`;
   if (!FS.existsSync(Path.join(upstream, ".git"))) {
-    say(`Downloading T3 Code ${version}`);
     FS.mkdirSync(Path.dirname(upstream), { recursive: true });
-    must("git", ["clone", "--quiet", "--depth", "1", "--branch", tag, REPOSITORY, upstream], {
-      cwd: root,
-    });
+    await timed("Download", () =>
+      must("git", ["clone", "--quiet", "--depth", "1", "--branch", tag, REPOSITORY, upstream], { cwd: root }),
+    );
   }
   if (run("git", ["rev-parse", "--verify", "--quiet", `refs/tags/${tag}`]).code !== 0) {
-    say(`Downloading T3 Code ${version}`);
-    const fetched = run("git", ["fetch", "--quiet", "--depth", "1", "origin", "tag", tag]);
+    const fetched = await timed("Download", () =>
+      run("git", ["fetch", "--quiet", "--depth", "1", "origin", "tag", tag]),
+    );
     if (fetched.code !== 0) fail(`T3 Code has no release tag ${tag}. Is this a local or preview build?`);
   }
   if (must("git", ["rev-parse", "HEAD"]) !== must("git", ["rev-parse", `${tag}^{commit}`])) {
     must("git", ["checkout", "--quiet", "--force", tag]);
+  }
+  // T3 has a release most days, and each one that stays adds about 20 MB.
+  const older = must("git", ["tag"]).split("\n").filter((name) => name && name !== tag);
+  if (older.length > 0) {
+    must("git", ["tag", "--delete", ...older]);
+    must("git", ["reflog", "expire", "--expire=now", "--all"]);
+    must("git", ["gc", "--quiet", "--prune=now"]);
   }
   const lock = Crypto.createHash("sha256")
     .update(FS.readFileSync(Path.join(upstream, "pnpm-lock.yaml")))
@@ -119,8 +137,13 @@ function sync(version) {
   const stamp = Path.join(state, "installed-lock");
   const installed = FS.existsSync(stamp) ? FS.readFileSync(stamp, "utf8") : "";
   if (installed !== lock || !FS.existsSync(Path.join(web, "node_modules"))) {
-    say("Installing T3 Code's packages");
-    must("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], { env: { CI: "1" } });
+    const install = ["install", "--frozen-lockfile", "--prefer-offline"];
+    await timed("Install packages", () => {
+      // The phone app, the server and the hosting code are two thirds of T3's packages.
+      const only = run("pnpm", [...install, "--filter", ".", "--filter", "@t3tools/web..."], { env: { CI: "1" } });
+      // This still works for a release that renames the web package.
+      if (only.code !== 0 || !FS.existsSync(Path.join(web, "node_modules"))) must("pnpm", install, { env: { CI: "1" } });
+    });
     FS.mkdirSync(state, { recursive: true });
     FS.writeFileSync(stamp, lock);
   }
@@ -188,7 +211,7 @@ function typecheck() {
 }
 
 /** Finds which parts of Foyer still fit this T3 release. */
-function check({ quiet = false } = {}) {
+function check() {
   mount();
   const problems = typecheck().filter(({ file }) => !file.startsWith(".."));
   const reasonFor = (files) => {
@@ -216,15 +239,13 @@ function check({ quiet = false } = {}) {
   const webSource = must("git", ["grep", "-hoE", "data-[a-z-]+(=\"[a-z-]+\")?", "--", "apps/web/src"]);
   const hooks = new Set(webSource.split("\n").flatMap((hook) => [hook, hook.split("=")[0]]));
   const missingHooks = DOM_HOOKS.filter((hook) => !hooks.has(hook));
-  if (!quiet) {
-    for (const { label, reason } of offSlots) say(`  off  ${label}: ${reason}`);
-    for (const { label, reason } of offCapabilities) say(`  off  ${label}: ${reason}`);
-    for (const hook of missingHooks) say(`  note  T3 Code no longer uses ${hook}, so some styling may be off`);
-    for (const problem of own) say(`  note  ${problem.file}:${problem.line} ${problem.message}`);
-    const fitting = SLOTS.length + CAPABILITIES.length - offSlots.length - offCapabilities.length;
-    say(`${fitting} of ${SLOTS.length + CAPABILITIES.length} connection points fit this release.`);
-  }
-  return { offSlots, offCapabilities, missingHooks, own, problems };
+  for (const { label, reason } of offSlots) say(`  off  ${label}: ${reason}`);
+  for (const { label, reason } of offCapabilities) say(`  off  ${label}: ${reason}`);
+  for (const hook of missingHooks) say(`  note  T3 Code no longer uses ${hook}, so some styling may be off`);
+  for (const problem of own) say(`  note  ${problem.file}:${problem.line} ${problem.message}`);
+  const fitting = SLOTS.length + CAPABILITIES.length - offSlots.length - offCapabilities.length;
+  say(`${fitting} of ${SLOTS.length + CAPABILITIES.length} connection points fit this release.`);
+  return { offSlots, offCapabilities, own };
 }
 
 function writeViteConfig() {
@@ -262,7 +283,7 @@ function writePlan(version, result) {
       foyer: readJson(Path.join(root, "package.json")).version,
       t3: version,
       builtAt: new Date().toISOString(),
-      folder: root.replace(OS.homedir(), "~"),
+      folder: (process.env.FOYER_SOURCE ?? root).replace(OS.homedir(), "~"),
       offSlots: result.offSlots,
       offCapabilities: result.offCapabilities,
     },
@@ -273,17 +294,17 @@ function writePlan(version, result) {
   return { file, plan };
 }
 
-function build(version) {
-  say(`Checking Foyer against T3 Code ${version}`);
-  const result = check();
-  const { file, plan } = writePlan(version, result);
+async function build(version) {
+  say(`Building Foyer for T3 Code ${version}`);
+  const { file, plan } = writePlan(version, await timed("Check the fit", check));
   const config = writeViteConfig();
   FS.rmSync(staged, { recursive: true, force: true });
-  say("Building");
-  must(Path.join(web, "node_modules/.bin/vp"), ["build", "--config", config, "--logLevel", "warn"], {
-    cwd: web,
-    env: { FOYER_PLAN: file, APP_VERSION: version, T3CODE_WEB_SOURCEMAP: "false" },
-  });
+  await timed("T3's bundler", () =>
+    must(Path.join(web, "node_modules/.bin/vp"), ["build", "--config", config, "--logLevel", "warn"], {
+      cwd: web,
+      env: { FOYER_PLAN: file, APP_VERSION: version, T3CODE_WEB_SOURCEMAP: "false" },
+    }),
+  );
   FS.writeFileSync(
     Path.join(staged, MARKER),
     JSON.stringify({ ...plan.buildInfo, source: hashSource() }, null, 2),
@@ -298,7 +319,7 @@ function publish() {
   const incoming = `${target}.incoming`;
   const outgoing = `${target}.outgoing`;
   for (const path of [incoming, outgoing]) FS.rmSync(path, { recursive: true, force: true });
-  FS.cpSync(staged, incoming, { recursive: true });
+  copyFolder(staged, incoming);
   // T3 watches this folder, so it only ever sees a finished build.
   if (FS.existsSync(target)) FS.renameSync(target, outgoing);
   try {
@@ -309,7 +330,7 @@ function publish() {
   }
   if (FS.existsSync(outgoing)) {
     FS.rmSync(previous, { recursive: true, force: true });
-    FS.cpSync(outgoing, previous, { recursive: true });
+    copyFolder(outgoing, previous);
     FS.rmSync(outgoing, { recursive: true, force: true });
   }
   say(`Published to ${target}`);
@@ -348,10 +369,28 @@ async function update({ ifNeeded, ifShown, skipSmoke }) {
     say(`Foyer already matches T3 Code ${version}.`);
     return;
   }
-  sync(version);
-  build(version);
-  if (!skipSmoke) await smoke({ directory: staged, upstream: web, say });
-  publish();
+  await sync(version);
+  await build(version);
+  if (!skipSmoke) await timed("Start it once", () => smoke({ directory: staged, upstream: web, say }));
+  await timed("Publish", publish);
+}
+
+/** The background job builds the last commit, so an edit that is not finished is never published. */
+function updateFromCommit() {
+  const copy = FS.mkdtempSync(Path.join(OS.tmpdir(), "foyer-commit-"));
+  try {
+    const archive = Path.join(copy, "commit.tar");
+    must("git", ["archive", "--format=tar", "--output", archive, "HEAD"], { cwd: root });
+    must("tar", ["-xf", archive, "-C", copy], { cwd: root });
+    const env = { ...process.env, FOYER_SOURCE: root, FOYER_STATE: state, FOYER_UPSTREAM: upstream };
+    const { status: code } = CP.spawnSync(process.execPath, [Path.join(copy, "bin/foyer.mjs"), ...process.argv.slice(2)], {
+      env,
+      stdio: "inherit",
+    });
+    process.exitCode = code ?? 1;
+  } finally {
+    FS.rmSync(copy, { recursive: true, force: true });
+  }
 }
 
 function status() {
@@ -369,11 +408,28 @@ function status() {
 function rollback() {
   if (!FS.existsSync(Path.join(previous, MARKER))) fail("There is no earlier build to go back to.");
   FS.rmSync(staged, { recursive: true, force: true });
-  FS.cpSync(previous, staged, { recursive: true });
+  copyFolder(previous, staged);
   publish();
 }
 
 const agentFile = () => Path.join(OS.homedir(), `Library/LaunchAgents/${AGENT}.plist`);
+
+// A Node upgrade can delete the folder of the version that set this up, so the job tries several.
+const AGENT_SCRIPT = `cli=$1; shift
+for node; do
+  [ -x "$node" ] && PATH="$(dirname "$node"):$PATH" exec "$node" "$cli" update --if-needed --if-shown
+done
+echo "Node was not found. Run this again: node $cli auto-update on"
+exit 1`;
+const nodes = () => [
+  ...new Set([
+    process.execPath,
+    Path.join(OS.homedir(), ".local/share/fnm/aliases/default/bin/node"),
+    Path.join(OS.homedir(), ".volta/bin/node"),
+    "/opt/homebrew/bin/node",
+    "/usr/local/bin/node",
+  ]),
+];
 
 /** Rebuilds when the app updates itself. Runs only after the user asks for it. */
 function autoUpdate(mode) {
@@ -392,9 +448,7 @@ function autoUpdate(mode) {
   const log = Path.join(state, "auto-update.log");
   // Version managers add a folder per shell that disappears later, so name the real ones.
   const tools = ["pnpm", "git"].map((tool) => Path.dirname(must("/usr/bin/which", [tool], { cwd: root })));
-  const searchPath = [
-    ...new Set([Path.dirname(process.execPath), ...tools, "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
-  ].join(":");
+  const searchPath = [...new Set([...tools, "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(":");
   FS.mkdirSync(state, { recursive: true });
   FS.mkdirSync(Path.dirname(file), { recursive: true });
   FS.writeFileSync(
@@ -403,7 +457,7 @@ function autoUpdate(mode) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>${AGENT}</string>
-<key>ProgramArguments</key><array>${list([process.execPath, Path.join(root, "bin/foyer.mjs"), "update", "--if-needed", "--if-shown"])}</array>
+<key>ProgramArguments</key><array>${list(["/bin/sh", "-c", AGENT_SCRIPT, "foyer", Path.join(root, "bin/foyer.mjs"), ...nodes()])}</array>
 <key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(searchPath)}</string><key>T3_APP</key><string>${xml(app)}</string></dict>
 <key>WatchPaths</key><array>${list([Path.join(app, "Contents/Info.plist")])}</array>
 <key>RunAtLoad</key><true/>
@@ -420,9 +474,9 @@ function autoUpdate(mode) {
 }
 
 /** Live edits. Paste the printed address into View, Use Custom Frontend. */
-function dev() {
+async function dev() {
   const version = installedVersion();
-  sync(version);
+  await sync(version);
   const { file } = writePlan(version, check());
   const config = writeViteConfig();
   let timer;
@@ -469,17 +523,16 @@ Defaults for a new device are in foyer.config.json.`;
 
 const [command, ...flags] = process.argv.slice(2);
 const commands = {
-  update: () =>
-    withLock(() =>
-      update({
-        ifNeeded: flags.includes("--if-needed"),
-        ifShown: flags.includes("--if-shown"),
-        skipSmoke: flags.includes("--skip-smoke"),
-      }),
-    ),
+  update: () => {
+    const ifShown = flags.includes("--if-shown");
+    if (ifShown && !process.env.FOYER_SOURCE && FS.existsSync(Path.join(root, ".git"))) return updateFromCommit();
+    return withLock(() =>
+      update({ ifNeeded: flags.includes("--if-needed"), ifShown, skipSmoke: flags.includes("--skip-smoke") }),
+    );
+  },
   check: () =>
-    withLock(() => {
-      sync(installedVersion());
+    withLock(async () => {
+      await sync(installedVersion());
       const { offSlots, offCapabilities, own } = check();
       if (flags.includes("--strict") && offSlots.length + offCapabilities.length + own.length > 0) {
         process.exitCode = 1;
