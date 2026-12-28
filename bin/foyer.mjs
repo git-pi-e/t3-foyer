@@ -21,6 +21,8 @@ const frontends = Path.join(OS.homedir(), ".t3/frontends");
 const target = process.env.FOYER_TARGET ?? Path.join(frontends, "t3-foyer");
 const previous = Path.join(state, "previous");
 const staged = Path.join(state, "dist");
+/** The build the person went back from. The background job must not publish it again. */
+const left = Path.join(state, "left.json");
 const MARKER = ".foyer-build.json";
 const REPOSITORY = "https://github.com/pingdotgg/t3code.git";
 const AGENT = "com.foyer.t3-frontend";
@@ -235,7 +237,7 @@ function check() {
       reason: reasonFor([`host/${id}.ts`, `host/${id}.tsx`]),
     })),
   );
-  const own = problems.filter(({ file }) => !/^(host|slots\/checks)\//.test(file));
+  const own = problems.filter(({ file }) => !/^(host|slots\/checks)\/[^/]+$/.test(file));
   const webSource = must("git", ["grep", "-hoE", "data-[a-z-]+(=\"[a-z-]+\")?", "--", "apps/web/src"]);
   const hooks = new Set(webSource.split("\n").flatMap((hook) => [hook, hook.split("=")[0]]));
   const missingHooks = DOM_HOOKS.filter((hook) => !hooks.has(hook));
@@ -369,10 +371,16 @@ async function update({ ifNeeded, ifShown, skipSmoke }) {
     say(`Foyer already matches T3 Code ${version}.`);
     return;
   }
+  const leftBuild = readJson(left);
+  if (ifNeeded && leftBuild?.t3 === version && leftBuild.source === hashSource()) {
+    say("You went back from this build, so it stays out. Run update to build it again.");
+    return;
+  }
   await sync(version);
   await build(version);
   if (!skipSmoke) await timed("Start it once", () => smoke({ directory: staged, upstream: web, say }));
   await timed("Publish", publish);
+  FS.rmSync(left, { force: true });
 }
 
 /** The background job builds the last commit, so an edit that is not finished is never published. */
@@ -409,7 +417,9 @@ function rollback() {
   if (!FS.existsSync(Path.join(previous, MARKER))) fail("There is no earlier build to go back to.");
   FS.rmSync(staged, { recursive: true, force: true });
   copyFolder(previous, staged);
+  const { t3, source } = readJson(Path.join(target, MARKER)) ?? {};
   publish();
+  FS.writeFileSync(left, JSON.stringify({ t3, source }));
 }
 
 const agentFile = () => Path.join(OS.homedir(), `Library/LaunchAgents/${AGENT}.plist`);

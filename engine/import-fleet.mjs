@@ -36,6 +36,9 @@ const MODULES = [
 /** What changes in each file. `until` removes everything from `find` up to that text, and keeps the text. */
 const EDITS = {
   "fleet.js": [
+    // The same icons as the rest of the app.
+    { find: 'const svg = (name) =>\n', put: 'const svg = (name) =>\n  cardIcon(name) ??\n' },
+    { find: 'import { worktrees } from "./worktree.js";\n', put: 'import { worktrees } from "./worktree.js";\nimport { cardIcon } from "../icons";\nimport { quickView } from "../quick-view";\n' },
     // Foyer rebuilds itself, so Fleet's own updater, which pipes a script from the web into a shell, is left out.
     { find: 'import { latest, newer, runUpdate } from "./update.js";\n', put: "" },
     { find: '      <button class="update" data-action="update" hidden><i></i><span></span></button>\n', put: "" },
@@ -61,7 +64,6 @@ const EDITS = {
     { find: "      if (!online.has(p.env)) continue;\n", put: "      if (!api.git || !online.has(p.env)) continue;\n" },
     { find: "    ink: () => {\n", put: "    ink: () => {\n      if (!api.canDraw) return;\n" },
     // Foyer has its own motion for the quick view and for coming and going.
-    { find: 'import { worktrees } from "./worktree.js";\n', put: 'import { worktrees } from "./worktree.js";\nimport { quickView } from "../quick-view";\n' },
     {
       find: "  // Quick view: T3's own thread view in a window over the canvas",
       until: "  // Shelf: open threads that aren't on the canvas.",
@@ -101,6 +103,10 @@ const EDITS = {
     { find: "      if(ink.clearSelection())return;\n      dialog.close();\n", put: "      if(ink.clearSelection())return;\n      leaveCanvas();\n" },
     { find: "    void ink.open();\n", put: "    arriveOnCanvas();\n    void ink.open();\n    $('[data-action=\"ink\"]').hidden = !api.canDraw;\n    setProviderIcons(api.providerIcons);\n" },
     { find: "  setProviderIcons(api.providerIcons);\n", put: "", nth: "first" },
+  ],
+  "drawing.js": [
+    { find: 'const icon = (body, attrs = "") =>\n', put: 'const icon = (body, attrs = "") =>\n  toolIcon(body, attrs) ??\n' },
+    { find: 'const ICONS = {\n', put: 'import { toolIcon } from "../icons";\n\nconst ICONS = {\n' },
   ],
   "lod.js": [
     { find: 'import { toLight } from "./theme.js";', put: 'import { paint } from "../look";' },

@@ -1,0 +1,56 @@
+# Work on Foyer
+
+Edit a file in `src`, then run `node bin/foyer.mjs update`. T3 Code watches the build folder, so the change shows up in the open window by itself. With auto-update on, commit what you want to keep, because the background job builds the last commit.
+
+```text
+engine/        the build plugin, the list of connection points, the icons, the themes, the smoke test
+src/kernel/    the only code in T3's startup bundle
+src/host/      the only files that import T3's data, each with a stub
+src/slots/     the props Foyer reads, with a type check for each component
+src/features/  what you see
+src/features/fleet/board/  Fleet's own code, written by the importer below
+```
+
+`dev` prints a server address for live edits. Point T3 Code at it only while you are editing. When that server stops, the window keeps its last page and can no longer load anything new.
+
+## Why a T3 update should not break it
+
+- **No T3 file is edited.** The build adds Foyer to a clean copy of the release that matches your app, so there is nothing to merge.
+- **Every place that touches T3 is listed** in [engine/contract.mjs](../engine/contract.mjs), and checked against the new release first. One that no longer fits is switched off in that build. The rest ships, and **Customize → Health** names what is off.
+- **A crash stays small.** Each card, page, panel and sidebar part fails alone, and T3's own component comes back where Foyer replaced it.
+- **The settings stay reachable.** They live beside T3's layout, and move to another place in the window if a release takes that one away.
+- **A bad build is never published.** The build has to start in a headless browser. If it does not, the version you already have stays. This needs Chrome, Chromium or the headless browser that T3 Code downloads for its previews. Without one, `update` says that it skipped the test, and publishes.
+
+A large T3 redesign can still switch parts off until someone updates the matching file in `src/host` or `src/slots`.
+
+## Icons
+
+Change [engine/icon-map.mjs](../engine/icon-map.mjs), then run `node engine/make-icons.mjs`. It writes the three icon files, so never edit those by hand.
+
+## A new Fleet release
+
+Check it out somewhere and run `node engine/import-fleet.mjs <that folder>`. The importer copies the code, moves its colours onto the theme, and applies the edits listed in the script. It stops when an edit no longer matches, so change the script and never the copied files.
+
+## Tests
+
+None of these open a window or touch `~/.t3/userdata`.
+
+- `npm test` runs the unit tests.
+- `node test/resilience.mjs` breaks copies of T3's source in seven ways, and builds Foyer against each.
+- `node test/lab/run.mjs <build folder> check themes` starts throwaway T3 servers with demo projects and a scripted agent that uses no real model, and splits the suites over them.
+
+The suites for `run.mjs`:
+
+- `check` uses every feature in a headless browser. `LAB_ONLY='^a box'` runs only the checks with that in their name.
+- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` adds that many themes with random colours, and `LAB_ONLY=activity`, `fleet` or `work` measures that part alone.
+- `matrix` takes away each connection point in turn, or makes it crash, and then sends a message. It only means something with the build below.
+- `pictures` takes the screenshots for the documentation.
+
+```sh
+FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
+  FOYER_TARGET=/tmp/foyer-faults/build node bin/foyer.mjs update
+```
+
+`node test/lab/start.mjs <build folder>` keeps one server up, for looking around or running a suite by itself.
+
+`test/lab/desktop.mjs` opens the real desktop app on the demo data. It refuses to run on a Mac, because a second T3 Code window full of invented threads looks like lost history. Use a contained Linux machine for it.

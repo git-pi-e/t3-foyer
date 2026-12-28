@@ -93,6 +93,7 @@ export const CAPABILITIES = [
   { id: "repository", label: "Git check for Compare" },
   { id: "usage", label: "Cache and tokens" },
   { id: "replies", label: "Text of the last reply" },
+  { id: "decisions", label: "Answers to question cards" },
   { id: "family", label: "Subagents of a thread" },
   { id: "edits", label: "Recorded edits" },
   { id: "draft", label: "Pictures and notes in a message" },

@@ -108,6 +108,13 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         needs: [],
       },
       {
+        id: "t3Icons",
+        label: "One set of icons",
+        detail: "Draws T3’s own icons like Foyer’s. Off, T3 keeps the ones it ships",
+        slots: [],
+        needs: [],
+      },
+      {
         id: "wallpaperSwitcher",
         label: "Wallpaper switcher",
         detail: "Thumbnails in the header, with a button to add your own",
@@ -176,7 +183,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "headerDecisions",
         label: "Decisions",
-        detail: "Approvals, questions and plans from every project",
+        detail: "What you decided in this project’s question cards, and what is still open there",
         slots: ["header"],
         needs: ["threads", "navigation"],
       },
@@ -197,14 +204,14 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "headerLoops",
         label: "Loops",
-        detail: "Your scheduled tasks",
+        detail: "The scheduled tasks of this project",
         slots: ["header"],
         needs: ["schedules"],
       },
       {
         id: "headerContext",
         label: "Context",
-        detail: "The project’s links, guides and notes",
+        detail: "Every README, AGENTS.md, CLAUDE.md and other guide in the project’s folders, with its links and notes",
         slots: ["header"],
         needs: ["files", "projects"],
       },
@@ -223,7 +230,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "writtenQuestions",
         label: "Written questions",
-        detail: "Lists a thread that ended with a question in plain text beside the ones that ask in a card",
+        detail: "Lists threads that ended with a question or a next step in plain text, in the Inbox and Open Loops",
         slots: ["layout"],
         needs: ["threads", "replies"],
       },
@@ -280,6 +287,13 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         detail: "Your agents and active scheduled tasks",
         slots: ["sidebarBottom"],
         needs: ["providers"],
+      },
+      {
+        id: "nextWaiting",
+        label: "Next waiting thread",
+        detail: "A button in the sidebar, and ⌘⌥J, that go to the next thread that waits for your answer",
+        slots: ["sidebarBottom"],
+        needs: ["threads", "navigation"],
       },
       {
         id: "sidebarStatus",

@@ -527,7 +527,7 @@ function VaultTab() {
     <>
       <TextRow label="Notes folder" detail="On this machine, such as ~/vault. Saving new notes also needs the folder to be a T3 Code project" value={vault.path} placeholder="~/vault" onSave={(path) => save({ path: path.trim().replace(/(.)\/+$/, "$1") })} />
       <TextRow label="Folder for new notes" value={vault.inboxFolder} onSave={(inboxFolder) => save({ inboxFolder: inboxFolder.trim() })} />
-      <TextRow label="Folder with one folder per project" detail="Foyer reads the next step from status.md in each one" value={vault.projectsFolder} onSave={(projectsFolder) => save({ projectsFolder: projectsFolder.trim() })} />
+      <TextRow label="Folder with one folder per project" detail="Foyer reads the next step from status.md in each one. Gallery Guide’s folder is gallery-guide" value={vault.projectsFolder} onSave={(projectsFolder) => save({ projectsFolder: projectsFolder.trim() })} />
       <Row label="Ask in this project" detail="Where Ask my brain starts its threads">
         <select aria-label="Ask in this project" value={vault.askProject} onChange={(event) => save({ askProject: event.currentTarget.value })}>
           <option value="">Automatic</option>

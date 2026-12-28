@@ -49,6 +49,8 @@ import {
 
 // Toolbar icons from Lucide (ISC License, Copyright (c) Lucide Icons and
 // Contributors), as in Slay.
+import { toolIcon } from "../icons";
+
 const ICONS = {
   select: '<path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/>',
   hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
@@ -80,6 +82,7 @@ const ICONS = {
   right: '<path d="M21 5H3M21 12H9M21 19H7"/>',
 };
 const icon = (body, attrs = "") =>
+  toolIcon(body, attrs) ??
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${attrs}>${ICONS[body] || body}</svg>`;
 
 const TOOLS = {

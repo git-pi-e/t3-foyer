@@ -1,3 +1,9 @@
+/* Caret and check from Phosphor, https://phosphoricons.com, MIT license. */
+:root {
+  --fy-caret-down: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path d="m213.66 101.66l-80 80a8 8 0 0 1-11.32 0l-80-80a8 8 0 0 1 11.32-11.32L128 164.69l74.34-74.35a8 8 0 0 1 11.32 11.32"/></svg>');
+  --fy-check: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path d="m229.66 77.66l-128 128a8 8 0 0 1-11.32 0l-56-56a8 8 0 0 1 11.32-11.32L96 188.69L218.34 66.34a8 8 0 0 1 11.32 11.32"/></svg>');
+}
+
 /* Every colour comes from the active T3 theme's own variables. */
 /* The only fixed values are fallbacks for a variable that a future T3 might drop. */
 /* ui/theme-guard.ts publishes --fy-safe colours and --fy-share amounts for the active theme. */
@@ -229,11 +235,80 @@
   margin-inline-end: 0.25rem;
 }
 
-/* A narrow composer has no room for three labels, so it gets a plain menu. */
+/* Dropdowns. The browser's own list looks like no other menu in the app, so these are drawn here. */
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select {
+  appearance: base-select;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select::picker-icon {
+  content: "";
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: currentcolor;
+  mask: var(--fy-caret-down) center / contain no-repeat;
+  transition: rotate 140ms ease-out;
+}
+
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select:open::picker-icon {
+  rotate: 180deg;
+}
+
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select::picker(select) {
+  appearance: base-select;
+  max-height: 20rem;
+  margin-block: 0.35rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border, transparent);
+  border-radius: 0.8rem;
+  background: var(--popover, white);
+  color: var(--fy-safe-pop-fg, var(--popover-foreground, black));
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 38%);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 450;
+}
+
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 1.9rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+}
+
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select option:is(:hover, :focus-visible):not(:disabled) {
+  outline: none;
+  background: color-mix(in oklab, currentcolor 9%, transparent);
+}
+
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select option:disabled {
+  opacity: 0.45;
+}
+
+:is(.fy-modes-slot, .fy-form, .fy-dialog, .fy-details, .fy-setting, .fy-page, #t3-fleet) select option::checkmark {
+  content: "";
+  order: 1;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-inline-start: auto;
+  background: currentcolor;
+  mask: var(--fy-check) center / contain no-repeat;
+}
+
+/* The narrow composer has no room for three labels. */
 select.fy-modes {
   flex: none;
   height: 1.75rem;
-  padding-inline: 0.5rem;
+  padding-inline: 0.7rem 0.55rem;
   border-radius: 999px;
   background: var(--fy-soft);
   color: var(--fy-fg);
@@ -241,9 +316,32 @@ select.fy-modes {
   font-weight: 550;
 }
 
-select.fy-modes option {
-  background: var(--popover, white);
-  color: var(--fy-safe-pop-fg, var(--popover-foreground, black));
+/* Everything that folds has the same arrow, which turns when it opens. */
+:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details) > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  list-style: none;
+}
+
+:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details) > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details) > summary::before {
+  content: "";
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: currentcolor;
+  mask: var(--fy-caret-down) center / contain no-repeat;
+  opacity: 0.75;
+  rotate: -90deg;
+  transition: rotate 140ms ease-out;
+}
+
+:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details)[open] > summary::before {
+  rotate: 0deg;
 }
 
 .fy-count {
@@ -350,6 +448,78 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
   text-decoration-color: var(--fy-line);
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.fy-popover h2 > small {
+  margin-inline-start: 0.5rem;
+  color: var(--fy-muted);
+  font-size: 0.8125rem;
+  font-weight: 450;
+}
+
+.fy-panel-search {
+  width: 100%;
+  height: 2.125rem;
+  margin-block: 0.5rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--fy-line);
+  border-radius: 0.6rem;
+  background: var(--fy-soft);
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+.fy-panel-search::placeholder {
+  color: var(--fy-muted);
+}
+
+.fy-decisions button {
+  align-items: start;
+  padding-block: 0.5rem;
+}
+
+.fy-decisions .fy-icon {
+  margin-top: 0.15rem;
+  color: var(--fy-good);
+}
+
+.fy-decisions .fy-row-text > :is(span, strong) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: pre-line;
+}
+
+.fy-decisions .fy-row-text > strong {
+  -webkit-line-clamp: 4;
+}
+
+.fy-decisions small {
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+}
+
+.fy-guides > summary {
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 620;
+  cursor: pointer;
+}
+
+.fy-guides > summary:hover {
+  background: var(--fy-soft);
+}
+
+.fy-guides > summary > small {
+  margin-inline-start: 0.35rem;
+  color: var(--fy-muted);
+  font-weight: 450;
+}
+
+.fy-guides > ul {
+  padding-inline-start: 0.6rem;
 }
 
 .fy-more {
@@ -517,11 +687,6 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
   background: var(--fy-soft);
   color: inherit;
   font-size: 0.8125rem;
-}
-
-:is(.fy-form, .fy-dialog, .fy-details) select option {
-  background: var(--popover, white);
-  color: var(--fy-safe-pop-fg, var(--popover-foreground, black));
 }
 
 .fy-actions {
@@ -1512,6 +1677,12 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 /* T3's settings menu has the same slot name, so the rule only reaches the sidebar that holds the projects. */
 [data-slot="sidebar-inner"]:has(.fy-category-projects) [data-slot="sidebar-content"] {
   display: none;
+}
+
+/* In the sidebar the arrow stands at the end, as in T3's own rows there. */
+.fy-disclosure > summary::before {
+  order: 1;
+  margin-inline-start: auto;
 }
 
 .fy-disclosure summary {

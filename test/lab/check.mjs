@@ -6,6 +6,7 @@ import * as Path from "node:path";
 
 import { enlargeCard, labFolder, mine, openLab, openThread, shoot } from "./browser.mjs";
 import { startThread } from "./cli.mjs";
+import { FEATURE_IDS } from "../../src/core/config.ts";
 
 const BASE = { name: "Lab", vault: { path: `${labFolder}/vault` } };
 const prompts = () =>
@@ -85,11 +86,13 @@ const SURFACES = {
   headerArtifacts: '.fy-header-pill[title="Artifacts"]',
   headerLoops: '.fy-header-pill[title="Loops"]',
   headerContext: '.fy-header-pill[title="Context"]',
-  boxComments: '[data-chat-header] [aria-label^="Mark a place"]',
+  boxComments: '[data-chat-header] [title^="Mark a place"]',
   sidebarNav: ".fy-nav",
   sidebarCategories: ".fy-categories",
   sidebarRouted: ".fy-sidebar-top .fy-disclosure",
   sidebarAgents: ".fy-sidebar-bottom .fy-disclosure",
+  t3Icons: '[data-slot="sidebar-inner"] svg.lucide[viewBox="0 0 256 256"]:not(.fy-icon)',
+  nextWaiting: '.fy-status [aria-label^="Next waiting thread"]',
   sidebarStatus: ".fy-status > button:first-child:not([aria-label])",
   sidebarAppearance: '.fy-status [aria-label^="Switch to"]',
   sidebarAurora: ":root[data-foyer-aurora]",
@@ -420,15 +423,18 @@ await check("a note goes along with the answer that is picked, and only then", {
 await check("a question in plain text is listed until it is answered or put aside", {}, async (page) => {
   startThread("trail-notes", "Route colours", "[written] Choose the route colours");
   startThread("trail-notes", "Bench list", "[written] List the benches");
-  const decisions = async () => {
+  const waiting = async () => {
     await home(page);
-    await page.locator('.fy-header-pill[title="Decisions"]').click();
-    return page.locator(".fy-popover:popover-open");
+    const card = page.locator('[data-card="inbox"]');
+    const all = card.getByRole("button", { name: /^Show all/ });
+    if (await all.isVisible()) await all.click();
+    return card;
   };
   const row = (panel, title) => panel.locator("li", { hasText: title });
   await page.waitForTimeout(3_000);
-  let panel = await decisions();
+  let panel = await waiting();
   await row(panel, "Route colours").getByText("Should the short route be blue or green?").waitFor();
+  assert.match(await row(panel, "Route colours").innerText(), /Question/);
   await row(panel, "Bench list").waitFor();
   await shoot(page, "written-question");
   await row(panel, "Bench list").getByRole("button", { name: "Not a question for me" }).click();
@@ -438,15 +444,111 @@ await check("a question in plain text is listed until it is answered or put asid
   await page.keyboard.press("Enter");
   await waitForPrompt((text) => text.includes("Blue, please"));
   await page.waitForTimeout(1_500);
-  panel = await decisions();
+  panel = await waiting();
   assert.equal(await row(panel, "Route colours").count(), 0);
   // Put aside means put aside, after a reload too.
   await page.reload();
   await page.waitForTimeout(3_000);
-  panel = await decisions();
+  panel = await waiting();
   assert.equal(await row(panel, "Bench list").count(), 0);
   // No thread that ended with a plain statement is on the list.
   assert.equal(await row(panel, "Museum map filters").count(), 0);
+});
+
+await check("decisions are what was answered in this project, and nothing of another", {}, async (page) => {
+  const panel = page.locator(".fy-popover:popover-open");
+  const pill = page.locator('.fy-header-pill[title="Decisions"]');
+  const reopen = async () => {
+    if (await panel.isVisible()) await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    await pill.click();
+    await panel.waitFor();
+  };
+  const answer = async (folder, title, label) => {
+    const seen = answers().length;
+    startThread(folder, title, "[ask] Choose the paper");
+    await openThread(page, title);
+    await page.getByRole("button", { name: new RegExp(`^${label}`) }).click();
+    await waitForAnswer(seen);
+  };
+  await answer("trail-notes", "Trail signs", "Hemp");
+  await answer("trail-notes", "Trail map", "Cotton");
+  await answer("gallery-guide", "Gallery cards", "Bamboo");
+  startThread("gallery-guide", "Gallery flyer", "[ask] Choose the paper");
+  startThread("gallery-guide", "Gallery sign", "[written] Choose the colours");
+
+  // The thread on screen shows its answer at once, and what is open comes first.
+  await page.locator('.fy-header-pill[title="Decisions"] em', { hasText: "1" }).waitFor();
+  await reopen();
+  const rows = panel.locator(".fy-decisions li");
+  await rows.filter({ hasText: "Bamboo" }).waitFor();
+  await page.waitForTimeout(1_500);
+  await shoot(page, "decisions");
+  assert.match(await panel.locator("h2").innerText(), /Gallery Guide/);
+  assert.match(await panel.locator(".fy-rows li").first().innerText(), /Gallery flyer[\s\S]*Open · Answer/);
+  let text = await panel.innerText();
+  assert.ok(!/Hemp|Cotton|Trail|Publish the price list|Gallery sign/.test(text), text);
+
+  // Threads that were never opened in this window are read as well, and one click goes to the source.
+  await page.evaluate(() => localStorage.removeItem("foyer:decisions:v2"));
+  await page.keyboard.press("Escape");
+  await openThread(page, "Packing list");
+  await page.reload();
+  await page.waitForTimeout(1_500);
+  await reopen();
+  await rows.filter({ hasText: "Hemp" }).waitFor({ timeout: 30_000 });
+  await rows.filter({ hasText: "Cotton" }).waitFor();
+  await panel.getByText(/^Reading/).waitFor({ state: "detached", timeout: 30_000 });
+  text = await panel.innerText();
+  assert.ok(!/Bamboo|Gallery|may be missing/.test(text), text);
+  await rows.filter({ hasText: "Hemp" }).getByRole("button").click();
+  await page.locator("[data-chat-header]", { hasText: "Trail signs" }).waitFor();
+  // Reading a thread for this must not count as the person having read it.
+  assert.equal(await panel.count(), 0);
+});
+
+await check("context finds the guides in every folder of the project", {}, async (page) => {
+  const root = `${labFolder}/paper-shop`;
+  const files = ["web/README.md", "web/AGENTS.md", "api/docs/README.md", "api/CLAUDE.md", "GEMINI.md", "web/node_modules/left-pad/README.md", "web/src/readme-parser.ts"];
+  for (const file of files) {
+    FS.mkdirSync(Path.dirname(`${root}/${file}`), { recursive: true });
+    FS.writeFileSync(`${root}/${file}`, `# Guide of ${file}\n`);
+  }
+  await openThread(page, "Publish the price list");
+  await page.locator('.fy-header-pill[title="Context"]').click();
+  const panel = page.locator(".fy-popover:popover-open");
+  await panel.locator(".fy-guides", { hasText: "web" }).locator("li", { hasText: "AGENTS.md" }).waitFor({ timeout: 20_000 });
+  await panel.getByText("Looking for guides").waitFor({ state: "detached" });
+  await shoot(page, "context");
+  // The notes from the notes folder are listed as well, and have no path here.
+  const listed = () => panel.locator(".fy-files button").evaluateAll((all) => all.map((button) => button.title).filter(Boolean));
+  assert.deepEqual(await listed(),["AGENTS.md", "GEMINI.md", "README.md", "api/CLAUDE.md", "api/docs/README.md", "web/AGENTS.md", "web/README.md"]);
+  await panel.locator('button[title="api/docs/README.md"]').click();
+  await page.getByRole("dialog").getByText("Guide of api/docs/README.md").waitFor();
+  await page.keyboard.press("Escape");
+
+  // T3 gives 200 files for a search. With more than that, the guides at the top of each repository must not be the ones left out.
+  const repositories = Array.from({ length: 45 }, (_, index) => `repo-${String(index).padStart(2, "0")}`);
+  for (const name of repositories) {
+    const folder = `${labFolder}/trail-notes/${name}`;
+    FS.mkdirSync(`${folder}/.git`, { recursive: true });
+    FS.writeFileSync(`${folder}/README.md`, `# ${name}\n`);
+    for (let part = 0; part < 6; part += 1) {
+      FS.mkdirSync(`${folder}/a/part-${part}`, { recursive: true });
+      FS.writeFileSync(`${folder}/a/part-${part}/README.md`, "# Part\n");
+    }
+  }
+  await openThread(page, "Packing list");
+  await page.reload();
+  await page.locator('.fy-header-pill[title="Context"]').click();
+  await panel.getByPlaceholder(/^Search \d+ guides/).waitFor({ timeout: 20_000 });
+  await panel.getByText("Looking for guides").waitFor({ state: "detached" });
+  await page.waitForTimeout(1_000);
+  await shoot(page, "context-many");
+  const all = await listed();
+  assert.deepEqual(repositories.filter((name) => !all.includes(`${name}/README.md`)), []);
+  await panel.getByLabel("Search guides").fill("repo-07/readme");
+  assert.deepEqual(await listed(), ["repo-07/README.md"]);
 });
 
 await check("two agents on one file are named, and a file of one agent is not", {}, async (page) => {
@@ -652,7 +754,7 @@ await check(
     startThread("trail-notes", "Quiet colours", "[written] Choose the route colours");
     await openThread(page, "Quiet question");
     await page.getByRole("button", { name: /^Hemp/ }).waitFor();
-    assert.equal(await page.locator(".fy-note, .fy-header-pill[title='Cache and tokens'], [aria-label^='Mark a place']").count(), 0);
+    assert.equal(await page.locator(".fy-note, .fy-header-pill[title='Cache and tokens'], [title^='Mark a place']").count(), 0);
     await page.getByRole("button", { name: /^Hemp/ }).click();
     await page.keyboard.press("ControlOrMeta+Alt+KeyX");
     await page.waitForTimeout(300);
@@ -675,11 +777,8 @@ await check(
     assert.equal(await page.locator(".fy-changes").count(), 0);
 
     await home(page);
-    await page.locator('.fy-header-pill[title="Decisions"]').click();
-    const panel = page.locator(".fy-popover:popover-open");
-    await panel.waitFor();
     await page.waitForTimeout(3_000);
-    assert.equal(await panel.locator("li", { hasText: "Quiet colours" }).count(), 0);
+    assert.equal(await page.locator('[data-card="inbox"] li', { hasText: "Quiet colours" }).count(), 0);
   },
 );
 
@@ -851,6 +950,61 @@ await check("a panel closes on a second click, on Escape and on a click outside"
   assert.equal(await panel.count(), 0, "outside");
 });
 
+await check("the shortcut and the button go from one waiting thread to the next", {}, async (page) => {
+  startThread("trail-notes", "Trail lamp", "[ask] Choose the paper");
+  await openThread(page, "Trail lamp");
+  await page.getByRole("button", { name: /^Hemp/ }).waitFor();
+  const title = () => page.locator("[data-chat-header]").innerText();
+  const seen = new Set();
+  const button = page.locator('.fy-status [aria-label^="Next waiting thread"]');
+  for (let step = 0; step < 2; step += 1) {
+    const before = await title();
+    if (step === 0) await page.keyboard.press("ControlOrMeta+Alt+KeyJ");
+    else await button.click();
+    await page.waitForFunction((text) => !document.querySelector("[data-chat-header]").innerText.startsWith(text), before.slice(0, 40));
+    await page.waitForTimeout(400);
+    seen.add((await title()).replace(/\s+/g, " ").slice(0, 60));
+  }
+  assert.equal(seen.size, 2, [...seen].join(" | "));
+});
+
+await check("a narrow composer has a menu in the app's own style, and Escape in it leaves the agent alone", { width: 1_000 }, async (page) => {
+  await openThread(page, "Weekend exhibitions");
+  await page.keyboard.press("ControlOrMeta+Alt+KeyY");
+  await activity(page).waitFor();
+  const menu = page.locator("select.fy-modes");
+  await menu.waitFor();
+  assert.equal(await menu.evaluate((element) => getComputedStyle(element).appearance), "base-select");
+  await send(page, "[slow] Go on for a while");
+  await page.keyboard.press("Enter");
+  const stop = page.getByRole("button", { name: /^Stop/ }).first();
+  await stop.waitFor();
+  await menu.click();
+  await page.waitForTimeout(300);
+  assert.equal(await menu.evaluate((element) => element.matches(":open")), true);
+  await shoot(page, "narrow-menu");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1_000);
+  assert.equal(await menu.evaluate((element) => element.matches(":open")), false);
+  assert.ok(await stop.isVisible(), "Closing the menu stopped the agent");
+  await menu.selectOption("swarm");
+  assert.equal(await menu.inputValue(), "swarm");
+
+  // In the settings, the same key closes the menu first and the settings after it.
+  await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+  await page.getByRole("tab", { name: "Projects", exact: true }).click();
+  const category = page.locator(".fy-settings select").first();
+  await category.click();
+  await page.waitForTimeout(300);
+  await shoot(page, "settings-menu");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  assert.equal(await category.evaluate((element) => element.matches(":open")), false);
+  assert.equal(await page.locator(".fy-settings").count(), 1);
+  await page.keyboard.press("Escape");
+  await page.locator(".fy-settings").waitFor({ state: "detached" });
+});
+
 await check("Escape closes Foyer's layers and never stops the agent behind them", {}, async (page) => {
   await page.locator(".fy-running button", { hasText: "Index new stock" }).click();
   const stop = page.locator("[data-chat-composer-form] button[aria-label*='top' i]").first();
@@ -918,10 +1072,24 @@ await check("a scheduled task shows in Loops and can run now", {}, async (page) 
   await page.locator("#scheduled-task-title").waitFor({ state: "detached" });
   await page.goto(new URL("/", page.url()).href);
   await page.locator(".fy-hero").waitFor();
-  await page.locator('.fy-header-pill[title="Loops"]').click();
-  const row = page.locator(".fy-popover li", { hasText: "Water the plants" });
+  const row = page.locator(".fy-popover:popover-open li", { hasText: "Water the plants" });
+  // It belongs to one project, and only that one lists it.
+  const listed = [];
+  for (const [title, project] of [["Packing list", "Trail Notes"], ["Weekend exhibitions", "Gallery Guide"], ["Publish the price list", "Paper Shop"]]) {
+    await openThread(page, title);
+    await page.locator('.fy-header-pill[title="Loops"]').click();
+    await page.locator(".fy-popover:popover-open").getByText(/At set times|Nothing is scheduled in/).first().waitFor();
+    if ((await row.count()) > 0) listed.push(project);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+  }
+  assert.equal(listed.length, 1, `Listed in ${listed}`);
+  // A page of no project shows all of them, and says where each belongs.
+  await page.getByRole("button", { name: "Open Loops" }).click();
+  await page.locator('.fy-page .fy-header-pill[title="Loops"]').click();
   await row.waitFor();
   assert.match(await row.innerText(), /At set times · next (at|\w+ \d+)/);
+  assert.match(await row.innerText(), new RegExp(listed[0]));
   await shoot(page, "loops");
   await row.getByRole("button", { name: "Run now" }).click();
   await page.getByText("Started Water the plants.").waitFor();
@@ -1012,7 +1180,7 @@ await check("each of Foyer's looks sets T3's theme and the wallpaper", {}, async
 await check("panels in the header show their buttons in the theme's own colours", {}, async (page) => {
   await home(page);
   await page.locator(".fy-header-pill[title='Loops']").click();
-  const button = page.getByRole("button", { name: "Manage scheduled tasks" });
+  const button = page.getByRole("button", { name: "All scheduled tasks" });
   const [text, panel] = await button.evaluate((node) => [getComputedStyle(node).color, getComputedStyle(node.closest(".fy-popover")).backgroundColor]);
   assert.notEqual(text, panel);
 });
@@ -1064,8 +1232,26 @@ await check("the off switch in the address gives stock T3 Code", {}, async (page
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(() => globalThis.__foyer === undefined), true);
   assert.equal(await page.locator('[class^="fy-"], [class*=" fy-"]').count(), 0);
+  const redrawn = page.locator('svg.lucide[viewBox="0 0 256 256"]');
+  assert.equal(await redrawn.count(), 0);
   await page.goto(`${page.url().split("?")[0]}?foyer=on`);
   await page.locator(".fy-hero").waitFor();
+  await page.locator(`svg.lucide[viewBox="0 0 256 256"]:visible`).first().waitFor();
+});
+
+await check("settings from before the icon switch keep T3's icons where Foyer was turned down", {}, async (page) => {
+  // The Customize button stays, and has an icon of Foyer's own.
+  const redrawn = page.locator('svg.lucide[viewBox="0 0 256 256"]:not(.fy-icon)');
+  assert.ok((await redrawn.count()) > 0);
+  // As the last release saved the starting point Stock.
+  const known = FEATURE_IDS.filter((id) => !["t3Icons", "nextWaiting"].includes(id));
+  const features = Object.fromEntries(known.map((id) => [id, false]));
+  await page.evaluate((saved) => localStorage.setItem("foyer:config:v1", JSON.stringify(saved)), { features });
+  await page.reload();
+  await page.locator("svg.lucide:visible").first().waitFor();
+  await page.waitForTimeout(1_000);
+  assert.equal(await redrawn.count(), 0);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("foyer:config:v1")).features.t3Icons), false);
 });
 
 const openFleet = async (page) => {
@@ -1107,10 +1293,13 @@ await check("fleet's quick view gives Foyer's page back", {}, async (page) => {
 });
 
 await check("a chat in a fleet card sends, and stays unread until someone uses it", { width: 1_900, height: 2_400 }, async (page) => {
+  // A thread of its own, because other checks open the ones the lab starts with.
+  startThread("gallery-guide", "Evening tour", "Read the programme");
   await openFleet(page);
-  const bell = fleetCard(page, "Weekend exhibitions").locator(".notice");
-  assert.equal(await bell.isVisible(), true, "The thread was already read");
-  await enlargeCard(page,"Weekend exhibitions");
+  const bell = fleetCard(page, "Evening tour").locator(".notice");
+  await bell.waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(500);
+  await enlargeCard(page, "Evening tour");
   const chat = page.locator("#t3-fleet .fleet-chat");
   await chat.locator("[data-chat-composer-form]").waitFor();
   await page.waitForTimeout(2_500);

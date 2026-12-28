@@ -40,6 +40,25 @@ export function useFolder(
   };
 }
 
+/** Files whose name is like `query`, anywhere below `root`. T3 leaves out what Git ignores. */
+export function useFileSearch(environmentId: string | null, root: string, query: string): Loaded<ReadonlyArray<string>> & { readonly cut: boolean } {
+  const result = useEnvironmentQuery(
+    environmentId === null || root === ""
+      ? null
+      : projectEnvironment.searchEntries({
+          environmentId: environmentId as EnvironmentId,
+          input: { cwd: root, query, limit: 200, kind: "file" },
+        }),
+  );
+  return {
+    data: result.data === null ? null : result.data.entries.map(({ path }) => path),
+    cut: result.data?.truncated === true,
+    error: result.error,
+    loading: result.isPending,
+    refresh: result.refresh,
+  };
+}
+
 /** A missing file reads as empty text with `exists` false. */
 export function useFile(
   environmentId: string | null,

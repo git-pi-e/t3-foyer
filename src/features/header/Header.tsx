@@ -2,33 +2,36 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
-import { inbox } from "../../core/model";
+import type { ProjectActivity } from "../../core/model";
 import { toggleFocus, useUi } from "../../core/ui-state";
 import { knowsActivity, useWorktree } from "../../host/activity";
 import { ArtifactPage, useOpenArtifactFile } from "../../host/artifacts";
 import { useNavigation } from "../../host/navigation";
-import type { FoyerArtifact } from "../../host/types";
+import type { FoyerArtifact, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { HeaderProps } from "../../slots/props";
-import { Button, Icon, IconButton, Popover, useNow } from "../../ui/kit";
+import { Button, Empty, Icon, IconButton, Popover } from "../../ui/kit";
 import { ActivityControl } from "../activity/Activity";
 import { ScheduleRows } from "../home/Dashboard";
-import { useAsks } from "../review/asks";
 import { ClashWatch } from "../review/Clashes";
+import { ProjectDecisions, useOpenQuestions } from "../review/Decisions";
 import { MarkButton } from "../review/Mark";
 import { UsageButton } from "../review/Usage";
 import { WallpaperSwitcher } from "../wallpaper/Switcher";
 import { useOnHome } from "../wallpaper/Wallpaper";
-import { ArtifactRows, DecisionRows, EarlierArtifacts, ProjectContext, useThreadArtifacts } from "./panels";
+import { ArtifactRows, EarlierArtifacts, ProjectContext, useThreadArtifacts } from "./panels";
 
 function PanelButton({
   icon,
   label,
+  detail = "",
   count = 0,
   children,
 }: {
   readonly icon: string;
   readonly label: string;
+  /** What the panel is about, beside its title. */
+  readonly detail?: string | undefined;
   readonly count?: number;
   readonly children: (close: () => void) => ReactNode;
 }) {
@@ -51,7 +54,10 @@ function PanelButton({
     >
       {(close) => (
         <>
-          <h2>{label}</h2>
+          <h2>
+            {label}
+            {detail ? <small>{detail}</small> : null}
+          </h2>
           {children(close)}
         </>
       )}
@@ -59,29 +65,42 @@ function PanelButton({
   );
 }
 
-export function DecisionsButton() {
-  const { features, home } = useConfig();
-  const { threads } = useWorkspace();
-  const asks = useAsks(threads);
-  const now = useNow();
+/** What was asked and answered in one project, and what is still open there. */
+export function DecisionsButton({
+  entry,
+  current = null,
+}: {
+  readonly entry: ProjectActivity | undefined;
+  readonly current?: FoyerThreadRef | null;
+}) {
+  const { features } = useConfig();
+  const project = entry?.project ?? null;
+  const open = useOpenQuestions(project);
   if (!features.headerDecisions) return null;
-  const count = inbox(threads, home.days, now, asks).filter(({ severity }) => severity === "ask").length;
   return (
-    <PanelButton icon="decisions" label="Decisions" count={count}>
-      {(close) => <DecisionRows onOpen={close} />}
+    <PanelButton icon="decisions" label="Decisions" detail={project?.title} count={open.length}>
+      {(close) =>
+        project ? (
+          <ProjectDecisions key={project.key} project={project} current={current} onOpen={close} />
+        ) : (
+          <Empty>Choose a project to see its decisions.</Empty>
+        )
+      }
     </PanelButton>
   );
 }
 
-export function LoopsButton() {
+/** The scheduled tasks of one project, or of all on a page that belongs to none. */
+export function LoopsButton({ entry }: { readonly entry?: ProjectActivity | undefined }) {
   const { features } = useConfig();
   const navigation = useNavigation();
+  const project = entry?.project ?? null;
   if (!features.headerLoops) return null;
   return (
-    <PanelButton icon="repeat" label="Loops">
+    <PanelButton icon="repeat" label="Loops" detail={project?.title ?? "All projects"}>
       {(close) => (
         <>
-          <ScheduleRows limit={12} />
+          <ScheduleRows limit={12} project={project} />
           <Button
             look="quiet"
             onClick={() => {
@@ -89,7 +108,7 @@ export function LoopsButton() {
               navigation.openStock("schedules");
             }}
           >
-            Manage scheduled tasks
+            {project ? "All scheduled tasks" : "Manage scheduled tasks"}
           </Button>
         </>
       )}
@@ -122,10 +141,12 @@ const TAKEN = { home: 300, thread: 460 };
  */
 function roomFor(width: number, controls: HTMLElement, onHome: boolean): Room {
   if (width < 660) return "none";
-  const pills = controls.querySelectorAll(".fy-header-pill, .fy-header-soon").length;
+  const pills = [...controls.querySelectorAll(".fy-header-pill, .fy-header-soon")];
+  // An icon, the ends and the gap, and then about seven pixels for each letter.
+  const labels = pills.reduce((sum, pill) => sum + 48 + 6.8 * (pill.textContent?.length || 4), 0);
   const others = controls.querySelectorAll(".fy-button:not(.fy-header-pill, .fy-switcher *, .fy-popover *)").length;
   const left = width - TAKEN[onHome ? "home" : "thread"] - others * 40 - (controls.querySelector(".fy-switcher") ? 200 : 0);
-  return left >= pills * 106 ? "full" : left >= pills * 52 ? "icons" : "few";
+  return left >= labels ? "full" : left >= pills.length * 52 ? "icons" : "few";
 }
 
 function useRoom(root: React.RefObject<HTMLElement | null>, onHome: boolean) {
@@ -220,11 +241,21 @@ function Clashes({ chat }: { readonly chat: HeaderProps }) {
   return <ClashWatch thread={thread} root={root} />;
 }
 
+function Decisions({ chat }: { readonly chat: HeaderProps }) {
+  const { entry } = useChatProject(chat);
+  const { activeThreadEnvironmentId: environmentId, activeThreadId: id, isServerThread } = chat;
+  return <DecisionsButton entry={entry} current={isServerThread ? { environmentId, id } : null} />;
+}
+
+function Loops({ chat }: { readonly chat: HeaderProps }) {
+  return <LoopsButton entry={useChatProject(chat).entry} />;
+}
+
 function ContextButton({ chat }: { readonly chat: HeaderProps }) {
   const { entry } = useChatProject(chat);
   return entry ? (
-    <PanelButton icon="context" label="Context">
-      {() => <ProjectContext entry={entry} />}
+    <PanelButton icon="context" label="Context" detail={entry.project.title}>
+      {() => <ProjectContext key={entry.project.key} entry={entry} />}
     </PanelButton>
   ) : null;
 }
@@ -276,7 +307,7 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
             </Boundary>
           ) : null}
           <Boundary name="header decisions">
-            <DecisionsButton />
+            <Decisions chat={props} />
           </Boundary>
           {features.headerArtifacts ? (
             <Boundary name="header artifacts">
@@ -285,7 +316,7 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
             </Boundary>
           ) : null}
           <Boundary name="header loops">
-            <LoopsButton />
+            <Loops chat={props} />
           </Boundary>
           <Boundary name="header mark">
             <MarkButton />

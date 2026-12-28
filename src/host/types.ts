@@ -3,6 +3,7 @@
 import type { ComponentType } from "react";
 
 import type { ToolCall } from "../core/activity";
+import type { Decision } from "../core/decisions";
 import type { TurnUsage } from "../core/usage";
 
 export type ThreadState =
@@ -66,9 +67,24 @@ export interface FoyerProject {
   readonly source: unknown;
 }
 
+/** The answered question cards in the loaded part of a thread. */
+export interface FoyerAnswers {
+  readonly decisions: ReadonlyArray<Decision>;
+  /** When this was looked at, and when its first loaded step began. */
+  readonly readAt: number;
+  readonly oldest: number;
+  readonly steps: number;
+  /** Older pages exist. */
+  readonly more: boolean;
+  /** Names a part in the middle that T3 left out, or null. */
+  readonly gap: string | null;
+}
+
 export interface FoyerSchedule {
   readonly id: string;
   readonly environmentId: string;
+  /** `environment:project`, as in FoyerThread. */
+  readonly projectRef: string;
   readonly title: string;
   readonly enabled: boolean;
   readonly nextRunAt: number | null;

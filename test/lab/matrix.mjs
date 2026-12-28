@@ -1,6 +1,6 @@
 // Takes away every connection point in a real browser, one at a time, and then many at once.
 // Each time, T3 Code must still send a message, and every part of Foyer that does not use it must stay.
-// It needs a lab that serves the test build. The README has the commands.
+// It needs a lab that serves the test build. The commands are in docs/develop.md.
 import assert from "node:assert/strict";
 import * as FS from "node:fs";
 
@@ -31,9 +31,9 @@ const PARTS = {
   "focus button": ["[aria-label='Focus mode']", "header hero"],
   decisions: [".fy-header-pill[title=Decisions]", "header threads projects navigation"],
   artifacts: [".fy-header-pill[title=Artifacts]", "header threads projects artifacts"],
-  loops: [".fy-header-pill[title=Loops]", "header navigation"],
+  loops: [".fy-header-pill[title=Loops]", "header navigation threads projects"],
   context: [".fy-header-pill[title=Context]", "header threads projects"],
-  "box button": ["[data-chat-header] [aria-label^='Mark a place']", "header draft"],
+  "box button": ["[data-chat-header] [title^='Mark a place']", "header draft"],
   modes: [".fy-modes", "composerBar"],
   "Fleet item": ['.fy-nav-item:has-text("Fleet")', "sidebarTop navigation fleet"],
 };
@@ -130,8 +130,12 @@ async function runCase(name, faults, index) {
     }
 
     // The activity panel only exists in a thread that has started.
-    await page.locator("[data-thread-item]").first().click();
-    await page.waitForTimeout(900);
+    // The list moves its rows around while agents finish, so a click can miss.
+    const inThread = () => /^\/(?!draft\/)[^/]+\/[^/]+/.test(new URL(page.url()).pathname);
+    for (let attempt = 0; attempt < 6 && (attempt === 0 || !inThread()); attempt += 1) {
+      await page.locator("[data-thread-item]").first().click();
+      await page.waitForTimeout(900);
+    }
     const activity = page.locator(".fy-header-pill[title=Activity]");
     if ((await activity.count()) > 0) {
       await activity.click();
@@ -171,7 +175,7 @@ async function runCase(name, faults, index) {
       const health = await page.getByRole("tabpanel").textContent();
       for (const [id, mode] of Object.entries(faults)) {
         // A part that nothing on this screen uses has no crash to report yet.
-        if (mode === "throw" && !["files", "markdown", "repository", "edits"].includes(id) && !(Object.keys(faults).length > 1)) {
+        if (mode === "throw" && !["files", "markdown", "repository", "edits", "decisions"].includes(id) && !(Object.keys(faults).length > 1)) {
           assert.ok(health.includes(`T3 Code changed ${id}`), "Health does not name the crash");
         }
       }

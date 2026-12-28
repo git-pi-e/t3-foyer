@@ -1,6 +1,7 @@
 // Runs the command line tool in a throwaway home folder.
 import assert from "node:assert/strict";
 import * as CP from "node:child_process";
+import * as Crypto from "node:crypto";
 import * as FS from "node:fs";
 import * as OS from "node:os";
 import * as Path from "node:path";
@@ -41,6 +42,18 @@ function sandbox() {
   return { home, target, state, run, build };
 }
 
+/** What the tool calls the state of the source it builds from. */
+function sourceHash() {
+  const root = Path.resolve(import.meta.dirname, "..");
+  const hash = Crypto.createHash("sha256");
+  const visit = (path) => {
+    if (FS.statSync(path).isDirectory()) return FS.readdirSync(path).sort().forEach((name) => visit(Path.join(path, name)));
+    hash.update(Path.relative(root, path)).update(FS.readFileSync(path));
+  };
+  for (const name of ["src", "engine", "foyer.config.json"]) visit(Path.join(root, name));
+  return hash.digest("hex").slice(0, 16);
+}
+
 test("rollback swaps the last two builds", () => {
   const { target, state, run, build } = sandbox();
   build(target, "new");
@@ -49,6 +62,20 @@ test("rollback swaps the last two builds", () => {
   assert.equal(FS.readFileSync(Path.join(target, "index.html"), "utf8"), "old");
   assert.equal(run("rollback").status, 0);
   assert.equal(FS.readFileSync(Path.join(target, "index.html"), "utf8"), "new");
+});
+
+test("automatic updates do not bring back a build someone went back from", () => {
+  const { home, target, state, run, build } = sandbox();
+  FS.mkdirSync(Path.join(home, ".t3/userdata"), { recursive: true });
+  const update = () => run("update", "--if-needed");
+  build(Path.join(state, "previous"), "old");
+  build(target, VERSION);
+  const marker = Path.join(target, ".foyer-build.json");
+  FS.writeFileSync(marker, JSON.stringify({ t3: VERSION, source: sourceHash(), offSlots: [], offCapabilities: [] }));
+  assert.match(update().stdout, /already matches/);
+  assert.equal(run("rollback").status, 0);
+  assert.match(update().stdout, /You went back from this build/);
+  assert.equal(FS.readFileSync(Path.join(target, "index.html"), "utf8"), "old");
 });
 
 test("a folder that Foyer did not make is never replaced", () => {

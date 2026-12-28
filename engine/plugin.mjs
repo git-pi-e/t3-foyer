@@ -3,9 +3,14 @@ import * as FS from "node:fs";
 import * as Path from "node:path";
 
 import { CAPABILITIES, SLOTS } from "./contract.mjs";
+import { exportsOf, LUCIDE } from "./icon-map.mjs";
 
 const SLOT_PREFIX = "\0foyer-slot:";
 const EXTENSIONS = [".tsx", ".ts"];
+const LIBRARY = "lucide-react";
+const ICONS = "\0foyer-icons";
+/** Where T3 looks an icon up by the name a person chose from the whole library, so it has to stay as it is. */
+const BY_NAME = /\/lucideIconByName\.tsx?$/;
 
 export function moduleFile(webSrc, module) {
   return EXTENSIONS.map((extension) => Path.join(webSrc, module + extension)).find((file) =>
@@ -14,6 +19,33 @@ export function moduleFile(webSrc, module) {
 }
 
 const withoutQuery = (id) => id.replace(/[?#].*$/, "");
+
+/** Lucide's own module, with the icons that Foyer has a match for in front. */
+function iconModule(library, kernel) {
+  const file = withoutQuery(library);
+  const folder = Path.dirname(file);
+  // An icon can be listed in the main file or in one for its older names.
+  const listed = [file, ...FS.readdirSync(folder, { recursive: true }).filter((name) => /^aliases\//.test(name) || /^aliases\.m?js$/.test(name)).map((name) => Path.join(folder, name))]
+    .filter((path) => FS.statSync(path).isFile())
+    .map((path) => FS.readFileSync(path, "utf8"))
+    .join("\n");
+  const known = new Set(listed.match(/\b[A-Z]\w+/g));
+  const lines = Object.keys(LUCIDE).flatMap((name) => {
+    const names = exportsOf(name).filter((entry) => known.has(entry));
+    if (names.length === 0) return [];
+    const [first, ...others] = names;
+    return [
+      `export const ${first} = /* @__PURE__ */ redrawn(${JSON.stringify(name)}, Library.${first});`,
+      ...(others.length > 0 ? [`export { ${others.map((other) => `${first} as ${other}`).join(", ")} };`] : []),
+    ];
+  });
+  return [
+    `import * as Library from ${JSON.stringify(library)};`,
+    `import { redrawn } from ${JSON.stringify(kernel)};`,
+    `export * from ${JSON.stringify(library)};`,
+    ...lines,
+  ].join("\n");
+}
 
 /**
  * @param {{
@@ -48,6 +80,8 @@ export function foyerPlugin(options) {
     }),
   );
 
+  let library = "";
+
   return {
     name: "foyer",
     enforce: "pre",
@@ -60,6 +94,12 @@ export function foyerPlugin(options) {
     async resolveId(source, importer, resolveOptions) {
       if (source.startsWith(SLOT_PREFIX)) return source;
       if (!importer) return null;
+      if (source === LIBRARY && importer.startsWith(webSrc) && !BY_NAME.test(withoutQuery(importer))) {
+        const resolved = await this.resolve(source, importer, { ...resolveOptions, skipSelf: true });
+        if (!resolved || resolved.external) return resolved;
+        library = resolved.id;
+        return ICONS;
+      }
       // The stand-in imports the real module, so its own imports pass through.
       if (importer.startsWith(SLOT_PREFIX)) return null;
       const name = Path.basename(withoutQuery(source)).replace(/\.tsx?$/, "");
@@ -74,6 +114,7 @@ export function foyerPlugin(options) {
       return stubbed.get(file) ?? resolved;
     },
     load(id) {
+      if (id === ICONS) return { code: iconModule(library, Path.join(foyerSrc, "kernel/icons.tsx")), map: null };
       if (!id.startsWith(SLOT_PREFIX)) return null;
       const slotId = id.slice(SLOT_PREFIX.length);
       const [file, slot] = [...slotByFile].find(([, entry]) => entry.id === slotId);

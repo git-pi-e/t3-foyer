@@ -67,7 +67,8 @@ const FLEET = {
   toolbar: "#t3-fleet header button",
   summary: "#t3-fleet .summary",
   zoom: "#t3-fleet .tools button",
-  menu: "#t3-fleet .ctx button",
+  // New session and Terminal stay dim until the machine has connected.
+  menu: '#t3-fleet .ctx button:not([aria-disabled="true"])',
   "usage panel": "#t3-fleet .quota",
 };
 const TILES = {
@@ -105,6 +106,12 @@ const USAGE = {
   "table cell": ".fy-usage td",
   "total name": ".fy-usage dt",
   total: ".fy-usage dd",
+};
+const DECISIONS = {
+  "project name": ".fy-popover:popover-open h2 > small",
+  question: ".fy-decisions .fy-row-text > span",
+  answer: ".fy-decisions .fy-row-text > strong",
+  source: ".fy-decisions small",
 };
 const NOTE = { "note button": ".fy-note .fy-button" };
 const BOX = { "box button": ".fy-mark-note .fy-button" };
@@ -285,6 +292,13 @@ const openNote = async (page) => {
   await openOwn(page, "Pick a paper", "[ask] Pick a paper");
   await page.locator(".fy-note .fy-button").waitFor();
 };
+const openDecisions = async (page) => {
+  await openOwn(page, "Choose the ink", "[ask] Choose the ink");
+  const answer = page.getByRole("button", { name: /^Bamboo/ });
+  if (await answer.isVisible()) await answer.click();
+  await page.locator('.fy-header-pill[title="Decisions"]').click();
+  await page.locator(".fy-decisions li").first().waitFor();
+};
 const openBox = async (page) => {
   await openThread(page, "Packing list");
   await page.keyboard.press("ControlOrMeta+Alt+KeyX");
@@ -381,6 +395,7 @@ for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.in
     await measured("document changes", CHANGES, openChanges);
     await measured("cache and tokens", USAGE, openUsage);
     await measured("question note", NOTE, openNote);
+    await measured("decisions", DECISIONS, openDecisions);
     await measured("box note", BOX, openBox);
   }
   if (part === "work") continue;

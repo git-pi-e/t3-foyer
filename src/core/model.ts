@@ -54,7 +54,9 @@ export function inbox(
     .flatMap((thread): InboxItem[] => {
       const ask = asks.get(thread.key);
       if (ask !== undefined) {
-        return [{ thread, severity: "ask", tag: "Reply", detail: ask, action: "Reply", written: true }];
+        // An agent that says what to reply has a next step ready, and asks nothing.
+        const tag = /[?？؟]/.test(ask) ? "Question" : "Next step";
+        return [{ thread, severity: "ask", tag, detail: ask, action: "Reply", written: true }];
       }
       const entry = INBOX[thread.state];
       if (!entry) return [];
@@ -67,6 +69,16 @@ export function inbox(
         (RANK[a.thread.state] ?? 9) - (RANK[b.thread.state] ?? 9) ||
         b.thread.updatedAt - a.thread.updatedAt,
     );
+}
+
+/**
+ * The next thread that waits for an answer, after the one on screen, or null when no other does.
+ * A thread leaves the list once it is answered, and then the first one is next.
+ */
+export function nextWaiting(items: ReadonlyArray<InboxItem>, current: string): FoyerThread | null {
+  const waiting = items.filter(({ severity }) => severity === "ask").map(({ thread }) => thread);
+  const next = waiting[(waiting.findIndex(({ key }) => key === current) + 1) % Math.max(1, waiting.length)];
+  return next && next.key !== current ? next : null;
 }
 
 export const running = (threads: ReadonlyArray<FoyerThread>) =>

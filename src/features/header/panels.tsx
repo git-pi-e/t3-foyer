@@ -1,55 +1,18 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { joinPath, slug, webLink, when } from "../../core/format";
-import { inbox, type ProjectActivity } from "../../core/model";
+import { GUIDE_SEARCHES, guidesIn, leftOut, type GuideGroup } from "../../core/guides";
+import type { ProjectActivity } from "../../core/model";
 import { useToolCalls } from "../../host/activity";
 import { useArtifacts } from "../../host/artifacts";
-import { useFile, useFolder, useLocalEnvironment } from "../../host/files";
+import { useFile, useFileSearch, useFolder, useLocalEnvironment } from "../../host/files";
 import { Markdown } from "../../host/markdown";
 import { useNavigation } from "../../host/navigation";
 import type { FoyerArtifact, FoyerEntry, FoyerThreadRef } from "../../host/types";
-import { Button, Dialog, Empty, Icon, IconButton, useNow } from "../../ui/kit";
+import { Dialog, Empty, Icon, useNow } from "../../ui/kit";
 import { Earlier } from "../activity/views";
-import { dismissAsk, useAsks } from "../review/asks";
-
-/** Everything waiting for an answer, across all projects. */
-export function DecisionRows({ onOpen }: { readonly onOpen?: () => void }) {
-  const { home } = useConfig();
-  const { threads, projectOf } = useWorkspace();
-  const navigation = useNavigation();
-  const now = useNow();
-  const written = useAsks(threads);
-  const asks = inbox(threads, home.days, now, written).filter(({ severity }) => severity === "ask");
-  if (asks.length === 0) return <Empty>No approvals, questions or plans are waiting.</Empty>;
-  return (
-    <ul className="fy-rows">
-      {asks.map(({ thread, tag, detail, action, written: guessed }) => (
-        <li key={thread.key}>
-          <div className="fy-row-text">
-            <strong>{thread.title}</strong>
-            <span>
-              <em className="fy-tag" data-severity="good">
-                {tag}
-              </em>
-              {detail} · {projectOf(thread)?.title ?? "No project"}
-            </span>
-          </div>
-          <Button
-            onClick={() => {
-              onOpen?.();
-              navigation.openThread(thread.environmentId, thread.id);
-            }}
-          >
-            {action}
-          </Button>
-          {guessed ? <IconButton label="Not a question for me" icon="close" onClick={() => dismissAsk(thread)} /> : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export function FilePreview({
   environmentId,
@@ -170,7 +133,69 @@ export function EarlierArtifacts({ thread }: { readonly thread: FoyerThreadRef }
   );
 }
 
-const DOCUMENTS = /^(readme|agents|claude|contributing|architecture|roadmap|todo|status|plan|changelog)\b.*\.(md|mdx|txt)$/i;
+type Found = ReadonlyMap<string, { readonly paths: ReadonlyArray<string>; readonly cut: boolean }>;
+
+function Search({
+  environmentId,
+  root,
+  query,
+  onFound,
+}: {
+  readonly environmentId: string;
+  readonly root: string;
+  readonly query: string;
+  readonly onFound: (query: string, paths: ReadonlyArray<string>, cut: boolean) => void;
+}) {
+  const { data, error, cut } = useFileSearch(environmentId, root, query);
+  useEffect(() => {
+    if (data !== null) onFound(query, data, cut && leftOut(data));
+    else if (error !== null) onFound(query, [], false);
+    // The list is a new one each time, so its text says whether it changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.join("\n"), error, cut, query, onFound]);
+  return null;
+}
+
+/** The files right inside one folder of the project. */
+function Top({ environmentId, root, folder, onFound }: Omit<Parameters<typeof Search>[0], "query"> & { readonly folder: string }) {
+  const { data, error } = useFolder(environmentId, root, folder);
+  const paths = data?.filter((entry) => !entry.folder).map(({ path }) => path) ?? [];
+  const done = data !== null || error !== null;
+  useEffect(() => {
+    if (done) onFound(`${folder}/`, paths, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, paths.join("\n"), folder, onFound]);
+  return null;
+}
+
+/** Folders looked into one by one when a search leaves files out. */
+const MOST_FOLDERS = 150;
+const MOST_OPEN = 4;
+
+function Guides({ group, open, onOpen }: { readonly group: GuideGroup; readonly open: boolean; readonly onOpen: (path: string) => void }) {
+  const rows = (
+    <ul className="fy-files">
+      {group.paths.map((path) => (
+        <li key={path}>
+          <button type="button" title={path} onClick={() => onOpen(path)}>
+            <Icon name="file" size={15} />
+            <span>{group.folder === "" ? path : path.slice(group.folder.length + 1)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  return group.folder === "" ? (
+    rows
+  ) : (
+    <details className="fy-guides" open={open}>
+      <summary>
+        {group.folder} <small>{group.paths.length}</small>
+      </summary>
+      {rows}
+    </details>
+  );
+}
 
 function Documents({
   entries,
@@ -200,10 +225,31 @@ export function ProjectContext({ entry }: { readonly entry: ProjectActivity }) {
   const { project } = entry;
   const member = project.members.find(({ environmentId }) => environmentId === local) ?? project.members[0]!;
   const files = useFolder(member.environmentId, member.root, "");
+  const [found, setFound] = useState<Found>(new Map());
+  const [query, setQuery] = useState("");
+  const onFound = useCallback(
+    (search: string, paths: ReadonlyArray<string>, cut: boolean) => setFound((before) => new Map(before).set(search, { paths, cut })),
+    [],
+  );
   const vault = config.vault.path;
   const notesFolder = joinPath("", config.vault.projectsFolder, slug(project.title)).replace(/^\//, "");
   const notes = useFolder(vault === "" ? null : local, vault, vault === "" ? null : notesFolder);
-  const guides = (files.data ?? []).filter(({ folder, name }) => !folder && DOCUMENTS.test(name));
+  const top = (files.data ?? []).filter(({ folder }) => !folder).map(({ path }) => path);
+  const everything = guidesIn([...top, ...[...found.values()].flatMap(({ paths }) => paths)]);
+  const wanted = query.trim().toLowerCase();
+  const guides = everything.flatMap(({ folder, paths }) => {
+    const kept = paths.filter((path) => path.toLowerCase().includes(wanted));
+    return kept.length > 0 ? [{ folder, paths: kept }] : [];
+  });
+  const count = everything.reduce((sum, { paths }) => sum + paths.length, 0);
+  const cut = [...found.values()].some((search) => search.cut);
+  // With more files than T3 gives for one search, a repository must at least not lose the guides at its top.
+  const folders = cut
+    ? (files.data ?? []).filter(({ folder, name }) => folder && !name.startsWith(".")).slice(0, MOST_FOLDERS)
+    : [];
+  const searching =
+    (files.data === null && files.error === null) ||
+    GUIDE_SEARCHES.some((search) => !found.has(search)) || folders.some(({ path }) => !found.has(`${path}/`));
   const vaultNotes = (notes.data ?? []).filter(({ folder, name }) => !folder && /\.(md|txt)$/i.test(name));
   const links = [config.projects[project.key]?.link ?? "", project.webUrl].filter(
     (link, index, list) => link !== "" && list.indexOf(link) === index,
@@ -220,21 +266,48 @@ export function ProjectContext({ entry }: { readonly entry: ProjectActivity }) {
             </a>
           </li>
         ))}
-        <Documents
-          entries={guides}
+      </ul>
+      {GUIDE_SEARCHES.map((search) => (
+        <Search key={search} environmentId={member.environmentId} root={member.root} query={search} onFound={onFound} />
+      ))}
+      {folders.map(({ path }) => (
+        <Top key={path} environmentId={member.environmentId} root={member.root} folder={path} onFound={onFound} />
+      ))}
+      {count > 12 ? (
+        <input
+          type="search"
+          className="fy-panel-search"
+          aria-label="Search guides"
+          placeholder={`Search ${count} guides`}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      ) : null}
+      {guides.map((group) => (
+        <Guides
+          key={`${group.folder}\n${wanted === ""}`}
+          group={group}
+          open={wanted !== "" || everything.length <= MOST_OPEN}
           onOpen={(path) => setPreview({ root: member.root, environment: member.environmentId, path })}
         />
-        {local ? (
-          <Documents
-            entries={vaultNotes}
-            onOpen={(path) => setPreview({ root: vault, environment: local, path })}
-          />
-        ) : null}
-      </ul>
-      {files.error ? <Empty>{files.error}</Empty> : null}
-      {files.data && links.length + guides.length + vaultNotes.length === 0 ? (
-        <Empty>No guides found. Add a README, an AGENTS.md or a link.</Empty>
+      ))}
+      {local && vaultNotes.length > 0 ? (
+        <details className="fy-guides" open>
+          <summary>
+            Your notes <small>{vaultNotes.length}</small>
+          </summary>
+          <ul className="fy-files">
+            <Documents entries={vaultNotes} onOpen={(path) => setPreview({ root: vault, environment: local, path })} />
+          </ul>
+        </details>
       ) : null}
+      {files.error ? <Empty>{files.error}</Empty> : null}
+      {searching && !files.error ? <Empty>Looking for guides…</Empty> : null}
+      {!searching && files.data && links.length + count + vaultNotes.length === 0 ? (
+        <Empty>No README, AGENTS.md, CLAUDE.md or GEMINI.md anywhere in {project.title}.</Empty>
+      ) : null}
+      {count > 0 && guides.length === 0 ? <Empty>No guide has this in its path.</Empty> : null}
+      {cut ? <p className="fy-faint">There are more guides than T3 lists. Each folder’s own are here, and some deeper ones are missing.</p> : null}
       {config.features.vaultPage && vault !== "" ? (
         <button
           type="button"

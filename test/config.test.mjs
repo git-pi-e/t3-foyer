@@ -106,6 +106,18 @@ test("the host layer takes its types from hooks, not from T3's type files", () =
   assert.deepEqual(offenders, []);
 });
 
+test("a stub exports everything its capability does, or the build fails without that part", () => {
+  const host = Path.resolve(import.meta.dirname, "../src/host");
+  const exportsOf = (folder, id) => {
+    const file = FS.readdirSync(folder).find((name) => name.replace(/\.tsx?$/, "") === id);
+    const text = FS.readFileSync(Path.join(folder, file), "utf8");
+    return [...text.matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map(([, name]) => name).sort();
+  };
+  for (const { id } of CAPABILITIES) {
+    assert.deepEqual(exportsOf(Path.join(host, "stubs"), id), exportsOf(host, id), id);
+  }
+});
+
 test("each capability has a stub", () => {
   const host = Path.resolve(import.meta.dirname, "../src/host");
   const names = (folder) =>

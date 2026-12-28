@@ -22,6 +22,7 @@ export type FeatureId =
   | "composerAccent"
   | "wallpaper"
   | "wallpaperSwitcher"
+  | "t3Icons"
   | "focusMode"
   | "headerDecisions"
   | "headerArtifacts"
@@ -38,6 +39,7 @@ export type FeatureId =
   | "sidebarRouted"
   | "sidebarAgents"
   | "sidebarStatus"
+  | "nextWaiting"
   | "sidebarAppearance"
   | "sidebarAurora"
   | "projectPage"
@@ -156,6 +158,7 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "composerAccent",
   "wallpaper",
   "wallpaperSwitcher",
+  "t3Icons",
   "focusMode",
   "headerDecisions",
   "headerArtifacts",
@@ -172,6 +175,7 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "sidebarRouted",
   "sidebarAgents",
   "sidebarStatus",
+  "nextWaiting",
   "sidebarAppearance",
   "sidebarAurora",
   "projectPage",
@@ -217,6 +221,7 @@ export const PRESETS: ReadonlyArray<{
       writtenQuestions: true,
       sidebarNav: true,
       sidebarStatus: true,
+      nextWaiting: true,
       openLoopsPage: true,
       projectPage: true,
       shortcuts: true,
@@ -515,14 +520,34 @@ if (typeof window !== "undefined") {
 export const readConfig = () => current;
 export const defaultConfig = () => builtDefaults;
 
+/** T3's icons are drawn before this file has loaded and read the storage themselves, so they are told what counts. */
+const tellIcons = () => window.dispatchEvent(new CustomEvent("foyer:icons", { detail: current.features.t3Icons }));
+
 /** Returns false when the browser refused to store the change, which then lasts until a reload. */
 export function saveConfig(next: FoyerConfig): boolean {
   publish(next);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    tellIcons();
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Stores what switches newer than the last save start as, so code that reads the storage itself sees the same.
+ * With nothing stored, nothing is written, because that would hold this device to today's defaults.
+ */
+export function settleConfig() {
+  tellIcons();
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
+    if (!isObject(stored) || !isObject(stored.features)) return;
+    const { features } = stored;
+    if (FEATURE_IDS.some((id) => typeof features[id] !== "boolean")) saveConfig(current);
+  } catch {
+    // Damaged settings stay as they are until the next change.
   }
 }
 

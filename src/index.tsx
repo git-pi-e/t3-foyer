@@ -1,5 +1,6 @@
 import "./foyer.css";
 
+import { settleConfig } from "./core/config";
 import { ComposerModes, patchComposer, trackAnswering } from "./features/composer/Modes";
 import { VisitGate } from "./features/fleet/visits";
 import { DocumentChanges } from "./features/review/Changes";
@@ -13,6 +14,7 @@ import { hosting, RootHost } from "./Root";
 
 /** Runs once, after T3 has started. Each line adds Foyer to one upstream component. */
 export function start() {
+  settleConfig();
   contribute("layout", { inside: () => <RootHost host="layout" /> });
   contribute("sidebarTop", { after: hosting("sidebarTop", SidebarTop) });
   contribute("sidebarBottom", { before: hosting("sidebarBottom", SidebarBottom) });

@@ -12,12 +12,12 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 | Project picker | T3's own picker, restyled as one small line. No switch |
 | One, Compare, Swarm | One agent, several models side by side, or one agent that leads a team |
 | Glass composer | The composer takes a clear tint of the wallpaper |
-| Composer colour strip | A band of the theme's accents under the composer. Off to begin with |
+| Composer tint | A band of the theme's accents under the composer. Off to begin with |
 | Ask my brain | Starts a thread that answers from your notes. The plus saves a new note |
 | Insight | One fact about your week. Click it for the next one |
-| Inbox | Approvals, questions, failures and interruptions, with what is still running |
+| Inbox | Approvals, questions, next steps, failures and interruptions from every project, with what is still running |
 | Pick up where you left off | Finished threads to review, then recent projects with their next step |
-| Activity bars | Active threads for each project, or [your own numbers](../README.md#your-own-numbers) |
+| Activity bars | Active threads for each project, or [your own numbers](customize.md#your-own-numbers) |
 | Trend lines | Threads for each model, or your own numbers |
 | Scheduled tasks | What runs without you, with **Run now**. Off to begin with |
 | Notes | A text box that stays on this device. Off to begin with |
@@ -28,22 +28,24 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 | --- | --- |
 | Focus mode | Hides the cards and controls until you want them back |
 | Wallpaper switcher | Your wallpapers, none, and add. You can drop an image on it |
-| Decisions | Everything that waits for your answer, across projects |
+| Decisions | What you answered in this project's question cards, newest first, with a search and a link to each thread. Questions still open there come first |
 | Artifacts | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
 | Live activity | What the agent does to your files, [explained below](#live-activity) |
-| Loops | Scheduled tasks |
-| Context | The project's guides, links and notes |
+| Loops | This project's scheduled tasks. On a page that belongs to no project, all of them |
+| Context | Every README, AGENTS.md, CLAUDE.md, GEMINI.md and similar guide in the project's folders, grouped by folder, with its links and notes |
 | Cache and tokens | How long the prompt cache stays warm, and what the thread and its subagents have used |
-| Mark a place | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
+| Mark | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
 
 The buttons shrink to icons when the thread's title needs the room. In a small window Artifacts, Loops and Context go first.
+
+![A project's decisions in a thread](images/thread.jpg)
 
 ## Answers and reviews
 
 | Part | What it does |
 | --- | --- |
 | Note on an answer | **Add a note** on a question card. The note goes along with the answer you pick |
-| Written questions | Lists a thread that ended with a question in plain text under Decisions and in the Inbox. The cross puts one aside |
+| Written questions | Lists threads that ended with a question or a next step in plain text in the Inbox and in Open Loops. The cross in the Inbox puts one aside |
 | Mark a place | Press ⌘⌥X, drag a box, and say what should change. The cut-out, its position and your note go into the message you are writing. It works on an enlarged picture too |
 | Same file warning | Appears in the header when two agents of the open thread change one file within five minutes, and names both |
 | Keep or undo in documents | Goes through each change agents made to a Markdown file. **Undo** puts back that one change and leaves the rest |
@@ -52,6 +54,8 @@ What to know about them:
 
 - The cache time comes from the agent. Claude reports it and the others do not, so for them the panel only shows tokens.
 - T3 counts subagents and compaction as one number, so the panel does as well.
+- Decisions come from question cards only. What you decide in a normal message is not among them, because telling it apart would be a guess.
+- T3 keeps the answers inside each thread, so the first look at a large project takes a while. Foyer reads one thread at a time while the panel is open, and remembers the answers on this device.
 - Written questions come from the last paragraph of a reply. Offers of more help do not count.
 - The same file warning watches the open thread and up to 24 of its subagents. It leaves out changes it can only guess from a shell command.
 - A web page inside T3 keeps its pixels to itself, so a box on one sends its position and your note without a cut-out.
@@ -85,14 +89,15 @@ What to know about it:
 
 | Part | What it does |
 | --- | --- |
-| Sidebar items | Links to pages, projects, notes folders or web addresses |
-| More tools | Items marked **In More** |
+| Navigation | Links to pages, projects, notes folders or web addresses |
+| More tools | Items marked **In More** under **Customize → Sidebar items**. No switch |
 | Categories | Group your projects, and list one group at a time |
 | Routed | Threads that an agent or a schedule started |
 | Agents & Functions | Your agents and active scheduled tasks |
+| Next waiting thread | The button beside the status line, and ⌘⌥J, go to the next thread that waits for your answer |
 | Status line | Issues and running threads. It opens Open Loops |
 | Light and dark button | Switches T3's appearance |
-| Glow | Soft colour from the theme |
+| Sidebar tint | Soft colour from the theme |
 
 ## Pages
 
@@ -117,7 +122,8 @@ Every thread on one canvas, across all your machines. Open it from the sidebar o
 | Cards | Status, project, model and news for each thread, linked to its machine, parent and subagents | Fleet |
 | Quick view | Click a card to read and reply, then go back to the canvas. ⌘N starts a new session | Fleet |
 | Projects, Home, Live, 7d | Group the cards, or choose which ones show | Fleet |
-| Git changes | What a thread changed, and merging its worktree | Fleet |
+| Git changes | What a thread changed | Fleet |
+| Merging | Brings a thread's worktree back into its branch | Terminals and machine checks |
 | Notes and web previews | Right-click the canvas to add them | Fleet |
 | Usage | Each provider account's limits, and your recent activity | Fleet |
 | Chats inside cards | Drag a card's corner until the whole conversation fits | Chats inside cards |
@@ -148,6 +154,8 @@ What is different from Fleet's own frontend:
 | Foyer Orbit | Orbit |
 
 ![Foyer in dark mode, Coast, Valley and Orbit](images/themes.jpg)
+
+**One set of icons** draws T3's own icons in the same style as Foyer's. An icon that a T3 release adds keeps T3's drawing until it has a match.
 
 Foyer follows any other theme as well. It takes its colours from the theme, and corrects text that would be too faint to read. A theme can also name its own accents for Foyer in its CSS:
 

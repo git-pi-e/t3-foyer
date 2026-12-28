@@ -1,7 +1,9 @@
 // In T3, Escape stops the running agent, unless one of T3's own layers is open to take the key.
 // T3 does not know Foyer's layers, so the press that closes one would also stop the agent behind it.
 
-const FOYER_LAYER = ".fy-dialog[open], .fy-mark[open], .fy-popover:popover-open";
+// A dropdown that Foyer draws gets the key as well, where the browser can draw one.
+const DROPDOWN = globalThis.CSS?.supports?.("selector(select:open)") ? ", select:open" : "";
+const FOYER_LAYER = `.fy-dialog[open], .fy-mark[open], .fy-popover:popover-open${DROPDOWN}`;
 
 /** Keeps Escape from stopping an agent while a part of Foyer is in front. */
 export function guardEscape() {

@@ -16,6 +16,7 @@ import { Empty, Icon, IconButton, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { fleetFits, openFleet } from "../fleet/Fleet";
 import { useAsks } from "../review/asks";
+import { useNextWaiting } from "../review/next";
 import { useOnHome } from "../wallpaper/Wallpaper";
 
 function isCurrent(item: NavItem, view: FoyerView | null, onHome: boolean, path: string): boolean {
@@ -298,6 +299,12 @@ function StatusButton() {
   );
 }
 
+/** Goes from one waiting thread to the next, so nobody has to look for them. */
+function NextButton() {
+  const next = useNextWaiting();
+  return next.thread ? <IconButton label={`Next waiting thread: ${next.thread.title} (⌘⌥J)`} icon="next" onClick={next.go} /> : null;
+}
+
 export function SidebarBottom() {
   const { features } = useConfig();
   return (
@@ -307,6 +314,7 @@ export function SidebarBottom() {
         <Boundary name="sidebar status" fallback={<span />}>
           {features.sidebarStatus ? <StatusButton /> : <span />}
         </Boundary>
+        <Boundary name="next waiting thread">{features.nextWaiting ? <NextButton /> : null}</Boundary>
         <Boundary name="sidebar appearance">
           {features.sidebarAppearance ? <AppearanceButton /> : null}
         </Boundary>

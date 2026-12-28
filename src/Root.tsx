@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useSyncExternalStore, type ComponentType } from "react";
+import { type ComponentType, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { useConfig } from "./core/config";
@@ -7,6 +7,7 @@ import { toggleActivity } from "./features/activity/store";
 import { FleetHost, openFleet } from "./features/fleet/Fleet";
 import { PageOutlet } from "./features/pages/Pages";
 import { AskReader } from "./features/review/asks";
+import { useNextWaiting } from "./features/review/next";
 import { MarkHost, startMark } from "./features/review/Mark";
 import { SettingsDialog } from "./features/settings/Settings";
 import { keepCopies, loadWallpapers, useThemeBackground } from "./features/wallpaper/store";
@@ -60,6 +61,8 @@ function EscapeGuard() {
 function Shortcuts() {
   const { features } = useConfig();
   const navigation = useNavigation();
+  const next = useRef(() => {});
+  next.current = useNextWaiting().go;
   useEffect(() => {
     if (!features.shortcuts) return;
     const actions: Record<string, () => void> = {
@@ -71,6 +74,7 @@ function Shortcuts() {
       KeyO: () => navigation.openView({ page: "loops" }),
       ...(features.headerActivity ? { KeyY: toggleActivity } : {}),
       ...(features.boxComments ? { KeyX: startMark } : {}),
+      ...(features.nextWaiting ? { KeyJ: () => next.current() } : {}),
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const command = /Mac|iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
@@ -83,7 +87,7 @@ function Shortcuts() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [features.shortcuts, features.fleet, features.headerActivity, features.boxComments, navigation]);
+  }, [features.shortcuts, features.fleet, features.headerActivity, features.boxComments, features.nextWaiting, navigation]);
   return null;
 }
 

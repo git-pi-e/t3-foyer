@@ -33,6 +33,7 @@ export function useSchedules(): Loaded<ReadonlyArray<FoyerSchedule>> {
         : query.data.tasks.map((task) => ({
             id: task.id,
             environmentId,
+            projectRef: `${environmentId}:${task.projectId}`,
             title: task.title,
             enabled: task.enabled,
             nextRunAt: time(task.nextRunAt),

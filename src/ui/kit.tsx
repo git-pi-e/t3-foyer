@@ -28,12 +28,8 @@ export function Icon({ name, size = 16 }: { readonly name: string; readonly size
       className="lucide fy-icon"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      viewBox="0 0 256 256"
+      fill="currentColor"
       dangerouslySetInnerHTML={{ __html: ICONS[isIcon(name) ? name : "circle"] }}
     />
   );

@@ -19,7 +19,8 @@ import {
 import { openSettings } from "../../core/ui-state";
 import { useNavigation } from "../../host/navigation";
 import { useRunSchedule, useSchedules } from "../../host/schedules";
-import type { FoyerSchedule } from "../../host/types";
+import { useLocalEnvironment } from "../../host/files";
+import type { FoyerProject, FoyerSchedule } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import { Button, Empty, Icon, IconButton, toast, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
@@ -82,7 +83,7 @@ function InboxCard() {
           Inbox {items.length > 0 ? <span className="fy-count">{items.length}</span> : null}
         </>
       }
-      subtitle="Decisions, questions and blockers."
+      subtitle="Approvals, questions and blockers."
       aside={<span className="fy-good">Updated {clock(now)}</span>}
     >
       <ul className="fy-rows">
@@ -327,15 +328,45 @@ function TrendsCard() {
   );
 }
 
-export function ScheduleRows({ limit }: { readonly limit: number }) {
+// These two need more of T3 than the tasks do, so each can fail without taking the list along.
+function TaskProject({ projectRef }: { readonly projectRef: string }) {
+  const { projects } = useWorkspace();
+  const entry = projects.find(({ project }) => project.members.some(({ ref }) => ref === projectRef));
+  return <> · {entry?.project.title ?? "No project"}</>;
+}
+
+/** Only this machine's tasks are read, and a project can live on others as well. */
+function OnThisMachine({ project }: { readonly project: FoyerProject }) {
+  const local = useLocalEnvironment();
+  return project.members.some(({ environmentId }) => environmentId !== local) ? <> on this machine</> : null;
+}
+
+/** Scheduled tasks, of one project or of all. */
+export function ScheduleRows({ limit, project = null }: { readonly limit: number; readonly project?: FoyerProject | null }) {
   const schedules = useSchedules();
   const run = useRunSchedule();
   const now = useNow();
   const [started, setStarted] = useState<ReadonlySet<string>>(new Set());
   if (schedules.error) return <Empty>{schedules.error}</Empty>;
   if (!schedules.data) return <Empty>Loading scheduled tasks…</Empty>;
-  if (schedules.data.length === 0) {
-    return <Empty>No scheduled tasks yet. Ask an agent to schedule one.</Empty>;
+  const own = schedules.data.filter(({ projectRef }) => !project || project.members.some(({ ref }) => ref === projectRef));
+  if (own.length === 0) {
+    return (
+      <Empty>
+        {project ? (
+          <>
+            Nothing is scheduled in {project.title}
+            <Boundary name="machine of a task">
+              <OnThisMachine project={project} />
+            </Boundary>
+            .
+          </>
+        ) : (
+          "No scheduled tasks yet."
+        )}{" "}
+        Ask an agent to schedule a task.
+      </Empty>
+    );
   }
   const start = async (schedule: FoyerSchedule) => {
     setStarted((current) => new Set(current).add(schedule.id));
@@ -343,7 +374,7 @@ export function ScheduleRows({ limit }: { readonly limit: number }) {
     setStarted((current) => new Set([...current].filter((id) => id !== schedule.id)));
     toast(ok ? `Started ${schedule.title}.` : `Could not start ${schedule.title}.`);
   };
-  const ordered = [...schedules.data].sort(
+  const ordered = [...own].sort(
     (a, b) =>
       Number(b.enabled) - Number(a.enabled) ||
       (a.nextRunAt ?? Number.MAX_SAFE_INTEGER) - (b.nextRunAt ?? Number.MAX_SAFE_INTEGER),
@@ -368,6 +399,11 @@ export function ScheduleRows({ limit }: { readonly limit: number }) {
                     : ""
                   : " · paused"}
                 {failed ? " · last run failed" : ""}
+                {project ? null : (
+                  <Boundary name="project of a task">
+                    <TaskProject projectRef={schedule.projectRef} />
+                  </Boundary>
+                )}
               </span>
             </div>
             <Button disabled={busy} onClick={() => void start(schedule)}>

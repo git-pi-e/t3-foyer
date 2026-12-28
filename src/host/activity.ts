@@ -98,14 +98,19 @@ export function useToolCalls(thread: FoyerThreadRef): FoyerToolCalls {
   }, [rows, hasMoreHistory]);
 }
 
-/** Asks T3 for the steps of a folded turn, or without one for the page before the oldest loaded turn. */
+/** Asks T3 for the steps of a folded turn, for a part it left out, or without either for the page before the oldest loaded turn. */
 export function useLoadEarlier() {
   const load = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
-  return async (thread: FoyerThreadRef, anchor: string | null): Promise<boolean> => {
+  return async (thread: FoyerThreadRef, anchor: string | null, gap: string | null = null): Promise<boolean> => {
     const { environmentId, threadId } = refOf(thread);
     const result = await load({
       environmentId,
-      input: anchor === null ? { threadId } : { threadId, workAnchorId: anchor as Item["id"] },
+      input:
+        anchor !== null
+          ? { threadId, workAnchorId: anchor as Item["id"] }
+          : gap !== null
+            ? { threadId, gapSeamItemId: gap }
+            : { threadId },
     });
     return result._tag === "Success" && result.value._tag !== "error";
   };

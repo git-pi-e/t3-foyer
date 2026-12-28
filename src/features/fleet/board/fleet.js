@@ -45,6 +45,7 @@ import { drawWires, drawCards, cardAt, setLight } from "./lod.js";
 import { followTheme } from "../look";
 import { drawing, attachDrawing } from "./drawing.js";
 import { worktrees } from "./worktree.js";
+import { cardIcon } from "../icons";
 import { quickView } from "../quick-view";
 const isScreen = (type) => type === "browser" || type === "device";
 const paths = {
@@ -103,6 +104,7 @@ const paths = {
     '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/>',
 };
 const svg = (name) =>
+  cardIcon(name) ??
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   paths[name] +
   "</svg>";

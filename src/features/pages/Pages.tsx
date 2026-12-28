@@ -19,9 +19,12 @@ import { useVaultStep } from "./vault-step";
 
 function PageFrame({
   crumbs,
+  entry,
   children,
 }: {
   readonly crumbs: ReadonlyArray<string>;
+  /** The project that the page is about. */
+  readonly entry?: ProjectActivity;
   readonly children: ReactNode;
 }) {
   const { wallpaper } = useConfig();
@@ -32,11 +35,13 @@ function PageFrame({
         <p>{crumbs.join(" / ")}</p>
         <div className="fy-header-controls" data-room="full">
           {wallpaper.show === "home" ? null : <WallpaperSwitcher />}
-          <Boundary name="header decisions">
-            <DecisionsButton />
-          </Boundary>
+          {entry ? (
+            <Boundary name="header decisions">
+              <DecisionsButton entry={entry} />
+            </Boundary>
+          ) : null}
           <Boundary name="header loops">
-            <LoopsButton />
+            <LoopsButton entry={entry} />
           </Boundary>
         </div>
       </header>
@@ -188,7 +193,7 @@ function ProjectPage({ projectKey }: { readonly projectKey: string }) {
   const { project, threads } = entry;
   const category = config.categories.find(({ id }) => id === config.projects[project.key]?.category);
   return (
-    <PageFrame crumbs={[category?.label ?? "Projects", project.title]}>
+    <PageFrame crumbs={[category?.label ?? "Projects", project.title]} entry={entry}>
       <section className="fy-sheet">
         <header>
           <ProjectIcon project={project} size={24} />

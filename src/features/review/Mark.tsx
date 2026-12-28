@@ -7,7 +7,7 @@ import { useConfig } from "../../core/config";
 import { addMark, openFileOf, takesMarks } from "../../host/draft";
 import type { FoyerMark, FoyerRect } from "../../host/types";
 import type { ComposerProps } from "../../slots/props";
-import { Button, IconButton, toast } from "../../ui/kit";
+import { Button, Icon, toast } from "../../ui/kit";
 
 let marking = false;
 const listeners = new Set<() => void>();
@@ -61,7 +61,18 @@ export function startMark() {
 export function MarkButton() {
   const { features } = useConfig();
   if (!features.boxComments || !takesMarks()) return null;
-  return <IconButton label="Mark a place on a picture, PDF or page (⌘⌥X)" icon="mark" onClick={startMark} />;
+  return (
+    <button
+      type="button"
+      data-slot="button"
+      className="fy-button fy-button-pill fy-header-pill"
+      title="Mark a place on a picture, PDF or page (⌘⌥X)"
+      onClick={startMark}
+    >
+      <Icon name="mark" size={15} />
+      <span>Mark</span>
+    </button>
+  );
 }
 
 export function MarkHost() {

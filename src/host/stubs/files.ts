@@ -6,8 +6,10 @@ const nothing: Loaded<never> = {
   loading: false,
   refresh: () => {},
 };
+const noSearch = { ...nothing, cut: false };
 
 export const useLocalEnvironment = (): string | null => null;
 export const useFolder = (): Loaded<ReadonlyArray<FoyerEntry>> => nothing;
+export const useFileSearch = (): Loaded<ReadonlyArray<string>> & { readonly cut: boolean } => noSearch;
 export const useFile = (): Loaded<FoyerFile> => nothing;
 export const useWriteFile = () => async () => false;

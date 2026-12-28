@@ -64,6 +64,11 @@
   background: color-mix(in srgb, var(--fleet-bg) 40%, transparent);
 }
 
+/* This note follows the account cards directly and would touch the last one. */
+#t3-fleet .report p.coverage {
+  margin-top: 12px;
+}
+
 /* The chat inside a card comes in softly instead of popping up. */
 .fleet-chat > * {
   animation: fleet-arrive 200ms ease-out;
