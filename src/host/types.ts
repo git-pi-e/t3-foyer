@@ -3,6 +3,7 @@
 import type { ComponentType } from "react";
 
 import type { ToolCall } from "../core/activity";
+import type { TurnUsage } from "../core/usage";
 
 export type ThreadState =
   | "approval"
@@ -138,6 +139,61 @@ export interface FoyerTurn {
   }>;
   /** T3 sends only the first files of a very large turn, so this can be more than `files` holds. */
   readonly total: number;
+}
+
+/** How a save went. Nobody knows about `unknown`, because the answer never came. */
+export type FoyerSaved = "saved" | "changed" | "busy" | "refused" | "unknown";
+
+export interface FoyerUsage {
+  readonly turns: ReadonlyArray<TurnUsage>;
+  /** Tokens the next message sends along, or null when the agent does not say. */
+  readonly context: number | null;
+  readonly window: number | null;
+  readonly cacheEndsAt: number | null;
+  readonly cacheLifetime: number | null;
+  readonly working: boolean;
+  /** T3 has not sent every turn, so the sums are too low. */
+  readonly partial: boolean;
+}
+
+export interface FoyerSubagent extends FoyerThreadRef {
+  readonly name: string;
+  readonly startedAt: number;
+  /** Null while it works, and 0 when it ended at an unknown time. */
+  readonly endedAt: number | null;
+}
+
+/** One finished edit. Its text is fetched on its own. */
+export interface FoyerEdit {
+  readonly id: string;
+  readonly threadId: string;
+  readonly revision: string;
+  readonly at: number;
+  readonly paths: ReadonlyArray<string>;
+}
+
+export interface FoyerRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A place the user drew a box around, for the message being written. */
+export interface FoyerMark {
+  readonly title: string;
+  /** The file or address it came from. */
+  readonly source: string;
+  readonly comment: string;
+  /** Where the box is, in words. */
+  readonly place: string;
+  readonly rect: FoyerRect;
+  readonly picture: {
+    readonly dataUrl: string;
+    readonly width: number;
+    readonly height: number;
+    readonly cropRect: FoyerRect;
+  } | null;
 }
 
 export interface Loaded<T> {

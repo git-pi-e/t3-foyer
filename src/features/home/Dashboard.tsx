@@ -24,6 +24,7 @@ import { Boundary } from "../../kernel/slot";
 import { Button, Empty, Icon, IconButton, toast, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { useVaultStep } from "../pages/vault-step";
+import { dismissAsk, useAsks } from "../review/asks";
 import { AskBar } from "./AskBar";
 
 function Card({
@@ -69,7 +70,7 @@ function InboxCard() {
   const navigation = useNavigation();
   const now = useNow();
   const [all, setAll] = useState(false);
-  const items = inbox(threads, home.days, now);
+  const items = inbox(threads, home.days, now, useAsks(threads));
   const working = running(threads);
   const shown = all ? items : items.slice(0, home.inboxLimit);
   return (
@@ -85,7 +86,7 @@ function InboxCard() {
       aside={<span className="fy-good">Updated {clock(now)}</span>}
     >
       <ul className="fy-rows">
-        {shown.map(({ thread, severity, tag, detail, action }) => (
+        {shown.map(({ thread, severity, tag, detail, action, written }) => (
           <li key={thread.key}>
             <span className="fy-badge-icon" data-severity={severity}>
               <Icon name={STATE_ICON[severity]} size={14} />
@@ -100,6 +101,7 @@ function InboxCard() {
             <Button onClick={() => navigation.openThread(thread.environmentId, thread.id)}>
               {action}
             </Button>
+            {written ? <IconButton label="Not a question for me" icon="close" onClick={() => dismissAsk(thread)} /> : null}
           </li>
         ))}
       </ul>
@@ -194,7 +196,8 @@ function ResumeCard() {
   const { threads, projects, projectOf } = useWorkspace();
   const navigation = useNavigation();
   const now = useNow();
-  const done = readyToReview(threads).slice(0, 3);
+  // A thread that asks something is in the Inbox.
+  const done = readyToReview(threads, useAsks(threads)).slice(0, 3);
   const active = inCategory(projects, config, "").filter(({ lastAt }) => lastAt > 0);
   const shown = active.slice(0, Math.max(1, config.home.resumeLimit - done.length));
   return (

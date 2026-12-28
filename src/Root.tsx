@@ -6,6 +6,8 @@ import { openSettings, toggleFocus } from "./core/ui-state";
 import { toggleActivity } from "./features/activity/store";
 import { FleetHost, openFleet } from "./features/fleet/Fleet";
 import { PageOutlet } from "./features/pages/Pages";
+import { AskReader } from "./features/review/asks";
+import { MarkHost, startMark } from "./features/review/Mark";
 import { SettingsDialog } from "./features/settings/Settings";
 import { keepCopies, loadWallpapers, useThemeBackground } from "./features/wallpaper/store";
 import { useActiveWallpaper, useTone, WallpaperHost } from "./features/wallpaper/Wallpaper";
@@ -68,6 +70,7 @@ function Shortcuts() {
       KeyL: () => navigation.openView({ page: "vault", folder: "" }),
       KeyO: () => navigation.openView({ page: "loops" }),
       ...(features.headerActivity ? { KeyY: toggleActivity } : {}),
+      ...(features.boxComments ? { KeyX: startMark } : {}),
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const command = /Mac|iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
@@ -80,7 +83,7 @@ function Shortcuts() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [features.shortcuts, features.fleet, features.headerActivity, navigation]);
+  }, [features.shortcuts, features.fleet, features.headerActivity, features.boxComments, navigation]);
   return null;
 }
 
@@ -123,6 +126,12 @@ function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
       </Boundary>
       <Boundary name="fleet">
         <FleetHost />
+      </Boundary>
+      <Boundary name="written questions">
+        <AskReader />
+      </Boundary>
+      <Boundary name="mark a place">
+        <MarkHost />
       </Boundary>
       <Toasts />
     </>

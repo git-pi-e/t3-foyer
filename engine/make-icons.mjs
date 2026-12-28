@@ -80,6 +80,7 @@ const ICONS = {
   activity: "activity",
   history: "history",
   branch: "git-branch",
+  mark: "square-dashed-mouse-pointer",
 };
 
 const entry = require.resolve("lucide-react");

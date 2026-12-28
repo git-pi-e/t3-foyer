@@ -16,6 +16,8 @@ export type FeatureId =
   | "askBar"
   | "insight"
   | "composerModes"
+  | "answerNotes"
+  | "boxComments"
   | "composerGlass"
   | "composerAccent"
   | "wallpaper"
@@ -26,6 +28,10 @@ export type FeatureId =
   | "headerActivity"
   | "headerLoops"
   | "headerContext"
+  | "headerUsage"
+  | "clashWarnings"
+  | "writtenQuestions"
+  | "documentChanges"
   | "sidebarNav"
   | "sidebarCategories"
   | "sidebarProjects"
@@ -144,6 +150,8 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "askBar",
   "insight",
   "composerModes",
+  "answerNotes",
+  "boxComments",
   "composerGlass",
   "composerAccent",
   "wallpaper",
@@ -154,6 +162,10 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "headerActivity",
   "headerLoops",
   "headerContext",
+  "headerUsage",
+  "clashWarnings",
+  "writtenQuestions",
+  "documentChanges",
   "sidebarNav",
   "sidebarCategories",
   "sidebarProjects",
@@ -199,7 +211,10 @@ export const PRESETS: ReadonlyArray<{
       cardInbox: true,
       cardResume: true,
       composerModes: true,
+      answerNotes: true,
       headerDecisions: true,
+      headerUsage: true,
+      writtenQuestions: true,
       sidebarNav: true,
       sidebarStatus: true,
       openLoopsPage: true,

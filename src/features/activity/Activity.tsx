@@ -10,7 +10,7 @@ import { Boundary } from "../../kernel/slot";
 import { Empty, Icon, IconButton, Segmented, Switch } from "../../ui/kit";
 import { useLive } from "./live";
 import { answerShortcut, setPanel, usePanel, type ActivityTab } from "./store";
-import { LiveTree } from "./Tree";
+import { Folders } from "./Folders";
 import { Earlier, Git, Log, Touched, Turns } from "./views";
 
 const TABS: ReadonlyArray<{ readonly value: ActivityTab; readonly label: string }> = [
@@ -85,7 +85,7 @@ function Panel({
         {root === "" ? (
           <Empty>T3 doesn’t say which folder this thread works in.</Empty>
         ) : tab === "tree" ? (
-          <LiveTree
+          <Folders
             thread={`${thread.environmentId}:${thread.id}`}
             environmentId={thread.environmentId}
             root={root}

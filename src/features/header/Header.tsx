@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { inbox } from "../../core/model";
 import { toggleFocus, useUi } from "../../core/ui-state";
-import { knowsActivity } from "../../host/activity";
+import { knowsActivity, useWorktree } from "../../host/activity";
 import { ArtifactPage, useOpenArtifactFile } from "../../host/artifacts";
 import { useNavigation } from "../../host/navigation";
 import type { FoyerArtifact } from "../../host/types";
@@ -13,6 +13,10 @@ import type { HeaderProps } from "../../slots/props";
 import { Button, Icon, IconButton, Popover, useNow } from "../../ui/kit";
 import { ActivityControl } from "../activity/Activity";
 import { ScheduleRows } from "../home/Dashboard";
+import { useAsks } from "../review/asks";
+import { ClashWatch } from "../review/Clashes";
+import { MarkButton } from "../review/Mark";
+import { UsageButton } from "../review/Usage";
 import { WallpaperSwitcher } from "../wallpaper/Switcher";
 import { useOnHome } from "../wallpaper/Wallpaper";
 import { ArtifactRows, DecisionRows, EarlierArtifacts, ProjectContext, useThreadArtifacts } from "./panels";
@@ -58,9 +62,10 @@ function PanelButton({
 export function DecisionsButton() {
   const { features, home } = useConfig();
   const { threads } = useWorkspace();
+  const asks = useAsks(threads);
   const now = useNow();
   if (!features.headerDecisions) return null;
-  const count = inbox(threads, home.days, now).filter(({ severity }) => severity === "ask").length;
+  const count = inbox(threads, home.days, now, asks).filter(({ severity }) => severity === "ask").length;
   return (
     <PanelButton icon="decisions" label="Decisions" count={count}>
       {(close) => <DecisionRows onOpen={close} />}
@@ -106,22 +111,49 @@ export function FocusButton() {
   );
 }
 
-/** How much fits beside the breadcrumb: full labels, icons only, or no more than the activity button. */
-function useRoom(root: React.RefObject<HTMLElement | null>) {
-  const [room, setRoom] = useState<"full" | "icons" | "none">("full");
+type Room = "full" | "icons" | "few" | "none";
+
+/** T3's own buttons, and a title that can still be read. Home has only its project there. */
+const TAKEN = { home: 300, thread: 460 };
+
+/**
+ * How much fits beside the breadcrumb: full labels, icons, the icons that matter most, or no more than the activity button.
+ * It goes by what is there, hidden or not, so a button that comes and goes cannot make the others flicker.
+ */
+function roomFor(width: number, controls: HTMLElement, onHome: boolean): Room {
+  if (width < 660) return "none";
+  const pills = controls.querySelectorAll(".fy-header-pill, .fy-header-soon").length;
+  const others = controls.querySelectorAll(".fy-button:not(.fy-header-pill, .fy-switcher *, .fy-popover *)").length;
+  const left = width - TAKEN[onHome ? "home" : "thread"] - others * 40 - (controls.querySelector(".fy-switcher") ? 200 : 0);
+  return left >= pills * 106 ? "full" : left >= pills * 52 ? "icons" : "few";
+}
+
+function useRoom(root: React.RefObject<HTMLElement | null>, onHome: boolean) {
+  const [room, setRoom] = useState<Room>("full");
   const [narrow, setNarrow] = useState<boolean | null>(null);
   useEffect(() => {
-    const header = root.current?.closest("[data-chat-header]");
-    if (!header) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry?.contentRect.width ?? 0;
-      setRoom(width >= 1_020 ? "full" : width >= 660 ? "icons" : "none");
+    const controls = root.current;
+    const header = controls?.closest("[data-chat-header]");
+    if (!controls || !header) return;
+    let width = 0;
+    const settle = () => {
+      if (width === 0) return;
+      setRoom(roomFor(width, controls, onHome));
       // With the activity panel beside it, the chat would get narrower than a phone.
       setNarrow(width < 600);
+    };
+    const size = new ResizeObserver(([entry]) => {
+      width = entry?.contentRect.width ?? 0;
+      settle();
     });
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, [root]);
+    const parts = new MutationObserver(settle);
+    size.observe(header);
+    parts.observe(controls, { childList: true, subtree: true });
+    return () => {
+      size.disconnect();
+      parts.disconnect();
+    };
+  }, [root, onHome]);
   return { room, narrow };
 }
 
@@ -181,6 +213,13 @@ function ActivityButton({ chat, narrow }: { readonly chat: HeaderProps; readonly
   );
 }
 
+function Clashes({ chat }: { readonly chat: HeaderProps }) {
+  const { member } = useChatProject(chat);
+  const thread = { environmentId: chat.activeThreadEnvironmentId, id: chat.activeThreadId };
+  const root = useWorktree(thread) ?? member?.root ?? "";
+  return <ClashWatch thread={thread} root={root} />;
+}
+
 function ContextButton({ chat }: { readonly chat: HeaderProps }) {
   const { entry } = useChatProject(chat);
   return entry ? (
@@ -197,7 +236,7 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
   const { focus } = useUi();
   const onHome = useOnHome();
   const root = useRef<HTMLDivElement>(null);
-  const { room, narrow } = useRoom(root);
+  const { room, narrow } = useRoom(root, onHome);
   const full = room === "none";
   // A draft has no agent yet, so there is nothing to watch.
   const activity = features.headerActivity && props.isServerThread;
@@ -207,13 +246,26 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
       className="fy-header-controls"
       data-room={room}
       data-panel={props.rightPanelOpen}
-      hidden={full && !activity}
     >
       {/* Unmeasured, it could open wide for a moment and then stay in the way of a narrow chat. */}
       {activity && narrow !== null ? (
         <Boundary name="header activity">
           <ActivityButton chat={props} narrow={narrow} />
         </Boundary>
+      ) : null}
+      {/* Both belong to one thread, so another one starts them afresh. */}
+      {props.isServerThread ? (
+        <Fragment key={`${props.activeThreadEnvironmentId}:${props.activeThreadId}`}>
+          {/* A warning has to come in a narrow window as well, and one of its links makes this one narrow. */}
+          <Boundary name="header same file">
+            <Clashes chat={props} />
+          </Boundary>
+          {full ? null : (
+            <Boundary name="header usage">
+              <UsageButton thread={{ environmentId: props.activeThreadEnvironmentId, id: props.activeThreadId }} />
+            </Boundary>
+          )}
+        </Fragment>
       ) : null}
       {onHome && !full ? <FocusButton /> : null}
       {full || (focus && onHome) ? null : (
@@ -234,6 +286,9 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
           ) : null}
           <Boundary name="header loops">
             <LoopsButton />
+          </Boundary>
+          <Boundary name="header mark">
+            <MarkButton />
           </Boundary>
           {features.headerContext ? (
             <Boundary name="header context">

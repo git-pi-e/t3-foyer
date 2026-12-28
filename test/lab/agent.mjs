@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // A scripted agent that speaks ACP over stdio, so the test lab uses no real model.
-// The prompt decides what it does: approve, fail, slow, edit, tools, shell, page, many, or a plain reply.
+// A word in brackets in the prompt decides what it does. `prompt` below has them all, and anything else gets a plain reply.
 import * as CP from "node:child_process";
 import * as FS from "node:fs";
 import * as Path from "node:path";
 import * as Readline from "node:readline";
+import * as Zlib from "node:zlib";
 
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -132,9 +133,61 @@ async function useShell(sessionId, folder) {
   await shell(sessionId, `/bin/zsh -lc 'git -C ${folder} commit -m "a private message"'`);
 }
 
+/** Replaces text in a file and reports it the way Claude reports an edit. */
+async function editFile(sessionId, folder, name, change, pause = PAUSE) {
+  const file = Path.join(folder, name);
+  const oldText = FS.existsSync(file) ? FS.readFileSync(file, "utf8") : null;
+  const newText = change(oldText ?? "");
+  FS.writeFileSync(file, newText);
+  const content = [{ type: "diff", path: file, oldText, newText }];
+  await tool(sessionId, { title: `Edit ${name}`, kind: "edit", locations: [{ path: file }], content }, { pause });
+}
+
+/** Asks in a question card, which takes typed text as well. With `several`, more than one answer counts. */
+async function askQuestion(sessionId, several) {
+  const papers = ["Cotton", "Bamboo", "Hemp"];
+  const answer = await ask("elicitation/create", {
+    sessionId,
+    mode: "form",
+    message: "Which paper should the shop print on?",
+    requestedSchema: {
+      type: "object",
+      properties: {
+        paper: several
+          ? { type: "array", title: "Paper", description: "Which papers should the shop print on?", items: { type: "string", enum: papers } }
+          : { type: "string", title: "Paper", description: "Which paper should the shop print on?", enum: papers },
+        paper_other: { type: "string", title: "Other" },
+      },
+    },
+  });
+  if (process.env.LAB_LOG) FS.appendFileSync(process.env.LAB_LOG, `${JSON.stringify(`ANSWER ${JSON.stringify(answer)}`)}\n`);
+}
+
+/** Two halves in plain colours, so a test can tell which part of the picture was cut out. */
+function floorPlan() {
+  const [width, height] = [400, 240];
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      rows.set(x < width / 2 ? [30, 90, 200] : [240, 180, 40], y * (width * 3 + 1) + 1 + x * 3);
+    }
+  }
+  const chunk = (name, data) => {
+    const body = Buffer.concat([Buffer.from(name), data]);
+    const ends = [Buffer.alloc(4), Buffer.alloc(4)];
+    ends[0].writeUInt32BE(data.length);
+    ends[1].writeUInt32BE(Zlib.crc32(body));
+    return Buffer.concat([ends[0], body, ends[1]]);
+  };
+  const head = Buffer.from([0, 0, width >> 8, width & 255, 0, 0, height >> 8, height & 255, 8, 2, 0, 0, 0]);
+  const start = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([start, chunk("IHDR", head), chunk("IDAT", Zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+
 async function prompt({ sessionId, prompt: blocks }) {
   const text = blocks.map((block) => block.text ?? "").join("\n");
-  if (process.env.LAB_LOG) FS.appendFileSync(process.env.LAB_LOG, `${JSON.stringify(text)}\n`);
+  const pictures = blocks.filter((block) => block.type === "image").map((block) => `PICTURE data:${block.mimeType};base64,${block.data}`);
+  if (process.env.LAB_LOG) FS.appendFileSync(process.env.LAB_LOG, [text, ...pictures].map((line) => `${JSON.stringify(line)}\n`).join(""));
   cancelled.delete(sessionId);
   if (/\[fail\]/.test(text)) throw new Error("The build server refused the connection.");
   if (/\[approve\]/.test(text)) {
@@ -183,14 +236,48 @@ async function prompt({ sessionId, prompt: blocks }) {
       content: [{ type: "diff", path, oldText: null, newText: "# Gallery guide\n" }],
     });
   }
+  if (/\[ask\]|\[several\]/.test(text)) await askQuestion(sessionId, /\[several\]/.test(text));
+  if (/\[leaflet\]/.test(text)) {
+    const filler = Array.from({ length: 60 }, (_, row) => `Stop ${row + 1} has a bench.\n`).join("\n");
+    FS.writeFileSync(Path.join(folder, "leaflet.md"), `# Leaflet\n\nOpen Monday to Friday.\n\n${filler}\nBring a hat.\n`);
+    await editFile(sessionId, folder, "leaflet.md", (old) => old.replace("Open Monday to Friday.", "Open **Thursday** to Sunday."));
+    await editFile(sessionId, folder, "leaflet.md", (old) => old.replace("Bring a hat.", "Bring a hat and water."));
+  }
+  if (/\[elsewhere\]/.test(text)) {
+    // A repository beside the project, and a plain folder.
+    const other = Path.join(folder, "..", "poster-shop");
+    const loose = Path.join(folder, "..", "scraps", "today");
+    for (const made of [`${other}/.git`, `${other}/designs/spring`, loose]) FS.mkdirSync(made, { recursive: true });
+    FS.writeFileSync(Path.join(other, ".git/HEAD"), "ref: refs/heads/main\n");
+    FS.writeFileSync(Path.join(other, "README.md"), "# Poster shop\n");
+    await shell(sessionId, `cd ${other} && cat README.md && git status`);
+    await editFile(sessionId, other, "designs/spring/poster.md", () => "# Spring poster\n");
+    await editFile(sessionId, loose, "idea.md", () => "# An idea\n");
+  }
+  if (/\[team\]/.test(text)) {
+    for (const half of ["first", "second"]) {
+      await callT3(sessionId, "delegate_task", { title: `The ${half} half`, task: `[half ${half}] Write the ${half} half of the programme` });
+    }
+  }
+  const half = /\[half (\w+)\]/.exec(text)?.[1];
+  if (half) {
+    if (half === "second") await sleep(1_500);
+    await editFile(sessionId, folder, "programme.md", (old) => `${old}The ${half} half.\n`);
+  }
+  if (/\[picture\]/.test(text)) {
+    FS.writeFileSync(Path.join(folder, "floor.png"), floorPlan());
+    say(sessionId, "![Floor plan](floor.png)\n\n");
+  }
   say(sessionId, `Done. I read ${text.length} characters and checked the project.`);
-  return { stopReason: "end_turn" };
+  if (/\[written\]/.test(text)) say(sessionId, "\n\nShould the short route be blue or green?");
+  // The counts of one turn, as an agent reports them.
+  return { stopReason: "end_turn", usage: { totalTokens: 48_600, inputTokens: 48_000, cachedReadTokens: 41_000, outputTokens: 600 } };
 }
 
 const handlers = {
   initialize: () => ({
     protocolVersion: 1,
-    agentCapabilities: { loadSession: false },
+    agentCapabilities: { loadSession: false, promptCapabilities: { image: true } },
     agentInfo: { name: "lab-agent", version: "1.0.0" },
     authMethods: [],
   }),

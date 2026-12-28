@@ -5,6 +5,7 @@ import * as FS from "node:fs";
 import * as Path from "node:path";
 
 import { labFolder, mine, openLab, openThread, shoot } from "./browser.mjs";
+import { startThread } from "./cli.mjs";
 
 const folder = Path.join(labFolder, "t3/userdata/themes");
 const own = FS.existsSync(folder)
@@ -91,6 +92,22 @@ const TREE = {
   "lit file name": ".fy-activity [data-path][data-lit] > span",
   "lit tag": ".fy-activity [data-lit] .fy-act",
 };
+const CHANGES = {
+  "change title": ".fy-changes header strong",
+  "change time": ".fy-changes header span",
+  "old text": ".fy-changes del",
+  "new text": ".fy-changes ins",
+  "change button": ".fy-changes .fy-button",
+};
+const USAGE = {
+  "panel text": ".fy-usage > p",
+  "table head": ".fy-usage th",
+  "table cell": ".fy-usage td",
+  "total name": ".fy-usage dt",
+  total: ".fy-usage dd",
+};
+const NOTE = { "note button": ".fy-note .fy-button" };
+const BOX = { "box button": ".fy-mark-note .fy-button" };
 // Icons and large text need less contrast than small text.
 const EASIER = new Set([...LARGE, "T3's header icons"]);
 
@@ -245,6 +262,40 @@ const openActivity = (tab) => async (page) => {
   });
 };
 
+const started = new Set();
+/** Opens a thread of the kind a part needs. One serves every theme. */
+const openOwn = async (page, title, message) => {
+  if (!started.has(title)) startThread("gallery-guide", title, message);
+  started.add(title);
+  await openThread(page, title);
+};
+const openChanges = async (page) => {
+  await openOwn(page, "Print the leaflet", "[leaflet] Update the leaflet");
+  await page.locator(".fy-header-pill[title=Activity]").click();
+  await page.locator(".fy-activity .fy-segmented button", { hasText: "Log" }).click();
+  await page.locator(".fy-activity li button", { hasText: "leaflet.md" }).first().click();
+  await page.locator(".fy-changes ins").waitFor();
+};
+const openUsage = async (page) => {
+  await openThread(page, "Packing list");
+  await page.locator('.fy-header-pill[title="Cache and tokens"]').click();
+  await page.locator(".fy-usage td").first().waitFor();
+};
+const openNote = async (page) => {
+  await openOwn(page, "Pick a paper", "[ask] Pick a paper");
+  await page.locator(".fy-note .fy-button").waitFor();
+};
+const openBox = async (page) => {
+  await openThread(page, "Packing list");
+  await page.keyboard.press("ControlOrMeta+Alt+KeyX");
+  await page.locator(".fy-mark-hint").waitFor();
+  await page.mouse.move(700, 300);
+  await page.mouse.down();
+  await page.mouse.move(900, 420, { steps: 4 });
+  await page.mouse.up();
+  await page.getByLabel("What should change here?").fill("Make it blue");
+};
+
 /** A part that covers its own ground, so the wallpaper plays no part. */
 async function partText(theme, appearance, part, selectors, prepare) {
   // Wide enough that neither of Fleet's panels, nor its shadow, lies over a card.
@@ -255,6 +306,7 @@ async function partText(theme, appearance, part, selectors, prepare) {
       "t3code:theme-appearance-mode": appearance,
       "fleet.canvas.v1": "{}",
       "foyer:activity:v1": "{}",
+      "t3code.renderMarkdown": "true",
     },
   });
   let lowest;
@@ -325,6 +377,13 @@ for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.in
   const part = process.env.LAB_ONLY;
   const measured = (name, selectors, prepare) =>
     twice(`${theme} ${appearance}, ${name}`, () => partText(theme, appearance, name, selectors, prepare));
+  if (!["fleet", "activity"].includes(part)) {
+    await measured("document changes", CHANGES, openChanges);
+    await measured("cache and tokens", USAGE, openUsage);
+    await measured("question note", NOTE, openNote);
+    await measured("box note", BOX, openBox);
+  }
+  if (part === "work") continue;
   if (part !== "fleet") {
     await measured("activity log", ACTIVITY, openActivity("Log"));
     await measured("activity files", TREE, openActivity("Files"));

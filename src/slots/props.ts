@@ -45,5 +45,49 @@ export interface ComposerProps {
   readonly pendingUserInputs: ReadonlyArray<unknown>;
   readonly onSend: (...args: never[]) => void;
   readonly promptRef: { current: string };
+  /** A thread, or the id of a draft that is no thread yet. */
+  readonly composerDraftTarget: string | { readonly environmentId: string; readonly threadId: string };
+  readonly onChangeActivePendingUserInputCustomAnswer: (
+    questionId: string,
+    value: string,
+    cursor: number,
+    expandedCursor: number,
+    besideMention: boolean,
+  ) => void;
   readonly routeThreadRef: { readonly environmentId: string; readonly threadId: string };
+}
+
+export interface QuestionProps {
+  readonly pendingUserInputs: ReadonlyArray<{
+    readonly requestId: string;
+    readonly questions: ReadonlyArray<{
+      readonly id: string;
+      readonly multiSelect?: boolean | undefined;
+      readonly allowCustomAnswer?: boolean | undefined;
+      readonly required?: boolean | undefined;
+      readonly minSelections?: number | undefined;
+      readonly options: ReadonlyArray<{ readonly label: string; readonly value?: string | undefined }>;
+    }>;
+  }>;
+  readonly threadRef: { readonly environmentId: string; readonly threadId: string };
+  readonly disabled?: boolean | undefined;
+  readonly answers: Readonly<
+    Record<
+      string,
+      { readonly selectedOptionValues?: ReadonlyArray<string> | undefined; readonly customAnswer?: string | undefined }
+    >
+  >;
+  readonly questionIndex: number;
+  readonly onToggleOption: (questionId: string, optionValue: string) => boolean;
+  readonly onAdvance: () => void;
+}
+
+export interface DocumentProps {
+  readonly text: string;
+  readonly loading?: boolean | undefined;
+  /** T3 only gives this for a file it can save. */
+  readonly onTaskListChange?: unknown;
+  readonly cwd: string;
+  readonly relativePath: string;
+  readonly threadRef: { readonly environmentId: string; readonly threadId: string };
 }

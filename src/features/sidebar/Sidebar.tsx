@@ -15,6 +15,7 @@ import type { SidebarTopProps } from "../../slots/props";
 import { Empty, Icon, IconButton, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { fleetFits, openFleet } from "../fleet/Fleet";
+import { useAsks } from "../review/asks";
 import { useOnHome } from "../wallpaper/Wallpaper";
 
 function isCurrent(item: NavItem, view: FoyerView | null, onHome: boolean, path: string): boolean {
@@ -282,7 +283,7 @@ function StatusButton() {
   const { threads } = useWorkspace();
   const navigation = useNavigation();
   const now = useNow();
-  const issues = inbox(threads, home.days, now).length;
+  const issues = inbox(threads, home.days, now, useAsks(threads)).length;
   const working = running(threads).length;
   return (
     <button

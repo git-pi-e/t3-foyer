@@ -10,8 +10,9 @@ import { useFile, useFolder, useLocalEnvironment } from "../../host/files";
 import { Markdown } from "../../host/markdown";
 import { useNavigation } from "../../host/navigation";
 import type { FoyerArtifact, FoyerEntry, FoyerThreadRef } from "../../host/types";
-import { Button, Dialog, Empty, Icon, useNow } from "../../ui/kit";
+import { Button, Dialog, Empty, Icon, IconButton, useNow } from "../../ui/kit";
 import { Earlier } from "../activity/views";
+import { dismissAsk, useAsks } from "../review/asks";
 
 /** Everything waiting for an answer, across all projects. */
 export function DecisionRows({ onOpen }: { readonly onOpen?: () => void }) {
@@ -19,11 +20,12 @@ export function DecisionRows({ onOpen }: { readonly onOpen?: () => void }) {
   const { threads, projectOf } = useWorkspace();
   const navigation = useNavigation();
   const now = useNow();
-  const asks = inbox(threads, home.days, now).filter(({ severity }) => severity === "ask");
+  const written = useAsks(threads);
+  const asks = inbox(threads, home.days, now, written).filter(({ severity }) => severity === "ask");
   if (asks.length === 0) return <Empty>No approvals, questions or plans are waiting.</Empty>;
   return (
     <ul className="fy-rows">
-      {asks.map(({ thread, tag, detail, action }) => (
+      {asks.map(({ thread, tag, detail, action, written: guessed }) => (
         <li key={thread.key}>
           <div className="fy-row-text">
             <strong>{thread.title}</strong>
@@ -42,6 +44,7 @@ export function DecisionRows({ onOpen }: { readonly onOpen?: () => void }) {
           >
             {action}
           </Button>
+          {guessed ? <IconButton label="Not a question for me" icon="close" onClick={() => dismissAsk(thread)} /> : null}
         </li>
       ))}
     </ul>

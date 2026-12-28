@@ -75,7 +75,8 @@
   flex: none;
 }
 
-[hidden].fy-header-controls {
+.fy-header-controls:empty,
+.fy-header-soon {
   display: none;
 }
 
@@ -477,8 +478,9 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
 .fy-toasts {
   position: fixed;
   z-index: 200;
+  /* The bottom corner belongs to the send button. */
+  top: 3.75rem;
   right: 1rem;
-  bottom: 1rem;
   display: grid;
   gap: 0.5rem;
   max-width: 24rem;
@@ -802,7 +804,9 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   text-align: center;
 }
 
-.fy-header-controls:is([data-room="icons"], [data-room="none"]) .fy-header-pill > span {
+.fy-header-controls:is([data-room="icons"], [data-room="few"], [data-room="none"]) .fy-header-pill > span,
+.fy-header-controls[data-room="few"]
+  .fy-popover-anchor:has(> .fy-header-pill:is([title="Artifacts"], [title="Loops"], [title="Context"])) {
   display: none;
 }
 
@@ -1853,6 +1857,267 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   width: 0.9rem;
 }
 
+/* Agents' work: notes on answers, cache and tokens, same file, marks, and changes in documents */
+
+/* These sit on T3's own surfaces, so they take the theme's plain text colours. */
+.fy-note {
+  --fy-fg: var(--foreground, #18181b);
+  --fy-muted: var(--muted-foreground, #71717a);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem 0.5rem;
+}
+
+/* A folded question folds its note away as well. */
+:has(> [data-pending-user-input-toggle="collapsed"]) + .fy-note {
+  display: none;
+}
+
+.fy-note input {
+  flex: 1;
+  min-width: 0;
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--input, var(--fy-line));
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.875rem;
+}
+
+.fy-note input::placeholder {
+  color: var(--fy-muted);
+}
+
+.fy-note .fy-button-quiet {
+  color: var(--fy-fg);
+  font-size: 0.8125rem;
+}
+
+.fy-header-pill[data-cache="soon"] .fy-icon {
+  color: var(--fy-warn);
+}
+
+.fy-header-pill[data-cache="cold"] .fy-icon {
+  opacity: 0.55;
+}
+
+.fy-header-pill.fy-clash .fy-icon {
+  color: var(--fy-warn);
+}
+
+.fy-usage > p {
+  color: var(--fy-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.fy-usage table {
+  width: 100%;
+  margin-block: 0.7rem;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fy-usage :is(th, td) {
+  padding: 0.3rem 0 0.3rem 0.6rem;
+  border-bottom: 1px solid var(--fy-line);
+  font-weight: 450;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.fy-usage :is(th, td):first-child {
+  max-width: 9rem;
+  padding-inline-start: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+}
+
+.fy-usage thead th {
+  color: var(--fy-muted);
+}
+
+.fy-usage dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.15rem;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fy-usage dt {
+  color: var(--fy-muted);
+}
+
+.fy-usage dl > div:last-child {
+  font-weight: 620;
+}
+
+.fy-mark {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--fy-safe-pop-fg, var(--popover-foreground, #18181b));
+}
+
+.fy-mark::backdrop {
+  background: transparent;
+}
+
+.fy-mark-surface {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* The shade lies around the box, so what is marked stays as it is. */
+.fy-mark-box {
+  position: absolute;
+  border-radius: 0.3rem;
+  outline: 2px solid var(--fy-primary);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 34%);
+  pointer-events: none;
+}
+
+.fy-mark-hint,
+.fy-mark-note {
+  position: absolute;
+  border: 1px solid var(--border, transparent);
+  background: var(--popover, white);
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 38%);
+  font-size: 0.875rem;
+}
+
+.fy-mark-hint {
+  top: 1rem;
+  left: 50%;
+  padding: 0.45rem 0.6rem 0.45rem 0.9rem;
+  border-radius: 999px;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.fy-mark-hint kbd {
+  margin-inline-start: 0.4rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border, currentcolor);
+  border-radius: 0.35rem;
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.fy-mark-note {
+  display: grid;
+  gap: 0.5rem;
+  width: min(22.5rem, calc(100vw - 1.5rem));
+  padding: 0.6rem;
+  border-radius: min(var(--fy-radius), 1rem);
+}
+
+.fy-mark-note textarea {
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  resize: none;
+}
+
+.fy-mark-note textarea::placeholder {
+  color: var(--fy-safe-pop-muted, var(--muted-foreground, #71717a));
+}
+
+.fy-mark-note .fy-actions {
+  justify-content: flex-end;
+}
+
+.fy-changes {
+  --fy-fg: var(--foreground, #18181b);
+  --fy-muted: var(--muted-foreground, #71717a);
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin: 0.6rem 0.75rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--fy-line);
+  border-radius: min(var(--fy-radius), 0.9rem);
+  background: var(--card, transparent);
+  font-size: 0.8125rem;
+}
+
+.fy-changes > :is(header, footer) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fy-changes > header > strong {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-changes > header > span {
+  color: var(--fy-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fy-changes > header .fy-button {
+  min-height: 1.6rem;
+}
+
+.fy-changes-text {
+  display: grid;
+  gap: 0.25rem;
+  max-height: 9.5rem;
+  overflow: auto;
+}
+
+.fy-changes-text > * {
+  padding: 0.3rem 0.5rem;
+  border-inline-start: 2px solid;
+  border-radius: 0.3rem;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  white-space: pre-wrap;
+}
+
+.fy-changes-text > del {
+  border-color: var(--fy-bad);
+  background: color-mix(in oklab, var(--fy-bad) 10%, transparent);
+}
+
+.fy-changes-text > ins {
+  border-color: var(--fy-good);
+  background: color-mix(in oklab, var(--fy-good) 12%, transparent);
+}
+
+::highlight(foyer-change) {
+  background-color: color-mix(in oklab, var(--success, #10b981) 24%, transparent);
+}
+
 /* Live activity */
 
 .fy-activity {
@@ -1921,6 +2186,32 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-activity .fy-tree {
   padding: 0;
+}
+
+.fy-act-folder + .fy-act-folder {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--fy-line);
+}
+
+.fy-act-folder > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.15rem 0.5rem 0.3rem;
+  font-size: 0.8125rem;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.fy-act-folder > h3 > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+  font-weight: 450;
+  text-overflow: ellipsis;
 }
 
 .fy-activity .fy-tree .fy-tree {

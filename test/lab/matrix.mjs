@@ -33,6 +33,7 @@ const PARTS = {
   artifacts: [".fy-header-pill[title=Artifacts]", "header threads projects artifacts"],
   loops: [".fy-header-pill[title=Loops]", "header navigation"],
   context: [".fy-header-pill[title=Context]", "header threads projects"],
+  "box button": ["[data-chat-header] [aria-label^='Mark a place']", "header draft"],
   modes: [".fy-modes", "composerBar"],
   "Fleet item": ['.fy-nav-item:has-text("Fleet")', "sidebarTop navigation fleet"],
 };
@@ -170,7 +171,7 @@ async function runCase(name, faults, index) {
       const health = await page.getByRole("tabpanel").textContent();
       for (const [id, mode] of Object.entries(faults)) {
         // A part that nothing on this screen uses has no crash to report yet.
-        if (mode === "throw" && !["files", "markdown", "repository"].includes(id) && !(Object.keys(faults).length > 1)) {
+        if (mode === "throw" && !["files", "markdown", "repository", "edits"].includes(id) && !(Object.keys(faults).length > 1)) {
           assert.ok(health.includes(`T3 Code changed ${id}`), "Health does not name the crash");
         }
       }

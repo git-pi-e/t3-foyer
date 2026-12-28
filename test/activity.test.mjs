@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { actsOf, allActs, foldersOf, newActs, touchedFiles, within } from "../src/core/activity.ts";
+import { actsOf, allActs, foldersOf, foldersOutside, newActs, placeIn, touchedFiles, within } from "../src/core/activity.ts";
 
 const ROOT = "/work/app";
 const call = (fields) => ({ id: "call", run: "run", at: 1, command: null, files: [], ...fields });
@@ -46,7 +46,7 @@ test("Windows paths keep their backslashes", () => {
 test("after a cd, only full paths are trusted until the shell is back", () => {
   const commands = [
     "cat a.txt",
-    "cd packages/web && npm test",
+    "cd packages/web; npm test",
     "cat a.txt",
     "git status",
     `cat ${ROOT}/b.txt`,
@@ -60,8 +60,12 @@ test("after a cd, only full paths are trusted until the shell is back", () => {
 
 test("a command that could mean two things shows nothing", () => {
   for (const command of [
-    "cat a.txt && rm b.txt",
+    "cat a.txt || rm b.txt",
     "cat a.txt; rm b.txt",
+    "cat a.txt && rm b.txt &",
+    "(cd web && cat a.txt)",
+    'echo "$(cd web && cat a.txt)"',
+    "cat a.txt && cat <<EOF\nx && rm b.txt\nEOF",
     "cat a.txt | sh",
     "cat a.txt\nrm b.txt",
     "cat < a.txt",
@@ -89,11 +93,49 @@ test("a command that could mean two things shows nothing", () => {
   }
 });
 
-test("only paths inside the project are shown", () => {
-  assert.deepEqual(run("cat ../secret.txt"), []);
-  assert.deepEqual(run("cat /etc/hosts"), []);
+test("each command of a joined line counts, in the folder it ran in", () => {
+  assert.deepEqual(run("cat a.txt && rm b.txt"), ["read? a.txt", "delete? b.txt"]);
+  assert.deepEqual(run("cd web && cat a.txt && git add . && git commit -m 'x && y'"), ["read? web/a.txt", "git add web", "git commit web"]);
+  assert.deepEqual(run("cd /work/two && git status && cat src/a.ts"), ["git status /work/two", "read? /work/two/src/a.ts"]);
+  assert.deepEqual(run(`cd /work/two && cd ${ROOT}/web && cat a.txt`), ["read? web/a.txt"]);
+  assert.deepEqual(run("npm test 2>&1 && cat a.txt # done && rm b.txt"), ["read? a.txt"]);
+  assert.deepEqual(run('/bin/zsh -lc "cd web && cat a.txt"'), ["read? web/a.txt"]);
+  // One line reads as one command, also with signs that would join or group others.
+  assert.deepEqual(run("git log @{u}..HEAD"), ["git log ."]);
+  assert.deepEqual(run("git fetch && git stash pop stash@{0}"), ["git fetch .", "git stash ."]);
+  assert.deepEqual(run("cat a.txt\n"), ["read? a.txt"]);
+  assert.deepEqual(run("{ cat a.txt && rm b.txt; }"), []);
+  // The line starts where the shell was before it.
+  const lines = ["cd web && cat a.txt", "cat b.txt", `cd ${ROOT} && cat c.txt`, "cat d.txt"];
+  const calls = lines.map((command, index) => call({ id: `line-${index}`, command }));
+  assert.deepEqual(short(allActs(calls, ROOT)), ["read? web/a.txt", "read? c.txt", "read? d.txt"]);
+  // Nobody can say where these went, so only a full path still counts.
+  for (const move of ['cd "$DIR"', "cd -", "cd", "pushd web", "Set-Location web", ". ./env.sh"]) {
+    assert.deepEqual(run(`${move} && cat a.txt && cat ${ROOT}/b.txt`), ["read? b.txt"], move);
+  }
+});
+
+test("a file outside the project keeps its full path", () => {
+  assert.deepEqual(run("cat ../secret.txt"), ["read? /work/secret.txt"]);
+  assert.deepEqual(run("cat /etc/hosts"), ["read? /etc/hosts"]);
   assert.deepEqual(run("cat ~/.ssh/config"), []);
-  assert.deepEqual(run("cat /work/app-two/a.txt"), []);
+  assert.deepEqual(run("cat /work/app-two/a.txt"), ["read? /work/app-two/a.txt"]);
+  assert.equal(placeIn(ROOT, "../../../a.txt"), null);
+  assert.equal(placeIn(ROOT, "/"), null);
+  assert.equal(placeIn(ROOT, "/private/tmp/x/a.txt"), "/tmp/x/a.txt");
+  assert.equal(placeIn("C:\\work\\app", "C:\\work\\other\\a.ts"), "C:/work/other/a.ts");
+  const acts = actsOf(
+    call({
+      files: [
+        { operation: "edit", path: "/work/two/src/a.ts" },
+        { operation: "read", path: "/work/three/a.ts" },
+        { operation: "edit", path: "b.ts" },
+        { operation: "write", path: "/work/two/src/c.ts" },
+      ],
+    }),
+    ROOT,
+  );
+  assert.deepEqual(foldersOutside(acts), ["/work/two/src"]);
   assert.equal(within(ROOT, "src/../a.txt"), "a.txt");
   assert.equal(within(ROOT, "src/../../a.txt"), null);
   assert.equal(within("/tmp/lab", "/private/tmp/lab/a.txt"), "a.txt");
@@ -108,11 +150,11 @@ test("Git commands show their name and folder, and never their arguments", () =>
   assert.deepEqual(run("git commit -m 'one; two & three (four)'"), ["git commit ."]);
   assert.deepEqual(run("git -C a -C b --no-pager -c color.ui=never log"), ["git log a/b"]);
   assert.deepEqual(run(`git -C${ROOT}/a diff`), ["git diff a"]);
-  assert.deepEqual(run("git -C ../outside status"), []);
+  assert.deepEqual(run("git -C ../outside status"), ["git status /work/outside"]);
   assert.deepEqual(run("git deploy"), []);
   assert.deepEqual(run("git --version"), []);
   assert.deepEqual(run("git diff > a.patch"), []);
-  assert.deepEqual(run("git add . && git commit -m x"), []);
+  assert.deepEqual(run("git add . && git commit -m x"), ["git add .", "git commit ."]);
 });
 
 test("file changes keep the operation the agent named", () => {
@@ -125,7 +167,7 @@ test("file changes keep the operation the agent named", () => {
       { operation: "", path: "e.ts" },
       { operation: "update", path: "/elsewhere/f.ts" },
     ),
-    ["create a.ts", "edit b.ts", "delete c.ts", "read d.ts", "write e.ts"],
+    ["create a.ts", "edit b.ts", "delete c.ts", "read d.ts", "write e.ts", "edit /elsewhere/f.ts"],
   );
   assert.deepEqual(change({ operation: "update", path: "new.ts", from: "old.ts" }), [
     "delete old.ts",

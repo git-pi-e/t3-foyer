@@ -59,6 +59,18 @@ export const SLOTS = [
     export: "ThreadVisitWatermark",
     label: "Read marks",
   },
+  {
+    id: "questions",
+    module: "components/chat/ComposerPendingUserInputPanel",
+    export: "ComposerPendingUserInputPanel",
+    label: "Question card",
+  },
+  {
+    id: "document",
+    module: "components/files/ChunkedMarkdown",
+    export: "ChunkedMarkdown",
+    label: "Markdown files",
+  },
 ];
 
 /**
@@ -79,6 +91,11 @@ export const CAPABILITIES = [
   { id: "artifacts", label: "Thread artifacts" },
   { id: "activity", label: "Live activity" },
   { id: "repository", label: "Git check for Compare" },
+  { id: "usage", label: "Cache and tokens" },
+  { id: "replies", label: "Text of the last reply" },
+  { id: "family", label: "Subagents of a thread" },
+  { id: "edits", label: "Recorded edits" },
+  { id: "draft", label: "Pictures and notes in a message" },
   { id: "fleet", label: "Fleet canvas" },
   { id: "fleetActions", label: "New sessions in Fleet" },
   { id: "fleetChat", label: "Chats in Fleet" },

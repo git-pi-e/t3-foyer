@@ -12,6 +12,7 @@ import { Button, Empty, Icon, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { DecisionsButton, LoopsButton } from "../header/Header";
 import { FilePreview, ProjectContext } from "../header/panels";
+import { useAsks } from "../review/asks";
 import { WallpaperSwitcher } from "../wallpaper/Switcher";
 import { PageWallpaper } from "../wallpaper/Wallpaper";
 import { useVaultStep } from "./vault-step";
@@ -284,7 +285,8 @@ function LoopsPage() {
   const { home } = useConfig();
   const { threads } = useWorkspace();
   const now = useNow();
-  const items = inbox(threads, home.days, now);
+  const written = useAsks(threads);
+  const items = inbox(threads, home.days, now, written);
   const detail = new Map(items.map((item) => [item.thread.key, item.detail]));
   const asks = items.filter(({ severity }) => severity === "ask").map(({ thread }) => thread);
   const broken = items.filter(({ severity }) => severity !== "ask").map(({ thread }) => thread);
@@ -305,7 +307,7 @@ function LoopsPage() {
         />
         <LoopGroup
           title="Ready to review"
-          threads={readyToReview(threads)}
+          threads={readyToReview(threads, written)}
           empty="You have read every finished thread."
           detail={({ updatedAt }) => `Finished ${when(updatedAt, now)}`}
         />

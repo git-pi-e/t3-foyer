@@ -2,6 +2,11 @@
 import type * as Activity from "../activity";
 import type * as Appearance from "../appearance";
 import type * as Artifacts from "../artifacts";
+import type * as Draft from "../draft";
+import type * as Edits from "../edits";
+import type * as Family from "../family";
+import type * as Replies from "../replies";
+import type * as Usage from "../usage";
 import type * as Files from "../files";
 import type * as Fleet from "../fleet";
 import type * as FleetActions from "../fleetActions";
@@ -23,6 +28,11 @@ import type * as Threads from "../threads";
 import * as activity from "../stubs/activity";
 import * as appearance from "../stubs/appearance";
 import * as artifacts from "../stubs/artifacts";
+import * as draft from "../stubs/draft";
+import * as edits from "../stubs/edits";
+import * as family from "../stubs/family";
+import * as replies from "../stubs/replies";
+import * as usage from "../stubs/usage";
 import * as files from "../stubs/files";
 import * as fleet from "../stubs/fleet";
 import * as fleetActions from "../stubs/fleetActions";
@@ -45,6 +55,11 @@ export const parity: [
   typeof Activity,
   typeof Appearance,
   typeof Artifacts,
+  typeof Draft,
+  typeof Edits,
+  typeof Family,
+  typeof Replies,
+  typeof Usage,
   typeof Files,
   typeof Fleet,
   typeof FleetActions,
@@ -66,6 +81,11 @@ export const parity: [
   activity,
   appearance,
   artifacts,
+  draft,
+  edits,
+  family,
+  replies,
+  usage,
   files,
   fleet,
   fleetActions,

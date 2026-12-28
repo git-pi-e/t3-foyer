@@ -12,6 +12,8 @@ export interface InboxItem {
   readonly tag: string;
   readonly detail: string;
   readonly action: string;
+  /** Read from the text of a reply, so it can be wrong and can be put aside. */
+  readonly written?: boolean;
 }
 
 const INBOX: Partial<Record<ThreadState, Omit<InboxItem, "thread">>> = {
@@ -30,11 +32,14 @@ const INBOX: Partial<Record<ThreadState, Omit<InboxItem, "thread">>> = {
 const RANK: Partial<Record<ThreadState, number>> = {
   approval: 0,
   input: 1,
-  plan: 2,
-  failed: 3,
-  limited: 4,
-  interrupted: 5,
+  // A thread that ended is on the list only for a question it wrote.
+  ready: 2,
+  plan: 3,
+  failed: 4,
+  limited: 5,
+  interrupted: 6,
 };
+const NO_ASKS: ReadonlyMap<string, string> = new Map();
 const WAITING = new Set<ThreadState>(["approval", "input"]);
 
 /** Threads that need the user. A request always shows, and the rest drop off after `days`. */
@@ -42,9 +47,15 @@ export function inbox(
   threads: ReadonlyArray<FoyerThread>,
   days: number,
   now: number,
+  /** Questions that agents wrote in plain text, by thread. */
+  asks: ReadonlyMap<string, string> = NO_ASKS,
 ): ReadonlyArray<InboxItem> {
   return threads
-    .flatMap((thread) => {
+    .flatMap((thread): InboxItem[] => {
+      const ask = asks.get(thread.key);
+      if (ask !== undefined) {
+        return [{ thread, severity: "ask", tag: "Reply", detail: ask, action: "Reply", written: true }];
+      }
       const entry = INBOX[thread.state];
       if (!entry) return [];
       const recent = now - thread.updatedAt <= days * DAY;
@@ -64,9 +75,9 @@ export const running = (threads: ReadonlyArray<FoyerThread>) =>
     .sort((a, b) => (a.workingSince ?? a.updatedAt) - (b.workingSince ?? b.updatedAt));
 
 /** Finished since the user last looked, newest first. */
-export const readyToReview = (threads: ReadonlyArray<FoyerThread>) =>
+export const readyToReview = (threads: ReadonlyArray<FoyerThread>, asks: ReadonlyMap<string, string> = NO_ASKS) =>
   threads
-    .filter((thread) => thread.state === "ready" && thread.unread && !thread.settled)
+    .filter((thread) => thread.state === "ready" && thread.unread && !thread.settled && !asks.has(thread.key))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
 export interface ProjectActivity {

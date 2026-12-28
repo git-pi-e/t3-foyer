@@ -44,6 +44,7 @@ Settings are saved on this device. To set the defaults for a new device, export 
 | ⌘⌥L | Library |
 | ⌘⌥K | Fleet |
 | ⌘⌥Y | Live activity |
+| ⌘⌥X | Mark a place on a picture, PDF or page |
 | ⌘⌥F | Focus mode |
 | ⌘⌥, | Customize |
 
@@ -146,7 +147,7 @@ None of these open a window or touch `~/.t3/userdata`.
 The suites for `run.mjs`:
 
 - `check` uses every feature in a headless browser.
-- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` adds that many themes with random colours, and `LAB_ONLY=activity` or `fleet` measures that part alone.
+- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` adds that many themes with random colours, and `LAB_ONLY=activity`, `fleet` or `work` measures that part alone.
 - `matrix` takes away each connection point in turn, or makes it crash, and then sends a message. It needs the build below.
 
 ```sh

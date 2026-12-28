@@ -23,7 +23,10 @@ export interface FileAct {
   readonly run: string;
   readonly at: number;
   readonly act: Act;
-  /** Relative to the project. For Git it is the folder the command ran in, and empty means the project. */
+  /**
+   * Relative to the project, or a full path when it lies outside.
+   * For Git it is the folder the command ran in, and empty means the project.
+   */
   readonly path: string;
   /** The Git command without its arguments, because those can hold private text. */
   readonly label: string;
@@ -77,6 +80,24 @@ export function within(root: string, path: string, folder = ""): string | null {
   return parts.join("/");
 }
 
+/** A path the way FileAct holds it, or null when it names no certain place. */
+export function placeIn(root: string, path: string, folder = ""): string | null {
+  const wanted = path.trim();
+  if (wanted === "" || wanted.startsWith("~") || wanted.includes("\0")) return null;
+  const full = isAbsolute(wanted) ? wanted : isAbsolute(folder) ? `${folder}/${wanted}` : null;
+  const inside = full === null ? within(root, wanted, folder) : within(root, full);
+  if (inside !== null) return inside;
+  const slashed = (full ?? `${root}/${folder}/${wanted}`).replaceAll(isWindows(root) ? "\\" : "/", "/");
+  const parts: string[] = [];
+  for (const part of slashed.replace(/^\/private(?=\/(var|tmp|etc)\/)/, "").split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part !== "..") parts.push(part);
+    else if (parts.pop() === undefined) return null;
+  }
+  const drive = /^[A-Za-z]:$/.test(parts[0] ?? "");
+  return parts.length > (drive ? 1 : 0) ? `${drive ? "" : "/"}${parts.join("/")}` : null;
+}
+
 interface Words {
   readonly words: ReadonlyArray<string>;
   /** An unquoted `*`, `?` or bracket, which the shell would have replaced. */
@@ -85,7 +106,7 @@ interface Words {
   readonly redirect: number;
 }
 
-const isAbsolute = (path: string) => /^(?:\/|[A-Za-z]:[\\/])/.test(path);
+export const isAbsolute = (path: string) => /^(?:\/|[A-Za-z]:[\\/])/.test(path);
 const isWindows = (root: string) => /^[A-Za-z]:[\\/]/.test(root);
 
 /** Splits one simple command. Anything with a second command or a variable in it gives null. */
@@ -144,6 +165,44 @@ function split(line: string, windows: boolean): Words | null {
   return { words, pattern, redirect };
 }
 
+/**
+ * The commands of a line that are joined with nothing but `&&`, or null for any other kind of line.
+ * Only a line that succeeded gets here, and then each of them ran and worked.
+ */
+function chained(line: string, windows: boolean): ReadonlyArray<string> | null {
+  const parts: string[] = [];
+  let from = 0;
+  let quote = "";
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index]!;
+    if (quote === "'") {
+      if (char === "'") quote = "";
+      continue;
+    }
+    if (char === "`" || (char === "$" && line[index + 1] === "(")) return null;
+    if (char === "\\" && !windows) {
+      index += 1;
+    } else if (quote === '"') {
+      if (char === '"') quote = "";
+    } else if (char === "'" || char === '"') {
+      quote = char;
+    } else if (char === "#" && (index === 0 || /\s/.test(line[index - 1]!))) {
+      break;
+    } else if (char === "&" && line[index + 1] === "&") {
+      parts.push(line.slice(from, index));
+      index += 1;
+      from = index + 1;
+    } else if (char === ">" && line[index + 1] === "&") {
+      // As in `2>&1`, which joins two outputs and no commands.
+      index += 1;
+    } else if (/[;|&<\n\r()]/.test(char) || (/[{}]/.test(char) && /^\s?[{}]\s?$/.test(line.slice(Math.max(0, index - 1), index + 2)))) {
+      // Braces that stand alone hold a group of commands. Within a word they are part of it, as in stash@{0}.
+      return null;
+    }
+  }
+  return quote === "" ? [...parts, line.slice(from)] : null;
+}
+
 const GIT_WITH_VALUE = new Set(["-c", "--config-env", "--namespace", "--exec-path"]);
 const GIT_FLAGS = new Set(
   "-p --paginate -P --no-pager --no-optional-locks --no-replace-objects --literal-pathspecs --glob-pathspecs --noglob-pathspecs --icase-pathspecs".split(
@@ -156,12 +215,12 @@ const GIT_COMMANDS = new Set(
   ),
 );
 
-function gitFound(args: ReadonlyArray<string>, root: string): ReadonlyArray<Found> {
-  let folder = "";
+function gitFound(args: ReadonlyArray<string>, root: string, from = ""): ReadonlyArray<Found> {
+  let folder = from;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]!;
     if (arg === "-C" || (arg.startsWith("-C") && arg.length > 2)) {
-      const next = within(root, arg === "-C" ? (args[(index += 1)] ?? "") : arg.slice(2), folder);
+      const next = placeIn(root, arg === "-C" ? (args[(index += 1)] ?? "") : arg.slice(2), folder);
       if (next === null) return [];
       folder = next;
     } else if (GIT_WITH_VALUE.has(arg)) {
@@ -268,31 +327,49 @@ function commandFound(command: string, root: string, away: boolean): ReadonlyArr
   const windows = isWindows(root);
   // Hiding or joining the error output changes nothing about the files.
   const read = (line: string) => split(line.trim().replace(/(?:\s+2>(?:&1|\s*\/dev\/null))+$/, ""), windows);
-  let parsed = read(command);
-  if (parsed !== null && SHELLS.test(parsed.words[0] ?? "")) {
-    const [, flag, script] = parsed.words;
-    if (parsed.words.length !== 3 || (flag !== "-c" && flag !== "-lc")) return [];
-    parsed = read(script!);
+  const whole = read(command);
+  if (whole !== null && SHELLS.test(whole.words[0] ?? "")) {
+    const [, flag, script] = whole.words;
+    const plain = whole.words.length === 3 && (flag === "-c" || flag === "-lc") && !SHELLS.test(read(script!)?.words[0] ?? "");
+    return plain ? commandFound(script!, root, away) : [];
   }
-  if (parsed === null || parsed.words.length === 0) return [];
+  // Where the shell is. Null once that cannot be told.
+  let folder: string | null = away ? null : "";
+  // A line that reads as one command is one, whatever signs it holds.
+  const parts = whole !== null ? [command] : (chained(command.trim(), windows) ?? []);
+  return parts.flatMap((part) => {
+    const parsed = read(part);
+    const [program = "", target = ""] = parsed?.words ?? [];
+    if (program === "cd" || /^\s*(?:cd|chdir|sl|Set-Location|pushd|popd|source|eval|\.)(?:\s|$)/i.test(part)) {
+      const known = program === "cd" && parsed!.words.length === 2 && !parsed!.pattern && !target.startsWith("-");
+      folder = known && (folder !== null || isAbsolute(target)) ? placeIn(root, target, folder ?? "") : null;
+      return [];
+    }
+    return parsed === null || program === "" ? [] : oneFound(parsed, root, folder, windows);
+  });
+}
+
+function oneFound(parsed: Words, root: string, folder: string | null, windows: boolean): ReadonlyArray<Found> {
   const program = parsed.words[0]!;
   if (program === "git") {
     if (parsed.redirect >= 0) return [];
     const args = parsed.words.slice(1);
     const placed = args[0] === "-C" && isAbsolute(args[1] ?? "");
-    return gitFound(args, root).map((found) => (away && !placed ? { ...found, path: "", guessed: true } : found));
+    return gitFound(args, root, folder ?? "").map((found) =>
+      folder === null && !placed ? { ...found, path: "", guessed: true } : found,
+    );
   }
   if (parsed.pattern || (parsed.redirect >= 0 && program !== "echo" && program !== "printf")) return [];
   return shellSteps(parsed, windows).flatMap(([act, file]) => {
-    const path = away && !isAbsolute(file) ? null : within(root, file);
+    const path = folder === null && !isAbsolute(file) ? null : placeIn(root, file, folder ?? "");
     return path ? [{ act, path, label: "", guessed: true }] : [];
   });
 }
 
 function filesFound(files: ToolCall["files"], root: string): ReadonlyArray<Found> {
   return files.flatMap(({ operation, path: raw, from }) => {
-    const path = within(root, raw);
-    const old = from === undefined ? null : within(root, from);
+    const path = placeIn(root, raw);
+    const old = from === undefined ? null : placeIn(root, from);
     const act = old !== null && old !== path ? "move" : (OPERATIONS[operation.toLowerCase()] ?? "write");
     const found: Found[] = [];
     if (old !== null && old !== path && old !== "") {
@@ -308,7 +385,7 @@ const known = new WeakMap<
   { readonly root: string; readonly away: boolean; readonly acts: ReadonlyArray<FileAct> }
 >();
 
-/** What one tool call did inside `root`. Each call is worked out once and then remembered. */
+/** What one tool call did, seen from `root`. Each call is worked out once and then remembered. */
 export function actsOf(call: ToolCall, root: string, away = false): ReadonlyArray<FileAct> {
   const before = known.get(call);
   if (before?.root === root && before.away === away) return before.acts;
@@ -341,15 +418,17 @@ function isAway(command: string, root: string, before: boolean): boolean {
 export function allActs(calls: ReadonlyArray<ToolCall>, root: string): ReadonlyArray<FileAct> {
   let away = false;
   return calls.flatMap((call) => {
+    const acts = actsOf(call, root, away);
     if (call.command !== null) away = isAway(call.command, root, away);
-    return actsOf(call, root, away);
+    return acts;
   });
 }
 
 /** How many commands may have changed files without saying which, such as a build or a checkout. */
 export function unnamedCommands(calls: ReadonlyArray<ToolCall>, acts: ReadonlyArray<FileAct>): number {
   const named = new Set(acts.flatMap(({ act, key }) => (act === "git" ? [] : [key.slice(0, key.lastIndexOf(":"))])));
-  return calls.filter(({ id, command }) => command !== null && !named.has(id)).length;
+  // One part of a joined line can be named while another, such as a build, is not.
+  return calls.filter(({ id, command }) => command !== null && (!named.has(id) || command.includes("&&"))).length;
 }
 
 export interface Touch {
@@ -373,6 +452,22 @@ export function touchedFiles(acts: ReadonlyArray<FileAct>): ReadonlyArray<Touch>
 
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/** The rest of a full path below `folder`, or null when it lies elsewhere. */
+export const below = (folder: string, path: string) => (path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : null);
+
+/** A folder as people write it. */
+export const shortFolder = (path: string) => path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
+
+/** The folders outside the project where an agent changed a file, in the order it first did. */
+export const foldersOutside = (acts: ReadonlyArray<FileAct>): ReadonlyArray<string> => [
+  ...new Set(
+    acts
+      // Reading a file somewhere is no work there, and a guess would open folders that nobody changed.
+      .filter(({ act, path, guessed }) => act !== "git" && act !== "read" && !guessed && isAbsolute(path))
+      .map(({ path }) => parentOf(path)),
+  ),
+];
 
 /** The folders above a path, from the outermost in. The project itself is left out. */
 export function foldersOf(path: string): ReadonlyArray<string> {

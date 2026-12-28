@@ -29,6 +29,8 @@ if (prompts().some((text) => text.includes("Plain message alpha"))) {
 let failures = 0;
 let index = 0;
 async function check(name, options, work, expected = []) {
+  // LAB_ONLY="a note|a box" runs only the checks with that in their name.
+  if (process.env.LAB_ONLY && !new RegExp(process.env.LAB_ONLY).test(name)) return;
   if (!mine(index++)) return;
   const { page, context, errors } = await openLab({ config: BASE, ...options });
   try {
@@ -83,6 +85,7 @@ const SURFACES = {
   headerArtifacts: '.fy-header-pill[title="Artifacts"]',
   headerLoops: '.fy-header-pill[title="Loops"]',
   headerContext: '.fy-header-pill[title="Context"]',
+  boxComments: '[data-chat-header] [aria-label^="Mark a place"]',
   sidebarNav: ".fy-nav",
   sidebarCategories: ".fy-categories",
   sidebarRouted: ".fy-sidebar-top .fy-disclosure",
@@ -357,6 +360,364 @@ const logRows = async (page) =>
     text.split("\n").filter((line) => line && !line.includes(" · ")).join(" "),
   );
 
+const answers = () => prompts().filter((text) => text.startsWith("ANSWER "));
+const waitForAnswer = async (seen) => {
+  for (let attempt = 0; attempt < 60 && answers().length <= seen; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(answers().length, seen + 1, "The agent never got its answer.");
+  return JSON.parse(answers().at(-1).slice(7)).content;
+};
+
+await check("a note goes along with the answer that is picked, and only then", {}, async (page) => {
+  let seen = answers().length;
+  startThread("paper-shop", "Pick a paper", "[ask] Pick a paper");
+  await openThread(page, "Pick a paper");
+  await page.locator(".fy-note button", { hasText: "Add a note" }).click();
+  const note = page.getByLabel("Note to send with your answer");
+  // The digits pick an answer everywhere but in here.
+  await note.fill("only 2 sheets, 1 per visitor");
+  await note.press("3");
+  await shoot(page, "answer-note");
+  assert.equal(answers().length, seen);
+  await page.getByRole("button", { name: /^Bamboo/ }).click();
+  const { paper, paper_other: other } = await waitForAnswer(seen);
+  assert.equal(`${paper ?? ""}|${other}`, "|Bamboo\n\nonly 2 sheets, 1 per visitor3");
+
+  seen += 1;
+  await page.locator(".fy-note").waitFor({ state: "detached" });
+  await send(page, "[ask] Ask once more");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Hemp/ }).click();
+  assert.equal((await waitForAnswer(seen)).paper, "Hemp");
+
+  // This agent takes no text beside several answers, so there is no note to lose.
+  seen += 1;
+  await page.locator(".fy-note").waitFor({ state: "detached" });
+  await send(page, "[several] Ask for more than one");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Cotton/ }).click();
+  assert.equal(await page.locator(".fy-note").count(), 0);
+  await page.getByRole("button", { name: /^Hemp/ }).click();
+  for (const label of ["Next", "Submit"]) {
+    await page.locator("[data-chat-composer-form]").getByRole("button", { name: label }).click();
+  }
+  assert.deepEqual((await waitForAnswer(seen)).paper, ["Cotton", "Hemp"]);
+
+  // Text typed before the pick is no answer any more, and T3 keeps it for later.
+  seen += 1;
+  await page.locator(".fy-note").waitFor({ state: "detached" });
+  await send(page, "[ask] Ask a last time");
+  await page.keyboard.press("Enter");
+  await page.locator(".fy-note button", { hasText: "Add a note" }).waitFor();
+  await send(page, "Something else I typed");
+  await page.locator(".fy-note button", { hasText: "Add a note" }).click();
+  await note.fill("matte");
+  await page.getByRole("button", { name: /^Bamboo/ }).click();
+  assert.equal((await waitForAnswer(seen)).paper_other, "Bamboo\n\nmatte");
+  await composer(page).getByText("Something else I typed").waitFor();
+  await clearDraft(page);
+});
+
+await check("a question in plain text is listed until it is answered or put aside", {}, async (page) => {
+  startThread("trail-notes", "Route colours", "[written] Choose the route colours");
+  startThread("trail-notes", "Bench list", "[written] List the benches");
+  const decisions = async () => {
+    await home(page);
+    await page.locator('.fy-header-pill[title="Decisions"]').click();
+    return page.locator(".fy-popover:popover-open");
+  };
+  const row = (panel, title) => panel.locator("li", { hasText: title });
+  await page.waitForTimeout(3_000);
+  let panel = await decisions();
+  await row(panel, "Route colours").getByText("Should the short route be blue or green?").waitFor();
+  await row(panel, "Bench list").waitFor();
+  await shoot(page, "written-question");
+  await row(panel, "Bench list").getByRole("button", { name: "Not a question for me" }).click();
+  await row(panel, "Bench list").waitFor({ state: "detached" });
+  await row(panel, "Route colours").getByRole("button", { name: "Reply" }).click();
+  await send(page, "Blue, please");
+  await page.keyboard.press("Enter");
+  await waitForPrompt((text) => text.includes("Blue, please"));
+  await page.waitForTimeout(1_500);
+  panel = await decisions();
+  assert.equal(await row(panel, "Route colours").count(), 0);
+  // Put aside means put aside, after a reload too.
+  await page.reload();
+  await page.waitForTimeout(3_000);
+  panel = await decisions();
+  assert.equal(await row(panel, "Bench list").count(), 0);
+  // No thread that ended with a plain statement is on the list.
+  assert.equal(await row(panel, "Museum map filters").count(), 0);
+});
+
+await check("two agents on one file are named, and a file of one agent is not", {}, async (page) => {
+  startThread("gallery-guide", "Festival programme", "Read the programme");
+  await openThread(page, "Festival programme");
+  await send(page, "[team] Write the programme");
+  await page.keyboard.press("Enter");
+  const pill = page.locator(".fy-clash");
+  await pill.waitFor({ timeout: 30_000 });
+  await page.locator(".fy-toasts", { hasText: "programme.md" }).waitFor();
+  await pill.click();
+  const panel = page.locator(".fy-popover:popover-open");
+  await panel.getByText("The first half, then The second half").waitFor();
+  assert.equal(await panel.locator("li").count(), 1);
+  await shoot(page, "same-file");
+  await page.keyboard.press("Escape");
+  await openThread(page, "Packing list");
+  await pill.waitFor({ state: "detached" });
+});
+
+await check("a box on a picture adds the cut-out and the note to the message", {}, async (page) => {
+  startThread("gallery-guide", "Floor plan", "[picture] Draw the floor plan");
+  await openThread(page, "Floor plan");
+  const picture = page.locator('img[alt="Floor plan"]').first();
+  await picture.waitFor();
+  await page.waitForTimeout(500);
+  await page.keyboard.press("ControlOrMeta+Alt+KeyX");
+  await page.locator(".fy-mark[open]").waitFor();
+  const { x, y, width, height } = await picture.boundingBox();
+  await page.mouse.move(x + width * 0.7, y + height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.9, y + height * 0.7, { steps: 6 });
+  await page.mouse.up();
+  await page.getByLabel("What should change here?").fill("Make this wall red");
+  await shoot(page, "mark-note");
+  await page.getByRole("button", { name: "Add to message" }).click();
+  await page.locator(".fy-mark").waitFor({ state: "detached" });
+  await page.waitForTimeout(800);
+  await shoot(page, "mark-added");
+  await page.keyboard.press("Enter");
+  const got = await waitForPrompt((text) => text.includes("Make this wall red"));
+  assert.match(got, /Floor plan, box at 28\d, 7\d, size 8\d × 9\d in 400 × 240/);
+
+  // The picture has the box in the middle, with a little of what is around it.
+  const cut = await waitForPrompt((text) => text.startsWith("PICTURE "));
+  const [size, middle] = await page.evaluate(async (address) => {
+    const image = new Image();
+    image.src = address;
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+    const pen = canvas.getContext("2d");
+    pen.drawImage(image, 0, 0);
+    return [[image.width, image.height], [...pen.getImageData(image.width >> 1, image.height >> 1, 1, 1).data]];
+  }, cut.slice(8));
+  assert.ok(size[0] > 130 && size[0] < 200 && size[1] > 150 && size[1] < 220, `The cut-out is ${size}`);
+  assert.ok(middle[0] > 200 && middle[2] < 90, `The middle of the cut-out is ${middle}`);
+
+  // T3 closes an enlarged picture on a press outside it, and a box over it must not count as one.
+  await picture.click();
+  const enlarged = page.getByRole("dialog").locator("img").first();
+  await enlarged.waitFor();
+  await page.waitForTimeout(500);
+  // The desktop app keeps the address behind a #, and this browser does not.
+  const address = await page.evaluate(() => {
+    const path = location.pathname;
+    // Straight from the prototype, because T3's router listens to the usual call and would leave the thread.
+    History.prototype.replaceState.call(history, history.state, "", `/#${path}`);
+    return path;
+  });
+  await page.keyboard.press("ControlOrMeta+Alt+KeyX");
+  await page.locator(".fy-mark[open]").waitFor();
+  await page.evaluate((path) => History.prototype.replaceState.call(history, history.state, "", path), address);
+  const large = await enlarged.boundingBox();
+  // Where the small picture lies behind the large one, the large one is meant.
+  await page.mouse.move(large.x + large.width * 0.1, large.y + large.height * 0.02);
+  await page.mouse.down();
+  await page.mouse.move(large.x + large.width * 0.3, large.y + large.height * 0.1, { steps: 6 });
+  await page.mouse.up();
+  await page.getByLabel("What should change here?").fill("Paint this one green");
+  await shoot(page, "mark-enlarged");
+  await page.getByRole("button", { name: "Add to message" }).click();
+  await page.locator(".fy-mark").waitFor({ state: "detached" });
+  assert.ok(await enlarged.isVisible(), "The box closed the picture under it");
+  await page.keyboard.press("Escape");
+  await enlarged.waitFor({ state: "detached" });
+  await composer(page).getByText("Paint this one green").waitFor();
+  await composer(page).click();
+  await page.keyboard.press("Enter");
+  assert.match(await waitForPrompt((text) => text.includes("Paint this one green")), /box at (39|40|41), [3-7], size (79|80|81) × (18|19|20)/);
+
+  // Escape leaves without a trace, and the agent behind it goes on.
+  await send(page, "[slow] Go on with the plan");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Stop/ }).first().waitFor();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyX");
+  await page.locator(".fy-mark[open]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".fy-mark").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^Stop/ }).first().waitFor();
+});
+
+/** One page with a red half and a green half, as small as a PDF can be. */
+const twoHalves = () => {
+  const drawing = "1 0 0 rg 0 0 200 300 re f 0 0.6 0 rg 200 0 200 300 re f";
+  const parts = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /Contents 4 0 R >>",
+    `<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`,
+  ];
+  let text = "%PDF-1.4\n";
+  const places = parts.map((part, index) => {
+    const at = text.length;
+    text += `${index + 1} 0 obj\n${part}\nendobj\n`;
+    return `${String(at).padStart(10, "0")} 00000 n \n`;
+  });
+  return `${text}xref\n0 5\n0000000000 65535 f \n${places.join("")}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${text.length}\n%%EOF\n`;
+};
+
+await check("a box on a PDF sends that part of its page", { width: 1_700, ...opened("tree") }, async (page) => {
+  FS.writeFileSync(`${labFolder}/gallery-guide/halves.pdf`, twoHalves());
+  startThread("gallery-guide", "Look at the halves", "Look at the halves");
+  await openThread(page, "Look at the halves");
+  await activity(page).locator('button[data-path="halves.pdf"]').click();
+  const sheet = page.locator("[data-workspace-area='panel'] canvas").first();
+  await sheet.waitFor();
+  await page.waitForTimeout(1_500);
+  const { x, y, width, height } = await sheet.boundingBox();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyX");
+  await page.locator(".fy-mark[open]").waitFor();
+  await page.mouse.move(x + width * 0.7, y + height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.9, y + height * 0.6, { steps: 6 });
+  await page.mouse.up();
+  await page.getByLabel("What should change here?").fill("Print this half in blue");
+  await shoot(page, "mark-pdf");
+  await page.getByRole("button", { name: "Add to message" }).click();
+  await page.locator(".fy-mark").waitFor({ state: "detached" });
+  await page.waitForTimeout(800);
+  const before = prompts().length;
+  await composer(page).click();
+  await page.keyboard.press("Enter");
+  const text = await waitForPrompt((line) => line.includes("Print this half in blue"));
+  assert.match(text, /halves\.pdf/);
+  await waitForPrompt((line) => prompts().length > before && line.startsWith("PICTURE "));
+  const [red, green] = await page.evaluate(async (address) => {
+    const image = new Image();
+    image.src = address;
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+    const pen = canvas.getContext("2d");
+    pen.drawImage(image, 0, 0);
+    return pen.getImageData(image.width >> 1, image.height >> 1, 1, 1).data;
+  }, prompts().findLast((line) => line.startsWith("PICTURE ")).slice(8)).then((data) => [data[0], data[1]]);
+  assert.ok(green > 100 && red < 90, `The middle of the cut-out is ${red}, ${green}`);
+});
+
+await check("changes in a document can be kept or undone one at a time", { width: 1_700, storage: { "t3code.renderMarkdown": "true" } }, async (page) => {
+  const file = `${labFolder}/gallery-guide/leaflet.md`;
+  startThread("gallery-guide", "Print the leaflet", "[leaflet] Update the leaflet");
+  await openThread(page, "Print the leaflet");
+  await page.waitForTimeout(2_500);
+  await page.keyboard.press("ControlOrMeta+Alt+KeyY");
+  await activityTab(page, "Touched");
+  await activity(page).locator(".fy-act-row", { hasText: "leaflet.md" }).getByText("leaflet.md").first().click();
+  await activity(page).locator("li button", { hasText: "leaflet.md" }).first().click();
+  const bar = page.locator(".fy-changes");
+  await bar.getByText("1 of 2").waitFor({ timeout: 15_000 });
+  assert.equal(await bar.locator("ins").innerText(), "Bring a hat and water.");
+  await shoot(page, "document-changes");
+  await bar.getByRole("button", { name: "Next change" }).click();
+  assert.equal(await bar.locator("del").innerText(), "Open Monday to Friday.");
+  await bar.getByRole("button", { name: "Undo" }).click();
+  await bar.getByText("Undone").waitFor();
+  const text = () => FS.readFileSync(file, "utf8");
+  assert.match(text(), /Open Monday to Friday\.[\s\S]*Bring a hat and water\./);
+  await bar.getByRole("button", { name: "Put it back" }).click();
+  await bar.getByRole("button", { name: "Undo" }).waitFor();
+  assert.match(text(), /Open \*\*Thursday\*\* to Sunday\./);
+  await bar.getByRole("button", { name: "Keep", exact: true }).click();
+  await bar.getByText("Bring a hat and water.").first().waitFor();
+  // Someone else saves the file. T3 may not have noticed yet, and nothing may be lost.
+  FS.writeFileSync(file, `${text()}A line from another agent.\n`);
+  await bar.getByRole("button", { name: "Undo" }).click();
+  await page.waitForTimeout(1_500);
+  assert.match(text(), /A line from another agent\./);
+});
+
+await check(
+  "the parts for agents' work go away with their switches",
+  {
+    width: 1_700,
+    storage: { "t3code.renderMarkdown": "true" },
+    config: {
+      ...BASE,
+      features: Object.fromEntries(
+        ["answerNotes", "boxComments", "headerUsage", "clashWarnings", "writtenQuestions", "documentChanges"].map((id) => [id, false]),
+      ),
+    },
+  },
+  async (page) => {
+    startThread("paper-shop", "Quiet question", "[ask] Pick a paper");
+    startThread("trail-notes", "Quiet colours", "[written] Choose the route colours");
+    await openThread(page, "Quiet question");
+    await page.getByRole("button", { name: /^Hemp/ }).waitFor();
+    assert.equal(await page.locator(".fy-note, .fy-header-pill[title='Cache and tokens'], [aria-label^='Mark a place']").count(), 0);
+    await page.getByRole("button", { name: /^Hemp/ }).click();
+    await page.keyboard.press("ControlOrMeta+Alt+KeyX");
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator(".fy-mark").count(), 0);
+
+    startThread("gallery-guide", "Quiet team", "Read the programme");
+    await openThread(page, "Quiet team");
+    await send(page, "[team] Write the programme");
+    await page.keyboard.press("Enter");
+    await waitForPrompt((text) => text.includes("[half second]"));
+    await send(page, "[leaflet] Update the leaflet");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(5_000);
+    assert.equal(await page.locator(".fy-clash").count(), 0);
+    await page.keyboard.press("ControlOrMeta+Alt+KeyY");
+    await activityTab(page, "Log");
+    await activity(page).locator("li button", { hasText: "leaflet.md" }).first().click();
+    await page.locator("[data-workspace-area='panel']", { hasText: "Stop 1 has a bench." }).waitFor();
+    await page.waitForTimeout(1_000);
+    assert.equal(await page.locator(".fy-changes").count(), 0);
+
+    await home(page);
+    await page.locator('.fy-header-pill[title="Decisions"]').click();
+    const panel = page.locator(".fy-popover:popover-open");
+    await panel.waitFor();
+    await page.waitForTimeout(3_000);
+    assert.equal(await panel.locator("li", { hasText: "Quiet colours" }).count(), 0);
+  },
+);
+
+await check("the header keeps to one line with every button on", {}, async (page) => {
+  startThread("gallery-guide", "A long title for the summer festival programme", "Read the programme");
+  await openThread(page, "A long title for the summer");
+  await send(page, "[team] Write the programme");
+  await page.keyboard.press("Enter");
+  await page.locator(".fy-clash").waitFor({ timeout: 30_000 });
+  for (const width of [1_440, 1_180, 960, 700, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(500);
+    await shoot(page, `header-${width}`);
+    const problems = await page.evaluate(() => {
+      const header = document.querySelector("[data-chat-header]").getBoundingClientRect();
+      const shown = [...document.querySelectorAll("[data-chat-header] :is(.fy-header-pill, .fy-button, h2)")]
+        .filter((element) => element.checkVisibility() && element.getBoundingClientRect().width > 0)
+        .map((element) => [element.getAttribute("title") ?? element.ariaLabel ?? "title", element.getBoundingClientRect()]);
+      const out = shown.filter(([, box]) => box.top < header.top - 1 || box.bottom > header.bottom + 1 || box.right > innerWidth);
+      const over = shown.filter(([, a], index) => shown.some(([, b], other) => other > index && a.left < b.right - 1 && b.left < a.right - 1));
+      // The title gives way last. A narrow window only has T3's own buttons beside it.
+      const title = document.querySelector("[data-chat-header] h2").getBoundingClientRect().width;
+      const squeezed = innerWidth > 700 && title < 90 ? [[`title of ${Math.round(title)} pixels`]] : [];
+      return [...out, ...over, ...squeezed].map(([name]) => name);
+    });
+    assert.deepEqual(problems, [], `At ${width} pixels`);
+  }
+});
+
+await check("cache and tokens show what a thread used", {}, async (page) => {
+  await openThread(page, "Weekend exhibitions");
+  await page.locator('.fy-header-pill[title="Cache and tokens"]').click();
+  const panel = page.locator(".fy-popover:popover-open");
+  await panel.getByText("This agent does not say how long its cache lasts.").waitFor();
+  assert.deepEqual(await panel.locator("tbody td").allInnerTexts(), ["7k", "41k", "600"]);
+  await shoot(page, "usage");
+});
+
 await check("activity shows an agent's files and Git commands while it works", opened("tree"), async (page) => {
   startThread("gallery-guide", "Plan the season", "Plan the season");
   await openThread(page, "Plan the season");
@@ -389,12 +750,48 @@ await check("activity shows an agent's files and Git commands while it works", o
   assert.deepEqual(await logRows(page), []);
 });
 
+await check("activity shows work in other folders, under the repository it belongs to", opened("tree"), async (page) => {
+  startThread("trail-notes", "Two places at once", "Look around");
+  await openThread(page, "Two places at once");
+  await activity(page).locator('button[data-path="README.md"]').first().waitFor();
+  assert.equal(await activity(page).locator(".fy-act-folder h3").count(), 0, "A title with nothing to tell apart");
+  await send(page, "[elsewhere] Draw the poster");
+  await page.keyboard.press("Enter");
+  const section = (name) => activity(page).locator(".fy-act-folder", { has: page.locator("h3", { hasText: name }) });
+  await section("poster-shop").locator('button[data-path="designs/spring/poster.md"]').waitFor({ timeout: 20_000 });
+  await section("today").locator('button[data-path="idea.md"]').waitFor();
+  await shoot(page, "activity-elsewhere");
+  assert.deepEqual(
+    await activity(page).locator(".fy-act-folder h3").evaluateAll((titles) => titles.map((title) => title.firstChild.textContent)),
+    ["poster-shop", "today", "trail-notes"],
+  );
+  await activityTab(page, "Log");
+  assert.deepEqual(await logRows(page), ["idea.md Create", "poster.md Create", "git status", "README.md Read?"]);
+  await activityTab(page, "Files");
+  // Followed folders close again, so the file is one click further down by then.
+  const file = section("poster-shop").locator('button[data-path="designs/spring/poster.md"]');
+  for (const folder of ["designs", "designs/spring"]) {
+    const row = section("poster-shop").locator(`button[data-path="${folder}"]`);
+    if (!(await file.isVisible())) await row.click();
+  }
+  await file.click();
+  await page.locator("[data-workspace-area='panel']", { hasText: "Spring poster" }).waitFor();
+});
+
 await check("activity reads shell commands, and leaves out what it cannot be sure of", opened("log"), async (page) => {
   await openThread(page, "Museum map filters");
   await send(page, "[shell] Work on the drafts");
   await page.keyboard.press("Enter");
   await activity(page).getByText("git commit").waitFor();
-  assert.deepEqual(await logRows(page), ["git commit", "final.md Move?", "list.md Delete?", "list.md Write?", "AGENTS.md Read?"]);
+  assert.deepEqual(await logRows(page), [
+    "git commit",
+    "AGENTS.md Delete?",
+    "README.md Read?",
+    "final.md Move?",
+    "list.md Delete?",
+    "list.md Write?",
+    "AGENTS.md Read?",
+  ]);
   const text = await activity(page).innerText();
   assert.ok(!/private|PRIVATE|no-such-file/.test(text), "Private text or a failed command is on screen");
   await activity(page).locator("button", { hasText: "final.md" }).click();
@@ -402,7 +799,7 @@ await check("activity reads shell commands, and leaves out what it cannot be sur
   assert.ok(await activity(page).isVisible());
 });
 
-await check("activity follows the shortcut and the switch, and fits a narrow window", {}, async (page) => {
+await check("activity follows the shortcut and the switch, and fits a narrow window", { storage: { "foyer:activity:v1": "{}" } }, async (page) => {
   await openThread(page, "Packing list");
   assert.equal(await activity(page).count(), 0);
   await page.keyboard.press("ControlOrMeta+Alt+KeyY");
@@ -490,7 +887,8 @@ await check("Escape closes Foyer's layers and never stops the agent behind them"
   await escape();
   assert.equal(await page.locator("#t3-fleet[open]").count(), 0);
   assert.ok(await stop.isVisible(), "Closing the quick view stopped the agent");
-  await page.locator("[data-chat-header]").click();
+  // With nothing of Foyer's open, the key belongs to T3 again.
+  await composer(page).click();
   await escape();
   await stop.waitFor({ state: "detached", timeout: 5_000 });
 });
@@ -708,7 +1106,7 @@ await check("fleet's quick view gives Foyer's page back", {}, async (page) => {
   await page.locator(".fy-loop-groups").waitFor();
 });
 
-await check("a chat in a fleet card sends, and stays unread until someone uses it", { width: 1_900, height: 1_500 }, async (page) => {
+await check("a chat in a fleet card sends, and stays unread until someone uses it", { width: 1_900, height: 2_400 }, async (page) => {
   await openFleet(page);
   const bell = fleetCard(page, "Weekend exhibitions").locator(".notice");
   assert.equal(await bell.isVisible(), true, "The thread was already read");

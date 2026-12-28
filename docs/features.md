@@ -33,6 +33,31 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 | Live activity | What the agent does to your files, [explained below](#live-activity) |
 | Loops | Scheduled tasks |
 | Context | The project's guides, links and notes |
+| Cache and tokens | How long the prompt cache stays warm, and what the thread and its subagents have used |
+| Mark a place | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
+
+The buttons shrink to icons when the thread's title needs the room. In a small window Artifacts, Loops and Context go first.
+
+## Answers and reviews
+
+| Part | What it does |
+| --- | --- |
+| Note on an answer | **Add a note** on a question card. The note goes along with the answer you pick |
+| Written questions | Lists a thread that ended with a question in plain text under Decisions and in the Inbox. The cross puts one aside |
+| Mark a place | Press ⌘⌥X, drag a box, and say what should change. The cut-out, its position and your note go into the message you are writing. It works on an enlarged picture too |
+| Same file warning | Appears in the header when two agents of the open thread change one file within five minutes, and names both |
+| Keep or undo in documents | Goes through each change agents made to a Markdown file. **Undo** puts back that one change and leaves the rest |
+
+What to know about them:
+
+- The cache time comes from the agent. Claude reports it and the others do not, so for them the panel only shows tokens.
+- T3 counts subagents and compaction as one number, so the panel does as well.
+- Written questions come from the last paragraph of a reply. Offers of more help do not count.
+- The same file warning watches the open thread and up to 24 of its subagents. It leaves out changes it can only guess from a shell command.
+- A web page inside T3 keeps its pixels to itself, so a box on one sends its position and your note without a cut-out.
+- Changes in a document show in T3's rendered view, which the eye button opens. They come from the edits T3 has loaded for the thread, so they also work in a folder without Git. An edit made by a shell command is not among them.
+- A change is only offered while the lines right around it are still as the agent left them, on the line where the recorded edits put it. If something else moved it, there has to be enough text around it that stands nowhere else in the file. Otherwise Undo could hit a place that only looks the same.
+- Undo saves nothing if the file changed in the meantime. It loads the new text instead.
 
 ## Live activity
 
@@ -49,7 +74,8 @@ A panel beside the chat that follows the open thread. Open it from the header or
 What to know about it:
 
 - A question mark, as in **Read?**, means it was worked out from a shell command.
-- Failed commands are left out. So are commands joined with `&&` or `|`, and commands with variables, because their parts can't be told apart safely.
+- Work outside the project counts as well. Files shows a section for each repository or folder where the agent changed something, and the other views give the full path. T3 opens those files, but does not edit them.
+- Commands joined with `&&` are read one by one. Failed commands are left out, and so are commands with variables or joined in any other way, because nobody can say for certain what they did.
 - Command output, file contents and Git arguments such as commit messages never show up here.
 - T3 sends only the latest part of a long thread. **Include more** fetches the rest.
 - For a thread in its own worktree, it shows that worktree.

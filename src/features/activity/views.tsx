@@ -1,7 +1,7 @@
 // The lists of the activity panel. The live tree has a file of its own.
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
-import { nameOf, parentOf, type FileAct, type Touch } from "../../core/activity";
+import { nameOf, parentOf, shortFolder, type FileAct, type Touch } from "../../core/activity";
 import { plural, when } from "../../core/format";
 import { useLoadEarlier, useTurns } from "../../host/activity";
 import type { FoyerThreadRef, FoyerToolCalls, FoyerTurn } from "../../host/types";
@@ -12,7 +12,7 @@ type OpenFile = (path: string) => void;
 
 function About({ act, now, times = 1 }: { readonly act: FileAct; readonly now: number; readonly times?: number }) {
   const git = act.act === "git";
-  const folder = git ? act.path : parentOf(act.path);
+  const folder = shortFolder(git ? act.path : parentOf(act.path));
   return (
     <>
       <Icon name={git ? "branch" : "file"} size={15} />
@@ -145,7 +145,8 @@ export function Git({ acts, onOpen }: { readonly acts: ReadonlyArray<FileAct>; r
       {rows.length === 0 ? <Empty>No Git commands yet.</Empty> : null}
       <LongList rows={rows}>{(act) => <LogRow key={act.key} act={act} now={now} onOpen={onOpen} />}</LongList>
       <p className="fy-faint">
-        Commands joined together, or with variables in them, are left out. Their parts can’t be told apart safely.
+        Commands with variables in them, or joined by anything but <code>&amp;&amp;</code>, are left out. What they did can’t be told
+        for certain.
       </p>
     </>
   );
