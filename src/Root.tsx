@@ -3,12 +3,14 @@ import { createPortal } from "react-dom";
 
 import { useConfig } from "./core/config";
 import { openSettings, toggleFocus } from "./core/ui-state";
+import { toggleActivity } from "./features/activity/store";
 import { FleetHost, openFleet } from "./features/fleet/Fleet";
 import { PageOutlet } from "./features/pages/Pages";
 import { SettingsDialog } from "./features/settings/Settings";
 import { keepCopies, loadWallpapers, useThemeBackground } from "./features/wallpaper/store";
 import { useActiveWallpaper, useTone, WallpaperHost } from "./features/wallpaper/Wallpaper";
 import { useNavigation } from "./host/navigation";
+import { guardEscape } from "./kernel/escape";
 import { Boundary, reportFault, type SlotId } from "./kernel/slot";
 import { Toasts } from "./ui/kit";
 import { startThemeGuard } from "./ui/theme-guard";
@@ -27,6 +29,7 @@ function DocumentStyle() {
       ["foyerAurora", features.sidebarAurora],
       ["foyerHideDetails", features.hideDetails],
       ["foyerPictured", pictured],
+      ["foyerThemed", themed],
       ["foyerComposerAccent", features.composerAccent],
       ["foyerComposerGlass", features.composerGlass],
     ] as const) {
@@ -47,6 +50,11 @@ function ThemeGuard() {
   return null;
 }
 
+function EscapeGuard() {
+  useEffect(guardEscape, []);
+  return null;
+}
+
 function Shortcuts() {
   const { features } = useConfig();
   const navigation = useNavigation();
@@ -59,6 +67,7 @@ function Shortcuts() {
       ...(features.fleet ? { KeyK: openFleet } : {}),
       KeyL: () => navigation.openView({ page: "vault", folder: "" }),
       KeyO: () => navigation.openView({ page: "loops" }),
+      ...(features.headerActivity ? { KeyY: toggleActivity } : {}),
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const command = /Mac|iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
@@ -71,7 +80,7 @@ function Shortcuts() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [features.shortcuts, features.fleet, navigation]);
+  }, [features.shortcuts, features.fleet, features.headerActivity, navigation]);
   return null;
 }
 
@@ -94,6 +103,9 @@ function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
   );
   const rest = (
     <>
+      <Boundary name="escape guard">
+        <EscapeGuard />
+      </Boundary>
       <Boundary name="theme guard">
         <ThemeGuard />
       </Boundary>

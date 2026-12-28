@@ -77,6 +77,8 @@ export const CAPABILITIES = [
   { id: "projectIcon", label: "Project icons" },
   { id: "markdown", label: "Markdown preview" },
   { id: "artifacts", label: "Thread artifacts" },
+  { id: "activity", label: "Live activity" },
+  { id: "repository", label: "Git check for Compare" },
   { id: "fleet", label: "Fleet canvas" },
   { id: "fleetActions", label: "New sessions in Fleet" },
   { id: "fleetChat", label: "Chats in Fleet" },

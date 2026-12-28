@@ -190,7 +190,7 @@ const stateColor = (s) =>
   s === "Running"
     ? "#ff9974"
     : asks(s)
-      ? "#8fb8ff"
+      ? "#f2c274"
       : ["Limited", "Waiting"].includes(s)
       ? "#f4ce79"
       : s === "Failed"
@@ -204,7 +204,7 @@ const edgeColor = (s) =>
   s === "Running"
     ? "#ff915549"
     : asks(s)
-      ? "#8fb8ffa0"
+      ? "#f2c274a0"
       : ["Limited", "Waiting"].includes(s)
       ? "#ffd35b60"
       : s === "Failed"
@@ -302,7 +302,7 @@ function drawCard(ctx, n, look, z, overview) {
   ctx.beginPath();
   ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 16);
   // Tinted blue even as a far-out block, so a waiting question stands out.
-  ctx.fillStyle = bg(asks(look.state) ? "#1f2736" : "#212221");
+  ctx.fillStyle = bg(asks(look.state) ? "#29251e" : "#212221");
   ctx.fill();
   // Below a few pixels a card is a coloured block: borders and text would
   // be sub-pixel noise.
@@ -439,7 +439,7 @@ function drawCard(ctx, n, look, z, overview) {
     ctx.fill();
     ctx.beginPath();
     ctx.arc(cx, cy, 13, 0, 2 * Math.PI);
-    ctx.fillStyle = look.state === "Failed" ? "#ff8284" : "#6fd39c";
+    ctx.fillStyle = fg(look.state === "Failed" ? "#ff8284" : "#6fd39c");
     ctx.fill();
     if (px >= 44) {
       ctx.save();
@@ -447,7 +447,7 @@ function drawCard(ctx, n, look, z, overview) {
       ctx.scale(14 / 24, 14 / 24);
       ctx.lineWidth = 2.1;
       ctx.lineCap = ctx.lineJoin = "round";
-      ctx.strokeStyle = look.state === "Failed" ? "#2a0f10" : "#0f1a14";
+      ctx.strokeStyle = fg(look.state === "Failed" ? "#2a0f10" : "#0f1a14");
       ctx.stroke(bellPath());
       ctx.restore();
     }

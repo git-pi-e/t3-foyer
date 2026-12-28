@@ -35,7 +35,9 @@ export interface ComposerBarProps {
   readonly multipleModelSelections: ReadonlyArray<unknown> | null;
   readonly selectedModelSelection: unknown;
   readonly onMultipleModelSelectionsChange: (next: never) => void;
+  readonly modelPickerOpen: boolean;
   readonly onModelPickerOpenChange: (open: boolean) => void;
+  readonly workspaceCwd: string | null;
   readonly routeThreadRef: { readonly environmentId: string; readonly threadId: string };
 }
 

@@ -55,6 +55,17 @@ export async function openLab({ width = 1440, height = 900, config = {}, storage
   return { page, context, errors };
 }
 
+/** Opens a thread from T3's list, which moves its rows around while agents finish. */
+export async function openThread(page, title) {
+  const row = page.locator("[data-thread-item]", { hasText: title }).first();
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await row.click({ timeout: 3_000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    if ((await page.locator("[data-chat-header]").innerText()).includes(title)) return;
+  }
+  throw new Error(`The thread ${title} did not open.`);
+}
+
 /** Drags the corner of a card in Fleet until it is large enough for a chat. */
 export async function enlargeCard(page, title) {
   const corner = page.locator("#t3-fleet .node", { hasText: title }).first().locator(".resize");

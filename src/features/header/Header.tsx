@@ -4,14 +4,18 @@ import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { inbox } from "../../core/model";
 import { toggleFocus, useUi } from "../../core/ui-state";
+import { knowsActivity } from "../../host/activity";
+import { ArtifactPage, useOpenArtifactFile } from "../../host/artifacts";
 import { useNavigation } from "../../host/navigation";
+import type { FoyerArtifact } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { HeaderProps } from "../../slots/props";
 import { Button, Icon, IconButton, Popover, useNow } from "../../ui/kit";
+import { ActivityControl } from "../activity/Activity";
 import { ScheduleRows } from "../home/Dashboard";
 import { WallpaperSwitcher } from "../wallpaper/Switcher";
 import { useOnHome } from "../wallpaper/Wallpaper";
-import { ArtifactRows, DecisionRows, ProjectContext, useThreadArtifacts } from "./panels";
+import { ArtifactRows, DecisionRows, EarlierArtifacts, ProjectContext, useThreadArtifacts } from "./panels";
 
 function PanelButton({
   icon,
@@ -102,20 +106,23 @@ export function FocusButton() {
   );
 }
 
-/** How much fits beside the breadcrumb: full labels, icons only, or nothing. */
-function useRoom(root: React.RefObject<HTMLElement | null>): "full" | "icons" | "none" {
+/** How much fits beside the breadcrumb: full labels, icons only, or no more than the activity button. */
+function useRoom(root: React.RefObject<HTMLElement | null>) {
   const [room, setRoom] = useState<"full" | "icons" | "none">("full");
+  const [narrow, setNarrow] = useState<boolean | null>(null);
   useEffect(() => {
     const header = root.current?.closest("[data-chat-header]");
     if (!header) return;
     const observer = new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width ?? 0;
       setRoom(width >= 1_020 ? "full" : width >= 660 ? "icons" : "none");
+      // With the activity panel beside it, the chat would get narrower than a phone.
+      setNarrow(width < 600);
     });
     observer.observe(header);
     return () => observer.disconnect();
   }, [root]);
-  return room;
+  return { room, narrow };
 }
 
 /** The project that the open chat belongs to. */
@@ -131,17 +138,46 @@ function ArtifactsButton({ chat }: { readonly chat: HeaderProps }) {
     ? { environmentId: chat.activeThreadEnvironmentId, id: chat.activeThreadId }
     : null;
   const artifacts = useThreadArtifacts(thread);
-  const { member } = useChatProject(chat);
+  const openFile = useOpenArtifactFile();
+  const [page, setPage] = useState<FoyerArtifact | null>(null);
   return (
-    <PanelButton icon="artifacts" label="Artifacts" count={thread ? artifacts.length : 0}>
-      {() => (
-        <ArtifactRows
-          artifacts={artifacts}
-          environmentId={member?.environmentId ?? null}
-          root={member?.root ?? ""}
-        />
-      )}
-    </PanelButton>
+    <>
+      <PanelButton icon="artifacts" label="Artifacts" count={thread ? artifacts.length : 0}>
+        {(close) => (
+          <>
+            <ArtifactRows
+              artifacts={artifacts}
+              onOpen={(artifact) => {
+                // The panel is in the browser's top layer, so it would cover the page.
+                close();
+                if (artifact.kind === "page") setPage(artifact);
+                else if (thread) openFile(thread, artifact.path);
+              }}
+            />
+            <Boundary name="earlier artifacts">
+              {thread ? <EarlierArtifacts thread={thread} /> : null}
+            </Boundary>
+          </>
+        )}
+      </PanelButton>
+      {page && thread ? (
+        <Boundary name="artifact page">
+          <ArtifactPage key={page.key} thread={thread} artifact={page} onClose={() => setPage(null)} />
+        </Boundary>
+      ) : null}
+    </>
+  );
+}
+
+function ActivityButton({ chat, narrow }: { readonly chat: HeaderProps; readonly narrow: boolean }) {
+  const { member } = useChatProject(chat);
+  if (!knowsActivity()) return null;
+  return (
+    <ActivityControl
+      thread={{ environmentId: chat.activeThreadEnvironmentId, id: chat.activeThreadId }}
+      projectRoot={member?.root ?? ""}
+      narrow={narrow}
+    />
   );
 }
 
@@ -161,17 +197,26 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
   const { focus } = useUi();
   const onHome = useOnHome();
   const root = useRef<HTMLDivElement>(null);
-  const room = useRoom(root);
+  const { room, narrow } = useRoom(root);
+  const full = room === "none";
+  // A draft has no agent yet, so there is nothing to watch.
+  const activity = features.headerActivity && props.isServerThread;
   return (
     <div
       ref={root}
       className="fy-header-controls"
       data-room={room}
       data-panel={props.rightPanelOpen}
-      hidden={room === "none"}
+      hidden={full && !activity}
     >
-      {onHome ? <FocusButton /> : null}
-      {focus && onHome ? null : (
+      {/* Unmeasured, it could open wide for a moment and then stay in the way of a narrow chat. */}
+      {activity && narrow !== null ? (
+        <Boundary name="header activity">
+          <ActivityButton chat={props} narrow={narrow} />
+        </Boundary>
+      ) : null}
+      {onHome && !full ? <FocusButton /> : null}
+      {full || (focus && onHome) ? null : (
         <>
           {onHome || wallpaper.show === "everywhere" ? (
             <Boundary name="header wallpapers">
@@ -183,7 +228,8 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
           </Boundary>
           {features.headerArtifacts ? (
             <Boundary name="header artifacts">
-              <ArtifactsButton chat={props} />
+              {/* A page left open closes with its thread. */}
+              <ArtifactsButton key={`${props.activeThreadEnvironmentId}:${props.activeThreadId}`} chat={props} />
             </Boundary>
           ) : null}
           <Boundary name="header loops">

@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { readConfig, useConfig } from "../../core/config";
 import { swarmPrompt } from "../../core/model";
+import { isRepository } from "../../host/repository";
+import { reportFault } from "../../kernel/slot";
 import type { ComposerBarProps, ComposerProps } from "../../slots/props";
-import { Segmented } from "../../ui/kit";
+import { Segmented, toast } from "../../ui/kit";
 
 type Mode = "one" | "compare" | "swarm";
 type Props = Record<string, unknown>;
@@ -42,34 +44,58 @@ export function ComposerModes({ slotProps }: { readonly slotProps: Props }) {
   const swarm = useSwarm(key);
   const root = useRef<HTMLSpanElement>(null);
   const narrow = useNarrowComposer(root);
-  if (!features.composerModes) return null;
-  const comparing = props.multipleModelSelections !== null;
-  const mode: Mode = comparing ? "compare" : swarm ? "swarm" : "one";
-  const compareBlocked =
-    props.routeKind !== "draft"
-      ? "Compare starts new threads, so it works from a new thread."
-      : props.multipleModelsEnabled
-        ? undefined
-        : "This machine’s T3 Code cannot start several models at once.";
   // T3 owns comparing, so this only turns its own multi-model selection on and off.
   const selectModels = props.onMultipleModelSelectionsChange as (
     next: ReadonlyArray<unknown> | null,
   ) => void;
+  const picked = props.multipleModelSelections?.length ?? 0;
+  // From the click on Compare until the list of models closes.
+  const [choosing, setChoosing] = useState(false);
+  const comparing = choosing || picked > 0;
+  useAddingClicks(features.composerModes && comparing && props.modelPickerOpen);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const closed = wasOpen.current && !props.modelPickerOpen;
+    wasOpen.current = props.modelPickerOpen;
+    if (!closed || !choosing) return;
+    setChoosing(false);
+    if (picked > 1) return;
+    selectModels(null);
+    toast("Compare needs at least two models, so this stays with one.");
+  });
+  if (!features.composerModes) return null;
+  const mode: Mode = comparing ? "compare" : swarm ? "swarm" : "one";
+  const compareBlocked =
+    props.routeKind !== "draft"
+      ? "Compare starts new threads, so it works from a new thread."
+      : !props.multipleModelsEnabled
+        ? "This machine’s T3 Code cannot start several models at once."
+        : null;
   const change = (next: Mode) => {
-    if (next === mode) return;
-    setSwarm(key, next === "swarm");
+    // A second click on Compare opens the list again.
+    if (next === mode && next !== "compare") return;
     if (next === "compare") {
-      selectModels([props.selectedModelSelection]);
+      if (lacksGit(props.routeThreadRef.environmentId, props.workspaceCwd)) {
+        toast("Compare needs a Git project, because each model works in a worktree of its own. Pick a project first.");
+        return;
+      }
+      if (picked === 0) {
+        selectModels([props.selectedModelSelection]);
+        toast("Click every model you want to compare. Click one again to leave it out.");
+      }
+      setChoosing(true);
       props.onModelPickerOpenChange(true);
     } else if (comparing) {
+      setChoosing(false);
       selectModels(null);
     }
+    setSwarm(key, next === "swarm");
   };
   const options: ReadonlyArray<{ value: Mode; label: string; disabled?: string }> = [
     { value: "one", label: "One" },
     {
       value: "compare",
-      label: "Compare",
+      label: picked > 1 ? `Compare ${picked}` : "Compare",
       ...(compareBlocked ? { disabled: compareBlocked } : {}),
     },
     { value: "swarm", label: "Swarm" },
@@ -100,6 +126,37 @@ export function ComposerModes({ slotProps }: { readonly slotProps: Props }) {
       )}
     </span>
   );
+}
+
+/** A failure here must not take Compare down, because T3 checks again when the message is sent. */
+function lacksGit(environmentId: string, folder: string | null): boolean {
+  try {
+    return isRepository(environmentId, folder) === false;
+  } catch (error) {
+    reportFault("compare", error);
+    return false;
+  }
+}
+
+const MODEL ='[data-model-picker-content] [role="option"]';
+
+/**
+ * T3 adds a model to the others only on a click with Shift, and swaps them all for it on a plain one.
+ * While comparing, every click means "this one too", so T3 gets to see each of them with Shift.
+ */
+function useAddingClicks(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const addShift = (event: MouseEvent | KeyboardEvent) => {
+      const choice = event instanceof MouseEvent ? event.target instanceof Element && event.target.closest(MODEL) : event.key === "Enter";
+      if (choice) Object.defineProperty(event, "shiftKey", { value: true });
+    };
+    const kinds = ["mousedown", "mouseup", "click", "keydown"] as const;
+    for (const kind of kinds) window.addEventListener(kind, addShift, true);
+    return () => {
+      for (const kind of kinds) window.removeEventListener(kind, addShift, true);
+    };
+  }, [on]);
 }
 
 function useNarrowComposer(root: React.RefObject<HTMLElement | null>): boolean {

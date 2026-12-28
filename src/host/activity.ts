@@ -1,0 +1,142 @@
+import * as DateTime from "effect/DateTime";
+import { useMemo, useRef } from "react";
+
+import { useRightPanelStore } from "~/rightPanelStore";
+import {
+  useQuietThreadShell,
+  useQuietThreadVisibleTurnItems,
+  useThreadCheckpointSummaries,
+  useThreadHistory,
+} from "~/state/entities";
+import { threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
+
+import type { ToolCall } from "../core/activity";
+import type { FoyerThreadRef, FoyerToolCalls, FoyerTurn } from "./types";
+
+type ThreadRef = NonNullable<Parameters<typeof useQuietThreadVisibleTurnItems>[0]>;
+type Item = ReturnType<typeof useQuietThreadVisibleTurnItems>[number]["item"];
+
+const refOf = ({ environmentId, id }: FoyerThreadRef) => ({ environmentId, threadId: id }) as ThreadRef;
+
+/** The file a read tool was pointed at. Agents name the field differently. */
+function readPath(input: unknown): string | null {
+  if (typeof input !== "object" || input === null) return null;
+  const fields = input as Record<string, unknown>;
+  const path = ["file_path", "path", "filePath", "notebook_path"]
+    .map((name) => fields[name])
+    .find((value) => typeof value === "string" && value !== "");
+  return typeof path === "string" ? path : null;
+}
+
+function toolCallOf(item: Item): ToolCall | null {
+  if (item.status !== "completed") return null;
+  const call = {
+    id: item.id,
+    run: item.runId ?? "",
+    at: item.completedAt ? DateTime.toEpochMillis(item.completedAt) : Date.now(),
+    command: null,
+    files: [],
+  };
+  if (item.type === "command_execution") {
+    // Claude only gives a number when a command failed, so no number means it worked.
+    // T3 also guesses from words such as "not found" in the output, but a file that was read can hold those.
+    return (item.exitCode ?? 0) === 0 ? { ...call, command: item.input } : null;
+  }
+  if (item.type === "file_change") {
+    if (item.changes && item.changes.length > 0) {
+      return {
+        ...call,
+        files: item.changes.map(({ operation, path, oldPath }) => ({ operation, path, from: oldPath })),
+      };
+    }
+    // T3 writes one of these in place of a name when the agent gave none.
+    if (/^(\w+ result|file change|generated-image|apply_patch|patch|edit|write|create|delete)$/i.test(item.fileName)) {
+      return null;
+    }
+    return { ...call, files: [{ operation: item.operation ?? "write", path: item.fileName }] };
+  }
+  if (item.type === "dynamic_tool" && /^(read|read_?file|view|view_?image)$/i.test(item.toolName ?? "")) {
+    const path = readPath(item.input);
+    // Pi puts an @ in front of a file it was pointed at.
+    return path === null ? null : { ...call, files: [{ operation: "read", path: path.replace(/^@(?=[./])/, "") }] };
+  }
+  return null;
+}
+
+// T3 keeps an item's identity until it changes, so a long thread only pays for what is new.
+const calls = new WeakMap<Item, ToolCall | null>();
+
+function remembered(item: Item): ToolCall | null {
+  const before = calls.get(item);
+  if (before !== undefined) return before;
+  const call = toolCallOf(item);
+  calls.set(item, call);
+  return call;
+}
+
+/** False in the stand-in for this file, so a build without the data shows no empty history. */
+export const knowsActivity = () => true;
+
+/** The finished tool calls in the part of a thread that T3 has loaded, oldest first. */
+export function useToolCalls(thread: FoyerThreadRef): FoyerToolCalls {
+  const ref = refOf(thread);
+  const rows = useQuietThreadVisibleTurnItems(ref);
+  const { hasMoreHistory } = useThreadHistory(ref);
+  const before = useRef<ReadonlyArray<ToolCall>>([]);
+  return useMemo(() => {
+    let found: ReadonlyArray<ToolCall> = rows.flatMap(({ item }) => remembered(item) ?? []);
+    // T3 also reports each step as it starts, and nothing here has changed by then.
+    const last = before.current;
+    if (found.length === last.length && found.every((call, index) => call === last[index])) found = last;
+    before.current = found;
+    // T3 sends a finished turn as its first step and a count of the others.
+    const folded = rows.flatMap(({ item, sourceItemId }) =>
+      item.deferredWork ? [{ anchor: sourceItemId, steps: item.deferredWork.itemCount }] : [],
+    );
+    return { calls: found, folded, more: hasMoreHistory };
+  }, [rows, hasMoreHistory]);
+}
+
+/** Asks T3 for the steps of a folded turn, or without one for the page before the oldest loaded turn. */
+export function useLoadEarlier() {
+  const load = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
+  return async (thread: FoyerThreadRef, anchor: string | null): Promise<boolean> => {
+    const { environmentId, threadId } = refOf(thread);
+    const result = await load({
+      environmentId,
+      input: anchor === null ? { threadId } : { threadId, workAnchorId: anchor as Item["id"] },
+    });
+    return result._tag === "Success" && result.value._tag !== "error";
+  };
+}
+
+/** The thread's own checkout, or null when it works in the project folder. */
+export function useWorktree(thread: FoyerThreadRef): string | null {
+  return useQuietThreadShell(refOf(thread))?.worktreePath ?? null;
+}
+
+/** What each finished turn changed, newest first. */
+export function useTurns(thread: FoyerThreadRef): ReadonlyArray<FoyerTurn> {
+  const summaries = useThreadCheckpointSummaries(refOf(thread));
+  return useMemo(
+    () =>
+      summaries
+        .filter(({ files }) => files.length > 0)
+        .map(({ runId, checkpointTurnCount, files, filesTotal, completedAt }) => ({
+          key: runId,
+          number: checkpointTurnCount,
+          at: Date.parse(completedAt),
+          files: files.map(({ path, additions, deletions }) => ({ path, added: additions, removed: deletions })),
+          total: filesTotal?.count ?? files.length,
+        }))
+        .toReversed(),
+    [summaries],
+  );
+}
+
+/** Opens a file of the thread in T3's own panel, as the tab that the next file replaces. */
+export function useOpenFile() {
+  return (thread: FoyerThreadRef, path: string) =>
+    useRightPanelStore.getState().openFile(refOf(thread), path, undefined, "preview");
+}

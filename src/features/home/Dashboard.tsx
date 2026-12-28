@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from "react";
 
-import { updateConfig, useConfig, type CardId, type FeatureId } from "../../core/config";
+import { updateConfig, useConfig, type CardId, type FeatureId, type FoyerConfig } from "../../core/config";
 import { useMetrics, useStartThread, useWorkspace } from "../../core/data";
 import { clock, duration, until, when } from "../../core/format";
 import {
@@ -461,15 +461,20 @@ function Insight() {
   );
 }
 
-export function Dashboard() {
-  const { features, home } = useConfig();
-  const columns = features.dashboard
+/** The columns that have a card switched on. */
+export const cardColumns = ({ features, home }: Pick<FoyerConfig, "features" | "home">) =>
+  features.dashboard
     ? home.columns
         .map((column) => column.filter((id) => features[CARDS[id].feature]))
         .filter((column) => column.length > 0)
     : [];
+
+export function Dashboard() {
+  const config = useConfig();
+  const { features } = config;
+  const columns = cardColumns(config);
   return (
-    <div className="fy-dashboard">
+    <div className="fy-dashboard" data-columns={columns.length}>
       {features.askBar || features.insight ? (
         <div className="fy-strip">
           {features.askBar ? (

@@ -11,6 +11,7 @@ const VERSION = "9.9.9";
 
 function sandbox() {
   const home = FS.mkdtempSync(Path.join(OS.tmpdir(), "foyer-cli-"));
+  process.on("exit", () => FS.rmSync(home, { recursive: true, force: true }));
   const bin = Path.join(home, "bin");
   const app = Path.join(home, "T3 & Code.app");
   FS.mkdirSync(bin);

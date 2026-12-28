@@ -72,6 +72,15 @@ export function dateRange(days: number, now: number): string {
 export const plural = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
+interface Entry {
+  readonly name: string;
+  readonly folder: boolean;
+}
+
+/** The order of a file list: folders above files, and `file 2` before `file 10`. */
+export const foldersFirst = (a: Entry, b: Entry) =>
+  Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true });
+
 /** Settings can come from someone else’s file, so any other scheme becomes a dead https address. */
 export function webLink(value: string): string {
   const address = value.trim();

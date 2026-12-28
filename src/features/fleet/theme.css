@@ -1,0 +1,82 @@
+/* What Fleet takes from the theme besides its colours: the picture, clear panels, and quiet motion. */
+
+#t3-fleet[data-picture] {
+  /* A theme that puts its own veil over the picture needs less of this one. */
+  --fleet-veil: 62%;
+  background-color: var(--fleet-bg);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--fleet-bg) var(--fleet-veil), transparent) 0 0),
+    var(--fleet-picture-image);
+  background-position: center, var(--fleet-picture-position);
+  background-repeat: no-repeat, var(--fleet-picture-repeat);
+  background-size: auto, var(--fleet-picture-size);
+}
+
+#t3-fleet[data-picture="veiled"] {
+  --fleet-veil: 26%;
+}
+
+/* These two fade the canvas into a solid page, which would hide the top and bottom of the picture. */
+#t3-fleet[data-picture]::before {
+  background: none;
+}
+
+#t3-fleet[data-picture] header {
+  background: linear-gradient(color-mix(in srgb, var(--fleet-bg) 46%, transparent), transparent);
+}
+
+/* Cards stay mostly solid. Blur behind each one would make a full canvas slow to move. */
+#t3-fleet[data-picture] :is(.node, .hub, .tile:not(.shell)) {
+  --fleet-panel: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.8% * var(--fleet-lift))), var(--fleet-bg)) 88%, transparent);
+  background-color: var(--fleet-panel);
+}
+
+#t3-fleet[data-picture] .node:not(.hub, .unread) {
+  background-image: none;
+}
+
+#t3-fleet[data-picture] .node.unread {
+  background-image: radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--news) 13%, transparent), transparent 62%);
+}
+
+#t3-fleet[data-picture] :is(.scope, header label, header select, header > button, .tools, .summary, .shelf, .ctx, .attention, .tile.pop) {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg)) 74%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+
+/* The quick view shows the same picture, so nothing changes under the chat when it takes the whole window. */
+#t3-fleet .peek-frame {
+  overflow: clip;
+  will-change: transform;
+}
+
+#t3-fleet[data-picture] .peek-frame {
+  --fleet-veil: 62%;
+  background: linear-gradient(color-mix(in srgb, var(--fleet-bg) var(--fleet-veil), transparent) 0 0),
+    var(--theme-background-image) center / cover no-repeat, var(--fleet-bg);
+}
+
+#t3-fleet[data-picture="veiled"] .peek-frame {
+  --fleet-veil: 72%;
+}
+
+#t3-fleet[data-picture] .peek-bar {
+  background: color-mix(in srgb, var(--fleet-bg) 40%, transparent);
+}
+
+/* The chat inside a card comes in softly instead of popping up. */
+.fleet-chat > * {
+  animation: fleet-arrive 200ms ease-out;
+}
+
+@keyframes fleet-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fleet-chat > * {
+    animation: none;
+  }
+}

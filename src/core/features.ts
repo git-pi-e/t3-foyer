@@ -169,9 +169,16 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "headerArtifacts",
         label: "Artifacts",
-        detail: "Files, plans, pages and pull requests a thread made",
+        detail: "The HTML pages, plans, pull requests and issues of a thread",
         slots: ["header"],
         needs: ["artifacts"],
+      },
+      {
+        id: "headerActivity",
+        label: "Live activity",
+        detail: "A panel beside the chat with the files an agent reads and changes, and its Git commands",
+        slots: ["header"],
+        needs: ["activity", "projects"],
       },
       {
         id: "headerLoops",
@@ -310,7 +317,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "shortcuts",
         label: "Keyboard shortcuts",
-        detail: "⌘⌥G Home, ⌘⌥O Open Loops, ⌘⌥L Library, ⌘⌥K Fleet, ⌘⌥F focus, ⌘⌥, settings",
+        detail: "⌘⌥G Home, ⌘⌥O Open Loops, ⌘⌥L Library, ⌘⌥K Fleet, ⌘⌥Y activity, ⌘⌥F focus, ⌘⌥, settings",
         slots: ["layout"],
         needs: ["navigation"],
       },

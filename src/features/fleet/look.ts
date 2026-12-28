@@ -1,7 +1,7 @@
 // Gives Fleet the active T3 theme, both to its stylesheet and to what it draws on a canvas.
 import { BLACK, contrast, luminance, mix, readable, WHITE, type Rgb } from "../../core/readable";
 import { withColors } from "../../ui/read-colors";
-import { amountsOf, deepen, recipeOf, type Amounts, type Kind, type Source } from "./tint";
+import { amountsOf, deepen, recipeOf, type Amounts, type Kind, type Source, type Status } from "./tint";
 
 // The "contrast" ones follow the user's own Contrast setting in T3.
 const SOURCES = {
@@ -10,7 +10,13 @@ const SOURCES = {
   card: "var(--card, var(--background, white))",
   hot: "var(--primary, #3b82f6)",
   onHot: "var(--primary-foreground, white)",
+  // The same ones that T3's sidebar writes a thread's state in.
+  work: "var(--info-foreground, var(--info, #60a5fa))",
+  wait: "var(--warning-foreground, var(--warning, #f59e0b))",
+  bad: "var(--error-foreground, var(--destructive, #ef4444))",
+  good: "var(--success-foreground, var(--success, #10b981))",
 };
+const STATUSES = ["work", "wait", "bad", "good"] as const;
 
 export type ThemeSample = Readonly<Record<keyof typeof SOURCES, Rgb>>;
 
@@ -19,13 +25,10 @@ export interface FleetLook {
   readonly amounts: Amounts;
 }
 
-// Every status colour Fleet writes text in: running, asking, waiting, failed and done.
-const STATUS: ReadonlyArray<Rgb> = [
-  [255, 153, 116],
-  [143, 184, 255],
-  [242, 194, 116],
-  [255, 130, 132],
-  [111, 211, 156],
+// Colours of Fleet's own that no status in the theme stands for. They tell projects apart.
+const OWN: ReadonlyArray<Rgb> = [
+  [192, 163, 255],
+  [247, 180, 120],
 ];
 /** A little above the minimum, because smoothed letters lose some of their strength. */
 const GOAL = 4.7;
@@ -37,24 +40,37 @@ function least(start: number, passes: (share: number) => boolean): number {
 }
 
 /** The look on one canvas colour, and whether plain text reads on everything there. */
-function lookOn(bg: Rgb, { text, card, hot, onHot }: ThemeSample, light: boolean, useCard: boolean) {
+function lookOn(bg: Rgb, theme: ThemeSample, light: boolean, useCard: boolean) {
+  const { text, card, hot, onHot } = theme;
   const first = readable(text, useCard ? [bg, card] : [bg]);
   const surface = light ? (useCard ? card : mix(bg, first, 0.05)) : mix(bg, first, 0.12);
   // A card that needs attention has a wash in its corner, and a pressed button is a shade of the text.
-  const unders = [bg, surface, mix(surface, first, 0.16), ...STATUS.map((status) => mix(surface, status, 0.13))];
+  const unders = [bg, surface, mix(surface, first, 0.16), ...STATUSES.map((status) => mix(surface, theme[status], 0.2))];
   const fg = readable(first, unders);
   const reads = (color: Rgb) => unders.every((under) => contrast(color, under) >= GOAL);
   const settle = least(0, (share) =>
-    STATUS.every((status) => {
-      const color = mix(light ? deepen(status) : status, fg, share);
+    OWN.every((own) => {
+      const color = mix(light ? deepen(own) : own, fg, share);
       // Its card has a wash of the same colour right behind it.
       return reads(color) && contrast(color, mix(surface, color, 0.2)) >= GOAL;
     }),
   );
   const raised = light ? surface : fg;
   const accent = readable(hot, [bg, surface]);
+  // A status sits on the canvas, on a card, and on a wash of itself.
+  const status = (name: Status) => readable(theme[name], [bg, surface, mix(surface, theme[name], 0.28)], GOAL);
   const look: FleetLook = {
-    colors: { bg, fg, raised, hot: accent, onHot: readable(onHot, [accent]) },
+    colors: {
+      bg,
+      fg,
+      raised,
+      hot: accent,
+      onHot: readable(onHot, [accent]),
+      work: status("work"),
+      wait: status("wait"),
+      bad: status("bad"),
+      good: status("good"),
+    },
     amounts: {
       lift: light ? 12 : 1,
       faint: least(0.62, (share) => reads(mix(bg, fg, share))),
@@ -113,6 +129,28 @@ export function paint(color: string, kind: Kind = "bg"): string {
   return result;
 }
 
+/**
+ * How to paint the theme's own picture, or null for a theme without one.
+ * Some themes place it on the page itself, with a veil and a size of their own, and Fleet copies that.
+ */
+function pictureOf(root: HTMLElement) {
+  const style = getComputedStyle(root);
+  if (["", "none"].includes(style.getPropertyValue("--theme-background-image").trim())) return null;
+  const image = "var(--theme-background-image)";
+  if (!style.backgroundImage.includes("url(")) {
+    return { image, size: "cover", position: "center", repeat: "no-repeat", veiled: false };
+  }
+  // The address can hold the whole picture, so the variable stands in for it.
+  const layers = style.backgroundImage.replace(/url\((?:"[^"]*"|[^)]*)\)/g, image);
+  return {
+    image: layers,
+    size: style.backgroundSize,
+    position: style.backgroundPosition,
+    repeat: style.backgroundRepeat,
+    veiled: layers !== image,
+  };
+}
+
 /** Follows the theme. `onChange` gets "light" or "dark" now, and after every change of colour. */
 export function followTheme(element: HTMLElement, onChange: (theme: "light" | "dark") => void) {
   const root = document.documentElement;
@@ -121,7 +159,8 @@ export function followTheme(element: HTMLElement, onChange: (theme: "light" | "d
   const apply = () => {
     const light = !root.classList.contains("dark");
     const sample = readTheme();
-    const signature = JSON.stringify([light, sample]);
+    const picture = pictureOf(root);
+    const signature = JSON.stringify([light, sample, picture]);
     if (!sample || signature === last) return;
     last = signature;
     look = lookOf(sample, light);
@@ -131,6 +170,12 @@ export function followTheme(element: HTMLElement, onChange: (theme: "light" | "d
     for (const [name, amount] of Object.entries(look.amounts)) {
       const plain = name === "lift" || name === "shade";
       element.style.setProperty(`--fleet-${name}`, plain ? String(amount) : `${(amount * 100).toFixed(1)}%`);
+    }
+    // ./theme.css paints the picture, and lets the panels over it go clear.
+    if (picture) element.dataset.picture = picture.veiled ? "veiled" : "plain";
+    else delete element.dataset.picture;
+    for (const [name, value] of Object.entries(picture ?? {})) {
+      if (typeof value === "string") element.style.setProperty(`--fleet-picture-${name}`, value);
     }
     onChange(light ? "light" : "dark");
   };

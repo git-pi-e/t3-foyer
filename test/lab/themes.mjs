@@ -4,7 +4,7 @@
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
-import { labFolder, mine, openLab, shoot } from "./browser.mjs";
+import { labFolder, mine, openLab, openThread, shoot } from "./browser.mjs";
 
 const folder = Path.join(labFolder, "t3/userdata/themes");
 const own = FS.existsSync(folder)
@@ -73,6 +73,23 @@ const TILES = {
   "terminal title": "#t3-fleet .tile.shell .bar",
   "note title": "#t3-fleet .tile.note .bar",
   "note checklist": "#t3-fleet .tile.note .body",
+};
+const ACTIVITY = {
+  "panel title": ".fy-activity h2",
+  tab: ".fy-activity .fy-segmented button",
+  "row title": ".fy-activity .fy-row-text > strong",
+  "row detail": ".fy-activity .fy-row-text > span",
+  "read tag": ".fy-act:not([data-severity])",
+  "edit tag": ".fy-act[data-severity=warn]",
+  "create tag": ".fy-act[data-severity=good]",
+  "move tag": ".fy-act[data-severity=ask]",
+  "delete tag": ".fy-act[data-severity=bad]",
+};
+const TREE = {
+  follow: ".fy-act-follow",
+  "file name": ".fy-activity [data-path]:not([data-lit]) > span",
+  "lit file name": ".fy-activity [data-path][data-lit] > span",
+  "lit tag": ".fy-activity [data-lit] .fy-act",
 };
 // Icons and large text need less contrast than small text.
 const EASIER = new Set([...LARGE, "T3's header icons"]);
@@ -204,72 +221,126 @@ const openPanels = async (page) => {
 };
 const openTiles = async (page) => {
   await page.locator("#t3-fleet .node", { hasText: "Sync the route file" }).first().click({ button: "right" });
-  await page.locator("#t3-fleet .ctx button", { hasText: "Terminal here" }).click();
+  await page.locator("#t3-fleet .ctx button", { hasText: "Terminal here" }).click({ timeout: 8_000 });
   await page.locator("#t3-fleet .shell-view canvas").first().waitFor();
   await page.mouse.click(60, 500, { button: "right" });
   await page.locator("#t3-fleet .ctx button", { hasText: "Note" }).first().click();
   await page.locator("#t3-fleet .tile.note textarea").first().fill("Ask about the ferry");
 };
 
-/** Fleet covers the window, so the wallpaper plays no part. */
-async function fleetText(theme, appearance, part, selectors, prepare) {
-  // Wide enough that neither panel, nor its shadow, lies over a card.
-  const { page, context, errors } = await openLab({
-    width: 2_200,
-    storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance, "fleet.canvas.v1": "{}" },
-  });
+const openFleet = (prepare) => async (page) => {
   await page.locator('.fy-nav-item:has-text("Fleet")').click();
   await page.locator("#t3-fleet .node").first().waitFor();
   await prepare(page);
-  await page.waitForTimeout(700);
-  await shoot(page, `theme-${theme}-${appearance}-fleet-${part}`);
-  const lowest = lowestOf(await measure(page, await collect(page, selectors)));
-  await context.close();
+};
+const openActivity = (tab) => async (page) => {
+  await openThread(page, "Packing list");
+  await page.locator(".fy-header-pill[title=Activity]").click();
+  await page.locator(".fy-activity .fy-segmented button", { hasText: tab }).click();
+  await page.locator(".fy-activity .fy-act").first().waitFor();
+  // The glow only lasts seconds, so the test keeps one row lit.
+  await page.evaluate(() => {
+    const row = document.querySelector(".fy-activity [data-path='README.md']");
+    if (row) row.dataset.lit = "";
+  });
+};
+
+/** A part that covers its own ground, so the wallpaper plays no part. */
+async function partText(theme, appearance, part, selectors, prepare) {
+  // Wide enough that neither of Fleet's panels, nor its shadow, lies over a card.
+  const { page, context, errors } = await openLab({
+    width: 2_200,
+    storage: {
+      "t3code:theme": theme,
+      "t3code:theme-appearance-mode": appearance,
+      "fleet.canvas.v1": "{}",
+      "foyer:activity:v1": "{}",
+    },
+  });
+  let lowest;
+  try {
+    await prepare(page);
+    await page.waitForTimeout(700);
+    await shoot(page, `theme-${theme}-${appearance}-${part.replace(" ", "-")}`);
+    lowest = lowestOf(await measure(page, await collect(page, selectors)));
+  } finally {
+    await context.close();
+  }
+  const worst = [...lowest].sort((a, b) => a[1] - b[1])[0];
+  if (!worst) throw new Error("Nothing was on screen.");
   const missing = Object.keys(selectors).filter((name) => !lowest.has(name));
   const low = [...lowest].filter(([, ratio]) => ratio < 4.5);
   if (low.length + errors.length + missing.length > 0) weak += 1;
-  const worst = [...lowest].sort((a, b) => a[1] - b[1])[0];
   console.log(
-    `${low.length + errors.length === 0 ? "ok  " : "LOW "}  ${theme} ${appearance}, fleet ${part}: lowest ${worst[1].toFixed(1)} (${worst[0]})` +
+    `${low.length + errors.length === 0 ? "ok  " : "LOW "}  ${theme} ${appearance}, ${part}: lowest ${worst[1].toFixed(1)} (${worst[0]})` +
       (low.length > 0 ? ` | ${low.map(([name, ratio]) => `${name} ${ratio.toFixed(1)}`).join(", ")}` : "") +
       (missing.length > 0 ? ` | not on screen: ${missing.join(", ")}` : "") +
       (errors.length > 0 ? ` | ${errors.join("; ")}` : ""),
   );
 }
 
+/** Everything on Home, on one wallpaper. `needed` says how clear each text has to be. */
+async function homeText(theme, appearance, wallpaper, needed) {
+  const { page, context, errors } = await openLab({
+    config: { name: "Ada", wallpaper: { active: wallpaper } },
+    storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance },
+  });
+  let lowest;
+  let shown;
+  try {
+    await shoot(page, `theme-${theme}-${appearance}-${wallpaper}`);
+    shown = await page.evaluate(() => (document.documentElement.classList.contains("dark") ? "dark" : "light"));
+    lowest = lowestOf(await measure(page, await collect(page)));
+  } finally {
+    await context.close();
+  }
+  const worst = [...lowest].sort((a, b) => a[1] - b[1])[0];
+  if (!worst) throw new Error("Nothing was on screen.");
+  const missing = Object.keys(TEXT).filter((name) => !lowest.has(name));
+  const low = [...lowest].filter(([name, ratio]) => ratio < needed(name));
+  if (low.length + errors.length + missing.length > 0 || shown !== appearance) weak += 1;
+  console.log(
+    `${low.length + errors.length === 0 ? "ok  " : "LOW "}  ${theme} ${appearance}, ${wallpaper}: lowest ${worst[1].toFixed(1)} (${worst[0]})` +
+      (low.length > 0 ? ` | ${low.map(([name, ratio]) => `${name} ${ratio.toFixed(1)} of ${needed(name).toFixed(1)}`).join(", ")}` : "") +
+      (missing.length > 0 ? ` | not on screen: ${missing.join(", ")}` : "") +
+      (shown === appearance ? "" : ` | T3 showed ${shown}`) +
+      (errors.length > 0 ? ` | ${errors.join("; ")}` : ""),
+  );
+}
+
+/** Tries again once, so one slow page on a busy computer does not end the whole run. */
+async function twice(name, work) {
+  for (const last of [false, true]) {
+    try {
+      return await work();
+    } catch (error) {
+      if (!last) continue;
+      weak += 1;
+      console.log(`FAIL  ${name}: ${String(error.message).split("\n")[0]}`);
+    }
+  }
+}
+
 for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.includes(only) && mine(index))) {
-  await fleetText(theme, appearance, "cards", FLEET, openPanels);
-  await fleetText(theme, appearance, "tiles", TILES, openTiles);
-  if (process.env.LAB_ONLY === "fleet") continue;
-  const stock = await stockText(theme, appearance);
+  const part = process.env.LAB_ONLY;
+  const measured = (name, selectors, prepare) =>
+    twice(`${theme} ${appearance}, ${name}`, () => partText(theme, appearance, name, selectors, prepare));
+  if (part !== "fleet") {
+    await measured("activity log", ACTIVITY, openActivity("Log"));
+    await measured("activity files", TREE, openActivity("Files"));
+  }
+  if (part === "activity") continue;
+  await measured("fleet cards", FLEET, openFleet(openPanels));
+  await measured("fleet tiles", TILES, openFleet(openTiles));
+  if (part === "fleet") continue;
+  const stock = (await twice(`${theme} ${appearance}, stock`, () => stockText(theme, appearance))) ?? new Map();
   const needed = (name) =>
     name.startsWith("T3's") && stock.has(name) ? Math.min(4.5, stock.get(name) - 0.15) : EASIER.has(name) ? 3 : 4.5;
   for (const wallpaper of WALLPAPERS) {
     if (wallpaper === "theme" && !pictured) continue;
     // Random themes only need the two cases that differ most.
     if (theme.startsWith("random-") && !["none", "auto"].includes(wallpaper)) continue;
-    const { page, context, errors } = await openLab({
-      config: { name: "Ada", wallpaper: { active: wallpaper } },
-      storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance },
-    });
-    await shoot(page, `theme-${theme}-${appearance}-${wallpaper}`);
-    const active = await page.evaluate(() => [
-      document.documentElement.classList.contains("dark") ? "dark" : "light",
-      getComputedStyle(document.documentElement).getPropertyValue("--theme-background-image").trim() !== "",
-    ]);
-    const lowest = lowestOf(await measure(page, await collect(page)));
-    const missing = Object.keys(TEXT).filter((name) => !lowest.has(name));
-    const low = [...lowest].filter(([name, ratio]) => ratio < needed(name));
-    if (low.length + errors.length + missing.length > 0 || active[0] !== appearance) weak += 1;
-    const worst = [...lowest].sort((a, b) => a[1] - b[1])[0];
-    console.log(
-      `${low.length + errors.length === 0 ? "ok  " : "LOW "}  ${theme} ${appearance}, ${wallpaper}: lowest ${worst[1].toFixed(1)} (${worst[0]})` +
-        (low.length > 0 ? ` | ${low.map(([name, ratio]) => `${name} ${ratio.toFixed(1)} of ${needed(name).toFixed(1)}`).join(", ")}` : "") +
-        (missing.length > 0 ? ` | not on screen: ${missing.join(", ")}` : "") +
-        (active[0] === appearance ? "" : ` | T3 showed ${active[0]}`) +
-        (errors.length > 0 ? ` | ${errors.join("; ")}` : ""),
-    );
-    await context.close();
+    await twice(`${theme} ${appearance}, ${wallpaper}`, () => homeText(theme, appearance, wallpaper, needed));
   }
 }
 console.log(weak === 0 ? "\nReadable in every theme." : `\n${weak} mixes need work.`);

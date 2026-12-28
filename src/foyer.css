@@ -135,7 +135,7 @@
   box-shadow: inset 0 0 0 2px currentcolor;
 }
 
-:is(.fy-below, .fy-page, .fy-hero, .fy-popover, .fy-dialog, .fy-sidebar-top, .fy-sidebar-bottom, .fy-header-controls, .fy-segmented)
+:is(.fy-below, .fy-page, .fy-hero, .fy-popover, .fy-activity, .fy-dialog, .fy-sidebar-top, .fy-sidebar-bottom, .fy-header-controls, .fy-segmented)
   :is(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--ring, var(--fy-primary));
   outline-offset: 1px;
@@ -220,9 +220,8 @@
   --fy-track: var(--fy-share-track, 0.08);
 }
 
-.fy-segmented button:disabled {
+.fy-segmented button[aria-disabled="true"] {
   opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .fy-modes {
@@ -298,7 +297,7 @@ select.fy-modes option {
   --fy-hue-text: color-mix(in oklab, var(--fy-hue) 32%, var(--fy-fg));
 }
 
-html[data-foyer-tone] :is(.fy-popover, .fy-dialog) [data-severity][data-severity] {
+html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity][data-severity] {
   --fy-hue-text: var(--fy-fg);
 }
 
@@ -396,6 +395,7 @@ html[data-foyer-tone] :is(.fy-popover, .fy-dialog) [data-severity][data-severity
 }
 
 .fy-popover,
+.fy-activity,
 .fy-dialog {
   --fy-fg: var(--fy-safe-pop-fg, var(--popover-foreground, #18181b));
   --fy-muted: var(--fy-safe-pop-muted, var(--muted-foreground, #71717a));
@@ -802,7 +802,7 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   text-align: center;
 }
 
-.fy-header-controls[data-room="icons"] .fy-header-pill > span {
+.fy-header-controls:is([data-room="icons"], [data-room="none"]) .fy-header-pill > span {
   display: none;
 }
 
@@ -847,9 +847,27 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   scrollbar-gutter: stable both-edges;
 }
 
-[data-chat-composer-overlay][data-foyer-home]::before {
+[data-chat-composer-overlay][data-foyer-home="cards"]::before {
   flex: none;
   flex-basis: clamp(12.5rem, 25vh, 16rem) !important;
+}
+
+/* With no cards below, the row belongs to the composer, so it sits right under it in the middle. */
+[data-foyer-home="row"] .fy-strip {
+  justify-content: center;
+}
+
+[data-foyer-home="row"] .fy-strip-end {
+  margin-inline-start: 0;
+}
+
+/* One or two columns keep the width that a card has next to two others. */
+.fy-dashboard[data-columns="1"] {
+  max-width: 34rem;
+}
+
+.fy-dashboard[data-columns="2"] {
+  max-width: 54rem;
 }
 
 :root[data-foyer-hide-details] main:has(.fy-hero) [data-thread-details-card] {
@@ -882,14 +900,34 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -8rem -16rem -6rem;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--fy-scrim) var(--fy-scrim-share), transparent) 48%,
-    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.35), transparent) 78%,
+  /* A band across the whole width, because a patch around the words shows as a dark blot on a bright sky. */
+  inset: -12rem -100vw -10rem;
+  background: linear-gradient(
+    transparent,
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.18), transparent) 12%,
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.7), transparent) 28%,
+    color-mix(in oklab, var(--fy-scrim) var(--fy-scrim-share), transparent) 38% 66%,
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.55), transparent) 80%,
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.14), transparent) 92%,
     transparent
   );
   pointer-events: none;
+}
+
+/* With cards below, the greeting is close to the header, which would cut the band off with a hard edge. */
+/* So there the shade lies behind the header as well, and starts at the top of the window. */
+:root[data-foyer-pictured] [data-foyer-home="cards"] .fy-hero::before {
+  content: none;
+}
+
+:root[data-foyer-pictured] [data-chat-column]:has([data-foyer-home="cards"]) {
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.5), transparent),
+    color-mix(in oklab, var(--fy-scrim) var(--fy-scrim-share), transparent) 9rem 16rem,
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.5), transparent) 20rem,
+    color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.12), transparent) 25rem,
+    transparent 29rem
+  );
 }
 
 [data-foyer-wall] .fy-hero > h1 {
@@ -1815,6 +1853,198 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   width: 0.9rem;
 }
 
+/* Live activity */
+
+.fy-activity {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: clamp(17rem, 28%, 21rem);
+  margin: 0.25rem 0.5rem 0.5rem 0;
+  padding: 0.7rem 0.75rem 0.75rem;
+  overflow: hidden;
+  border-radius: min(var(--fy-radius), 1.1rem);
+  font-size: 0.8125rem;
+}
+
+/* A narrow chat keeps its width. The panel lies over the conversation and stops above the composer. */
+.fy-activity[data-over] {
+  position: absolute;
+  z-index: 40;
+  inset: 0 0 9rem auto;
+  width: min(21rem, calc(100% - 1rem));
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 38%);
+}
+
+.fy-activity > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.fy-activity > header h2 {
+  flex: 1;
+  padding-inline-start: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+
+.fy-activity > header .fy-button {
+  min-height: 1.75rem;
+}
+
+.fy-act-follow {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+}
+
+.fy-activity > .fy-segmented {
+  display: flex;
+}
+
+.fy-activity > .fy-segmented button {
+  flex: 1 1 auto;
+  padding-inline: 0.35rem;
+}
+
+.fy-activity-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.fy-activity .fy-tree {
+  padding: 0;
+}
+
+.fy-activity .fy-tree .fy-tree {
+  margin-inline-start: 0.8rem;
+  padding-inline-start: 0.35rem;
+}
+
+.fy-activity .fy-tree button {
+  font-size: 0.8125rem;
+}
+
+.fy-activity .fy-tree button > span:not(.fy-tree-arrow) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-activity .fy-tree-arrow,
+.fy-act {
+  flex: none;
+}
+
+.fy-act {
+  margin: 0;
+}
+
+.fy-activity small {
+  flex: none;
+  color: var(--fy-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fy-tree button[data-lit] {
+  background: var(--fy-hover);
+  box-shadow: inset 2px 0 0 var(--fy-primary);
+  animation: fy-appear 240ms ease-out;
+}
+
+/* A tag's text is matched to its tint on the plain panel, so a lit row must not show through it. */
+.fy-tree button[data-lit] .fy-act {
+  --fy-under: var(--fy-soft);
+  background: linear-gradient(var(--fy-under) 0 0), var(--fy-base);
+}
+
+.fy-tree button[data-lit] .fy-act[data-severity] {
+  --fy-under: color-mix(in oklab, var(--fy-hue) var(--fy-tint), transparent);
+}
+
+.fy-tree button[data-gone] > span {
+  text-decoration: line-through;
+}
+
+.fy-act-row {
+  display: flex;
+  align-items: center;
+}
+
+.fy-files .fy-act-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.fy-files .fy-act-row > .fy-button {
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+}
+
+.fy-activity .fy-row-text > strong {
+  font-size: 0.8125rem;
+}
+
+.fy-activity .fy-row-text > span {
+  font-size: 0.75rem;
+}
+
+.fy-activity summary {
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.fy-activity summary:hover {
+  background: var(--fy-soft);
+}
+
+.fy-activity summary > .fy-row-text {
+  display: inline-grid;
+  vertical-align: top;
+}
+
+.fy-activity details button {
+  font-size: 0.8125rem;
+}
+
+.fy-act-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-start: 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--fy-soft);
+}
+
+.fy-act-filter > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.fy-activity, .fy-popover-end) > footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.25rem 0;
+  border-top: 1px solid var(--fy-line);
+}
+
 /* Settings */
 
 .fy-settings {
@@ -2080,12 +2310,19 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 }
 
 /* Fleet's quick view cuts T3's window down to its middle 1000 pixels, so the header moves inside that. */
-:root:has(#t3-fleet.peeking) main[data-slot="sidebar-inset"] [data-chat-header] {
+:root:has(#t3-fleet.peeking:not(.dissolving)) main[data-slot="sidebar-inset"] [data-chat-header] {
   padding-inline: calc(max(0px, 50% - 500px) + 1.25rem) !important;
 }
 
-:root:has(#t3-fleet.peeking) :is([data-thread-details-card], [data-panel-layout-controls], .fy-dashboard) {
+:root:has(#t3-fleet.peeking:not(.dissolving))
+  :is([data-thread-details-card], [data-panel-layout-controls], .fy-dashboard, .fy-activity, .fy-header-pill[title="Activity"]) {
   display: none;
+}
+
+/* Where the theme shows a picture behind the chat, Foyer's panels go as clear as T3's own. */
+:root[data-foyer-themed] :is(.fy-activity, .fy-popover) {
+  background: color-mix(in oklab, var(--fy-base) 74%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
 }
 
 @media (max-width: 47.99rem) {

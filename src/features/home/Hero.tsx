@@ -7,26 +7,26 @@ import { useUi } from "../../core/ui-state";
 import { Boundary } from "../../kernel/slot";
 import { useNow } from "../../ui/kit";
 import { useReportHome } from "../wallpaper/Wallpaper";
-import { Dashboard } from "./Dashboard";
+import { cardColumns, Dashboard } from "./Dashboard";
 
 type Props = Record<string, unknown>;
 
 /**
- * An empty element at the end of the composer's overlay, which the cards render into.
- * Without cards the overlay is left alone, and T3 centers the composer as usual.
+ * An empty element at the end of the composer's overlay, which the row and the cards render into.
+ * `cards` moves the composer up to make room for them. A `row` alone leaves it in the middle, where T3 has it.
  */
 function useBelowComposer(
   start: React.RefObject<HTMLElement | null>,
-  wanted: boolean,
+  wanted: "cards" | "row" | null,
 ): HTMLElement | null {
   const [place, setPlace] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const overlay = start.current?.closest<HTMLElement>("[data-chat-composer-overlay]");
-    if (!overlay || !wanted) return;
+    if (!overlay || wanted === null) return;
     const element = document.createElement("div");
     element.className = "fy-below";
     overlay.append(element);
-    overlay.dataset.foyerHome = "";
+    overlay.dataset.foyerHome = wanted;
     setPlace(element);
     return () => {
       delete overlay.dataset.foyerHome;
@@ -45,12 +45,13 @@ export function Hero({
   readonly slotProps: Props;
   readonly Original: ComponentType<Props>;
 }) {
-  const { features, name, subtitle } = useConfig();
+  const config = useConfig();
+  const { features, name, subtitle } = config;
   const { focus } = useUi();
   const now = useNow();
   const root = useRef<HTMLDivElement>(null);
-  const cards = !focus && (features.dashboard || features.askBar || features.insight);
-  const below = useBelowComposer(root, cards);
+  const row = features.askBar || features.insight;
+  const below = useBelowComposer(root, focus ? null : cardColumns(config).length > 0 ? "cards" : row ? "row" : null);
   useReportHome();
   return (
     <div ref={root} className="fy-hero" data-greeting={features.greeting}>

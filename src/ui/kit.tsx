@@ -117,9 +117,10 @@ export function Segmented<T extends string>({
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
-          disabled={option.disabled !== undefined}
+          // It still takes a click, because a dead button cannot say what it needs.
+          aria-disabled={option.disabled !== undefined}
           title={option.disabled}
-          onClick={() => onChange(option.value)}
+          onClick={() => (option.disabled === undefined ? onChange(option.value) : toast(option.disabled))}
         >
           {option.label}
         </button>
@@ -284,12 +285,14 @@ export function Toasts() {
     },
     () => toasts,
   );
-  return (
+  // In the body, because Fleet's quick view cuts everything in T3's own window down to the chat.
+  return createPortal(
     <div className="fy-toasts" role="status">
       {shown.map(({ id, text }) => (
         <p key={id}>{text}</p>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

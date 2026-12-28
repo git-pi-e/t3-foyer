@@ -45,6 +45,7 @@ import { drawWires, drawCards, cardAt, setLight } from "./lod.js";
 import { followTheme } from "../look";
 import { drawing, attachDrawing } from "./drawing.js";
 import { worktrees } from "./worktree.js";
+import { quickView } from "../quick-view";
 const isScreen = (type) => type === "browser" || type === "device";
 const paths = {
   refresh: '<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',
@@ -2695,254 +2696,35 @@ export function install(api) {
   });
   window.addEventListener("blur", () => closeMenu());
 
-  // Quick view: T3's own thread view in a window over the canvas, like Little
-  // Arc. Fleet steps out of the top layer, T3's main column is scaled into a
-  // framed window, and a click outside puts everything back. Open keeps the
-  // thread as the main view.
   let peek = null;
   const appRoot = () => document.getElementById("root");
-  function openFull(n) {
-    markRead(n);
-    endPeek();
-    dialog.close();
-    void router.navigate({ to: "/$environmentId/$threadId", params: n.ref });
-  }
-  // Motion, after Little Arc: the window grows out of what was clicked with a
-  // slight tilt and settles with a small spring. It shrinks back into its
-  // card on close and expands into the full app on Open.
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const still = { dx: 0, dy: 0, k: 1, tilt: 0 };
-  function origin3d(from) {
-    const g = peek.geo;
-    if (!from || !from.width) return { dx: 0, dy: 16, k: 0.94, tilt: 3 };
-    return {
-      dx: from.left + from.width / 2 - g.cx,
-      dy: from.top + from.height / 2 - g.cy,
-      k: Math.max(0.12, Math.min(0.9, from.width / g.w)),
-      tilt: 11,
-    };
-  }
-  // A transform around the window's centre, composed before the element's
-  // own transform. Both ends share one function list so they interpolate.
-  const around = (px, py, m) =>
-    `translate(${px + m.dx}px, ${py + m.dy}px) perspective(1800px) rotateX(${m.tilt}deg) scale(${m.k}) translate(${-px}px, ${-py}px)`;
-  function motion(m, toward, options) {
-    const g = peek.geo,
-      root = appRoot(),
-      frame = $(".peek-frame");
-    const rp = [g.cx - g.rootLeft, g.cy - g.rootTop],
-      fp = [g.cx - g.fx, g.cy - g.fy];
-    const frames = (pivot, base) => {
-      const a = { transform: around(pivot[0], pivot[1], m) + base, opacity: 0 },
-        b = { transform: around(pivot[0], pivot[1], still) + base, opacity: 1 };
-      return toward === "in"
-        ? [a, { opacity: 1, offset: 0.3 }, b]
-        : [b, { opacity: 1, offset: 0.55 }, a];
-    };
-    return [
-      root.animate(frames(rp, " " + g.base), options),
-      frame.animate(frames(fp, ""), options),
-    ];
-  }
-  function openPeek(
-    n,
-    from,
-    go = () =>
-      router.navigate({
-        to: "/$environmentId/$threadId",
-        params: n.ref,
-        replace: true,
-      }),
-  ) {
-    closeMenu();
-    closePanel();
-    markRead(n);
-    const first = !peek;
-    if (first) {
-      const root = appRoot();
-      peek = {
-        back: router.state?.location?.href,
-        style: root?.getAttribute("style"),
-      };
-      dialog.close();
-      dialog.show();
-      syncChatLayer();
-      dialog.classList.add("peeking");
-      $(".peek-scrim").hidden = $(".peek-frame").hidden = false;
-      // Hidden until T3 has drawn the thread, so the old page never flashes.
-      $(".peek-frame").style.opacity = "0";
-      if (root) root.style.opacity = "0";
-    }
-    peek.id = n.id;
-    peek.from = from;
-    const bar = $(".peek-bar");
-    bar.querySelector("strong").textContent = n.title;
-    bar.querySelector("small").textContent = [n.host, n.project]
-      .filter(Boolean)
-      .join(" · ");
-    bar.dataset.state = n.state;
-    Promise.resolve()
-      .then(go)
-      .catch((error) => {
-        console.error("Fleet quick view", error);
-        notify("T3 Code couldn’t open this. " + (error?.message || ""));
-        closePeek();
-      });
-    // Two frames: T3 renders the new route, then the window grows in.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (!peek || peek.id !== n.id) return;
-        layoutPeek();
-        appRoot()?.style.removeProperty("opacity");
-        $(".peek-frame").style.opacity = "";
-        if (first && !reduced())
-          motion(origin3d(from), "in", {
-            duration: 460,
-            easing: "cubic-bezier(0.2, 1.1, 0.3, 1)",
-          });
-      }),
-    );
-  }
-  function layoutPeek() {
-    const root = appRoot();
-    if (!peek || !root) return;
-    root.style.transform = root.style.clipPath = "";
-    const box = root.getBoundingClientRect(),
-      main =
-        document.querySelector('[data-slot="sidebar-inset"]') || root;
-    const r = main.getBoundingClientRect();
-    const Wv = dialog.clientWidth,
-      Hv = dialog.clientHeight,
-      head = 46,
-      margin = 26;
-    // The conversation column, at most 1000px of T3's main area.
-    const cw = Math.min(r.width, 1000),
-      cl = r.left + (r.width - cw) / 2;
-    const s = Math.min(1, (Hv - 2 * margin - head) / r.height, (Wv * 0.94) / cw);
-    const bw = cw * s,
-      bh = r.height * s,
-      bx = (Wv - bw) / 2,
-      by = (Hv - bh - head) / 2 + head;
-    const base = `translate(${bx - (cl - box.left) * s - box.left}px, ${by - (r.top - box.top) * s - box.top}px) scale(${s})`;
-    const radius = 14 / s;
-    peek.geo = {
-      base,
-      clip: `inset(${r.top - box.top}px ${box.right - cl - cw}px ${box.bottom - r.bottom}px ${cl - box.left}px round 0px 0px ${radius}px ${radius}px)`,
-      rootLeft: box.left,
-      rootTop: box.top,
-      fx: bx,
-      fy: by - head,
-      w: bw,
-      cx: bx + bw / 2,
-      cy: by - head + (bh + head) / 2,
-    };
-    Object.assign(root.style, {
-      position: "relative",
-      zIndex: "2",
-      transformOrigin: "0 0",
-      transform: base,
-      clipPath: peek.geo.clip,
-    });
-    Object.assign($(".peek-frame").style, {
-      left: bx + "px",
-      top: by - head + "px",
-      width: bw + "px",
-      height: bh + head + "px",
-    });
-  }
-  // Put T3's view back where it was. Fleet's own state is untouched.
-  function endPeek() {
-    if (!peek) return;
-    const root = appRoot();
-    for (const a of peek.animations || []) a.cancel();
-    if (root) {
-      root.getAnimations?.().forEach((a) => a.cancel());
-      if (peek.style == null) root.removeAttribute("style");
-      else root.setAttribute("style", peek.style);
-    }
-    dialog.classList.remove("peeking");
-    $(".peek-frame").getAnimations?.().forEach((a) => a.cancel());
-    $(".peek-scrim").getAnimations?.().forEach((a) => a.cancel());
-    $(".peek-scrim").hidden = $(".peek-frame").hidden = true;
-    const back = peek.back;
-    peek = null;
-    return back;
-  }
-  function closePeek(open = false) {
-    if (!peek || peek.closing) return;
-    peek.closing = true;
-    const finish = () => {
-      if (open) {
-        endPeek();
-        dialog.close();
-        return;
-      }
-      const back = endPeek();
-      try {
-        if (back) void router.navigate({ href: back, replace: true });
-      } catch {}
-      dialog.close();
-      if (chatCount) dialog.show();
-      else dialog.showModal();
-      syncChatLayer();
-      focusCanvas();
-      queue();
-    };
-    if (reduced() || !peek.geo) return finish();
-    const fade = $(".peek-scrim").animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: open ? 300 : 240,
-      fill: "forwards",
-    });
-    if (open) {
-      // Expand into the full app: the window becomes the whole screen.
-      const root = appRoot();
-      peek.animations = [
-        fade,
-        root.animate(
-          [
-            { transform: peek.geo.base, clipPath: peek.geo.clip },
-            {
-              transform: "translate(0px, 0px) scale(1)",
-              clipPath: "inset(0px 0px 0px 0px round 0px 0px 0px 0px)",
-            },
-          ],
-          { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" },
-        ),
-        $(".peek-frame").animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 160,
-          fill: "forwards",
-        }),
-      ];
-    } else {
-      // Back into its card, or a small fall-away if the card is gone.
-      const card =
-        elements.get(peek.id)?.getBoundingClientRect() ||
-        screenRect(cardIndex.get(peek.id));
-      peek.animations = [
-        fade,
-        ...motion(origin3d(card || peek.from), "out", {
-          duration: 240,
-          easing: "cubic-bezier(0.5, 0, 0.75, 0)",
-          fill: "forwards",
-        }),
-      ];
-    }
-    peek.animations[1].onfinish = finish;
-  }
-  window.addEventListener("resize", () => peek && layoutPeek());
-  // Escape outside a text field closes the quick view, after T3 had its turn.
-  document.addEventListener("keydown", (e) => {
-    if (
-      peek &&
-      e.key === "Escape" &&
-      !e.defaultPrevented &&
-      !e.target.closest?.(
-        "input,textarea,select,[contenteditable],[role=dialog],[role=menu],[role=listbox]",
-      )
-    )
-      closePeek();
+  const {
+    openPeek,
+    openFull,
+    closePeek,
+    endPeek,
+    reduced,
+    leave: leaveCanvas,
+    arrive: arriveOnCanvas,
+  } = quickView({
+    dialog,
+    router,
+    set: (next) => (peek = next),
+    get: () => peek,
+    boxOf: (id) =>
+      elements.get(id)?.getBoundingClientRect() ||
+      screenRect(cardIndex.get(id)),
+    markRead: (n) => n.ref && markRead(n),
+    closeAll: () => {
+      closeMenu();
+      closePanel();
+    },
+    notify: (text) => notify(text),
+    hasChats: () => chatCount > 0,
+    syncChats: () => syncChatLayer(),
+    focus: () => focusCanvas(),
+    redraw: () => queue(),
   });
-  $(".peek-scrim").addEventListener("click", () => closePeek());
 
   // Shelf: open threads that aren't on the canvas. Click for a quick view,
   // or drag one onto the canvas to place it there.
@@ -3803,6 +3585,7 @@ export function install(api) {
     if (dialog.open) return;
     dialog.showModal();
     focusCanvas();
+    arriveOnCanvas();
     void ink.open();
     $('[data-action="ink"]').hidden = !api.canDraw;
     setProviderIcons(api.providerIcons);
@@ -3904,7 +3687,7 @@ export function install(api) {
       usagePanelView.refresh();
       render();
     },
-    back: () => dialog.close(),
+    back: () => leaveCanvas(),
     fit: () => {
       fit(true);
       remember();
@@ -4104,7 +3887,7 @@ export function install(api) {
         return;
       }
       if(ink.clearSelection())return;
-      dialog.close();
+      leaveCanvas();
       return;
     }
     if (
@@ -4548,5 +4331,5 @@ export function install(api) {
   window.addEventListener("resize", () => {
     if (dialog.open && auto) fit();
   });
-  return { open, close: () => dialog.close(), isOpen: () => dialog.open };
+  return { open, close: leaveCanvas, isOpen: () => dialog.open };
 }

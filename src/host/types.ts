@@ -2,6 +2,8 @@
 // Features use these types and never see an upstream one.
 import type { ComponentType } from "react";
 
+import type { ToolCall } from "../core/activity";
+
 export type ThreadState =
   | "approval"
   | "input"
@@ -102,7 +104,40 @@ export interface FoyerArtifact {
   readonly kind: "file" | "plan" | "page" | "pull" | "issue";
   readonly label: string;
   readonly detail: string;
+  /** When it was made, or 0 for a link. */
+  readonly at: number;
+  /** An address to open in the browser, or an empty string. */
   readonly url: string;
+  /** An HTML file on the thread's machine, or an empty string. */
+  readonly path: string;
+  /** Passed back to the artifacts capability and read nowhere else. */
+  readonly source: unknown;
+}
+
+export interface FoyerThreadRef {
+  readonly environmentId: string;
+  readonly id: string;
+}
+
+export interface FoyerToolCalls {
+  readonly calls: ReadonlyArray<ToolCall>;
+  /** Finished turns whose steps T3 has not sent yet, oldest first. */
+  readonly folded: ReadonlyArray<{ readonly anchor: string; readonly steps: number }>;
+  /** Older turns exist that the chat has not loaded at all. */
+  readonly more: boolean;
+}
+
+export interface FoyerTurn {
+  readonly key: string;
+  readonly number: number;
+  readonly at: number;
+  readonly files: ReadonlyArray<{
+    readonly path: string;
+    readonly added: number;
+    readonly removed: number;
+  }>;
+  /** T3 sends only the first files of a very large turn, so this can be more than `files` holds. */
+  readonly total: number;
 }
 
 export interface Loaded<T> {

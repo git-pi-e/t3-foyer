@@ -2,7 +2,7 @@ import { useLayoutEffect, useState, type ReactNode } from "react";
 
 import { saveProjectNotes, updateConfig, useConfig, EMPTY_NOTES } from "../../core/config";
 import { useStartThread, useWorkspace } from "../../core/data";
-import { duration, plural, when } from "../../core/format";
+import { duration, foldersFirst, plural, when } from "../../core/format";
 import { fill, inbox, nextStep, readyToReview, running, type ProjectActivity } from "../../core/model";
 import { useFolder, useLocalEnvironment } from "../../host/files";
 import { useLocation, useNavigation } from "../../host/navigation";
@@ -354,10 +354,8 @@ function VaultSetup() {
   );
 }
 
-const byKind = (a: FoyerEntry, b: FoyerEntry) =>
-  Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true });
 const visible = (entries: ReadonlyArray<FoyerEntry>) =>
-  entries.filter(({ name }) => !name.startsWith(".")).sort(byKind);
+  entries.filter(({ name }) => !name.startsWith(".")).sort(foldersFirst);
 
 function TreeLevel({
   root,

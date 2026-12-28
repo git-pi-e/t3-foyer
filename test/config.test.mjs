@@ -44,6 +44,16 @@ test("a sidebar saved before Fleet existed gets it once, and removing it lasts",
   assert.deepEqual(normalizeConfig(JSON.parse(JSON.stringify(removed))).nav, removed.nav);
 });
 
+test("a switch that came later starts the way the saved starting point has it", () => {
+  const saved = (id, change = {}) => {
+    const { headerActivity: _later, ...rest } = PRESETS.find((preset) => preset.id === id).features;
+    return normalizeConfig({ features: { ...rest, ...change } }).features.headerActivity;
+  };
+  assert.deepEqual(["foyer", "calm", "stock"].map((id) => saved(id)), [true, false, false]);
+  assert.equal(saved("foyer", { greeting: false }), true, "A set of switches of one's own takes the default");
+  assert.equal(normalizeConfig({ features: { greeting: false } }).features.dashboard, true);
+});
+
 test("a saved layout keeps every card exactly once", () => {
   const { columns } = normalizeConfig({ home: { columns: [["bars", "bars", "gone"], ["inbox"]] } }).home;
   assert.equal(columns.length, 3);

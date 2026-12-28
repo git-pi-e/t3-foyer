@@ -53,14 +53,53 @@ const EDITS = {
     { find: "    tick = setInterval(queue, 5000);\n    render();\n  };\n", put: "    tick = setInterval(queue, 5000);\n    render();\n  }\n" },
     {
       find: '  window.addEventListener("resize", () => {\n    if (dialog.open && auto) fit();\n  });\n}',
-      put: '  window.addEventListener("resize", () => {\n    if (dialog.open && auto) fit();\n  });\n  return { open, close: () => dialog.close(), isOpen: () => dialog.open };\n}',
+      put: '  window.addEventListener("resize", () => {\n    if (dialog.open && auto) fit();\n  });\n  return { open, close: leaveCanvas, isOpen: () => dialog.open };\n}',
     },
     { find: 'from "./theme.js"', put: 'from "../look"' },
     // The parts that Foyer can switch off.
     { find: "  function watchGit(nodes, online) {\n", put: "  function watchGit(nodes, online) {\n    if (!api.git) return;\n" },
     { find: "      if (!online.has(p.env)) continue;\n", put: "      if (!api.git || !online.has(p.env)) continue;\n" },
     { find: "    ink: () => {\n", put: "    ink: () => {\n      if (!api.canDraw) return;\n" },
-    { find: "    void ink.open();\n", put: "    void ink.open();\n    $('[data-action=\"ink\"]').hidden = !api.canDraw;\n    setProviderIcons(api.providerIcons);\n" },
+    // Foyer has its own motion for the quick view and for coming and going.
+    { find: 'import { worktrees } from "./worktree.js";\n', put: 'import { worktrees } from "./worktree.js";\nimport { quickView } from "../quick-view";\n' },
+    {
+      find: "  // Quick view: T3's own thread view in a window over the canvas",
+      until: "  // Shelf: open threads that aren't on the canvas.",
+      put: `  let peek = null;
+  const appRoot = () => document.getElementById("root");
+  const {
+    openPeek,
+    openFull,
+    closePeek,
+    endPeek,
+    reduced,
+    leave: leaveCanvas,
+    arrive: arriveOnCanvas,
+  } = quickView({
+    dialog,
+    router,
+    set: (next) => (peek = next),
+    get: () => peek,
+    boxOf: (id) =>
+      elements.get(id)?.getBoundingClientRect() ||
+      screenRect(cardIndex.get(id)),
+    markRead: (n) => n.ref && markRead(n),
+    closeAll: () => {
+      closeMenu();
+      closePanel();
+    },
+    notify: (text) => notify(text),
+    hasChats: () => chatCount > 0,
+    syncChats: () => syncChatLayer(),
+    focus: () => focusCanvas(),
+    redraw: () => queue(),
+  });
+
+`,
+    },
+    { find: "    back: () => dialog.close(),\n", put: "    back: () => leaveCanvas(),\n" },
+    { find: "      if(ink.clearSelection())return;\n      dialog.close();\n", put: "      if(ink.clearSelection())return;\n      leaveCanvas();\n" },
+    { find: "    void ink.open();\n", put: "    arriveOnCanvas();\n    void ink.open();\n    $('[data-action=\"ink\"]').hidden = !api.canDraw;\n    setProviderIcons(api.providerIcons);\n" },
     { find: "  setProviderIcons(api.providerIcons);\n", put: "", nth: "first" },
   ],
   "lod.js": [
@@ -70,6 +109,12 @@ const EDITS = {
       put: 'const fg = (c) => paint(c, "fg"),\n  bg = (c) => paint(c, "bg");',
     },
     { find: "let light = false;\nexport function setLight(on) {\n  light = !!on;\n}", put: "export function setLight() {}" },
+    // T3 writes "needs you" in its warning colour. Fleet's blue for it stands for something calmer in a theme.
+    { find: '      ? "#8fb8ff"\n', put: '      ? "#f2c274"\n' },
+    { find: '      ? "#8fb8ffa0"\n', put: '      ? "#f2c274a0"\n' },
+    { find: 'bg(asks(look.state) ? "#1f2736" : "#212221")', put: 'bg(asks(look.state) ? "#29251e" : "#212221")' },
+    { find: 'look.state === "Failed" ? "#ff8284" : "#6fd39c";', put: 'fg(look.state === "Failed" ? "#ff8284" : "#6fd39c");' },
+    { find: 'look.state === "Failed" ? "#2a0f10" : "#0f1a14";', put: 'fg(look.state === "Failed" ? "#2a0f10" : "#0f1a14");' },
   ],
   "ink.js": [
     { find: 'import { getStroke } from "./freehand.js";', put: 'import { paint } from "../look";\nimport { getStroke } from "./freehand.js";' },
@@ -122,6 +167,14 @@ function edit(name, text) {
   return text;
 }
 
+/** Gives "needs you" the amber of a waiting thread, which is how T3 shows it. */
+const askInAmber = (css) =>
+  css.replace(/([^{}]*)\{([^{}]*)\}/g, (whole, selector, body) =>
+    /data-state="(?:Input|Approval)"|\.summary button(?:\s*\{|:hover|\[|\s*$)/.test(selector)
+      ? `${selector}{${body.replaceAll("#8fb8ff", "#f2c274")}}`
+      : whole,
+  );
+
 /** Moves each colour onto the active theme. Declarations may span lines, and selectors have no colours. */
 const themeStyles = (css) =>
   css.replace(/([\w-]+)(\s*:\s*)([^;{}]+)(;|(?=\s*\}))/g, (whole, property, colon, value, end) =>
@@ -140,7 +193,7 @@ for (const name of MODULES) {
   }
   FS.writeFileSync(Path.join(target, file), code);
 }
-const styles = themeStyles(edit("fleet.css", FS.readFileSync(Path.join(source, "fleet.css"), "utf8")));
+const styles = themeStyles(askInAmber(edit("fleet.css", FS.readFileSync(Path.join(source, "fleet.css"), "utf8"))));
 // Light and dark come from the theme's own colours now, so both need the browser's matching controls.
 FS.writeFileSync(
   Path.join(target, "fleet.css"),

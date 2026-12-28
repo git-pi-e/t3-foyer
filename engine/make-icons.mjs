@@ -77,6 +77,9 @@ const ICONS = {
   brain: "brain",
   route: "route",
   fleet: "network",
+  activity: "activity",
+  history: "history",
+  branch: "git-branch",
 };
 
 const entry = require.resolve("lucide-react");

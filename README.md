@@ -43,6 +43,7 @@ Settings are saved on this device. To set the defaults for a new device, export 
 | ⌘⌥O | Open Loops |
 | ⌘⌥L | Library |
 | ⌘⌥K | Fleet |
+| ⌘⌥Y | Live activity |
 | ⌘⌥F | Focus mode |
 | ⌘⌥, | Customize |
 
@@ -95,7 +96,7 @@ To type `foyer update` from any folder, link the tool once: `ln -s "$PWD/bin/foy
 ### Why an update should not break it
 
 - **No T3 file is edited.** The build adds Foyer to a clean copy of the release that matches your app, so there is nothing to merge.
-- **T3 is touched in 26 named places.** Eight wrap one component each, and eighteen read data. All of them are listed in [engine/contract.mjs](engine/contract.mjs).
+- **T3 is touched in 28 named places.** Eight wrap one component each, and twenty read data. All of them are listed in [engine/contract.mjs](engine/contract.mjs).
 - **Each place is checked against the new release first.** One that no longer fits is switched off in that build. The rest ships, and **Health** names what is off.
 - **A crash stays small.** Each card, page, panel and sidebar part fails alone, and T3's own component comes back where Foyer replaced it.
 - **The settings stay reachable.** They live beside T3's layout, and move to another place in the window if a release takes that one away.
@@ -145,7 +146,7 @@ None of these open a window or touch `~/.t3/userdata`.
 The suites for `run.mjs`:
 
 - `check` uses every feature in a headless browser.
-- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` adds that many themes with random colours.
+- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` adds that many themes with random colours, and `LAB_ONLY=activity` or `fleet` measures that part alone.
 - `matrix` takes away each connection point in turn, or makes it crash, and then sends a message. It needs the build below.
 
 ```sh

@@ -23,6 +23,7 @@ export type FeatureId =
   | "focusMode"
   | "headerDecisions"
   | "headerArtifacts"
+  | "headerActivity"
   | "headerLoops"
   | "headerContext"
   | "sidebarNav"
@@ -150,6 +151,7 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "focusMode",
   "headerDecisions",
   "headerArtifacts",
+  "headerActivity",
   "headerLoops",
   "headerContext",
   "sidebarNav",
@@ -387,11 +389,23 @@ function readProjects(value: unknown): Record<string, ProjectNotes> {
   );
 }
 
+/**
+ * What a switch that came after the save starts as.
+ * Someone who chose Stock or Calm gets the same answer that starting point gives today.
+ */
+function newSwitches(saved: Json, base: FoyerConfig["features"]): FoyerConfig["features"] {
+  const known = FEATURE_IDS.filter((id) => typeof saved[id] === "boolean");
+  // A handful of switches, as in a hand-written file, says nothing about a starting point.
+  if (known.length < FEATURE_IDS.length / 2) return base;
+  return PRESETS.find(({ features }) => known.every((id) => saved[id] === features[id]))?.features ?? base;
+}
+
 /** Reads any saved or imported value. Wrong or missing parts take the defaults. */
 export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONFIG): FoyerConfig {
   if (!isObject(value)) return base;
   const part = (key: string): Json => (isObject(value[key]) ? (value[key] as Json) : {});
   const features = part("features");
+  const unsaved = newSwitches(features, base.features);
   const home = part("home");
   const glass = part("glass");
   const wallpaper = part("wallpaper");
@@ -403,7 +417,7 @@ export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONF
     name: text(value.name, base.name, 60),
     subtitle: text(value.subtitle, base.subtitle, 200),
     features: Object.fromEntries(
-      FEATURE_IDS.map((id) => [id, flag(features[id], base.features[id])]),
+      FEATURE_IDS.map((id) => [id, flag(features[id], unsaved[id])]),
     ) as Record<FeatureId, boolean>,
     home: {
       columns: readColumns(home.columns, base.home.columns),

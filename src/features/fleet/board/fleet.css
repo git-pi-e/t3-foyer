@@ -153,11 +153,11 @@
   width: 6px;
   height: 6px;
   border-radius: 100%;
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 59) var(--fleet-deep), rgb(121 218 161)));
+  background: var(--fleet-good);
 }
 #t3-fleet .scope i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
-  box-shadow: 0 0 9px #ff895799;
+  background: var(--fleet-work);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--fleet-work) 60%, transparent);
 }
 #t3-fleet label {
   margin-left: auto;
@@ -222,7 +222,7 @@
 }
 #t3-fleet .summary svg,
 #t3-fleet em {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
+  color: var(--fleet-work);
   font-style: normal;
 }
 #t3-fleet .summary small {
@@ -262,13 +262,13 @@
   cursor: grabbing;
 }
 #t3-fleet [data-color="0"] {
-  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(18 87 217) var(--fleet-deep), rgb(143 182 255)));
+  --tone: var(--fleet-work);
 }
 #t3-fleet [data-color="1"] {
   --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(87 19 236) var(--fleet-deep), rgb(192 163 255)));
 }
 #t3-fleet [data-color="2"] {
-  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 84) var(--fleet-deep), rgb(98 222 186)));
+  --tone: var(--fleet-good);
 }
 #t3-fleet [data-color="3"] {
   --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(148 81 21) var(--fleet-deep), rgb(247 180 120)));
@@ -365,27 +365,27 @@
   box-sizing: border-box;
 }
 #t3-fleet .node[data-state="Running"] {
-  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
-  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(165 67 13) var(--fleet-deep), rgb(255 145 85))) 28.6%, transparent);
+  --state: var(--fleet-work);
+  --edge: color-mix(in srgb, var(--fleet-work) 28.6%, transparent);
 }
 #t3-fleet
   .node:is(
     [data-state="Limited"],
     [data-state="Waiting"]
   ) {
-  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 91 20) var(--fleet-deep), rgb(244 206 121)));
-  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 92 10) var(--fleet-deep), rgb(255 211 91))) 37.6%, transparent);
+  --state: var(--fleet-wait);
+  --edge: color-mix(in srgb, var(--fleet-wait) 37.6%, transparent);
 }
 #t3-fleet .node:is([data-state="Approval"], [data-state="Input"]) {
-  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
-  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255))) 37.6%, transparent);
+  --state: var(--fleet-wait);
+  --edge: color-mix(in srgb, var(--fleet-wait) 37.6%, transparent);
 }
 #t3-fleet .node[data-state="Failed"] {
-  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
-  --edge: color-mix(in srgb, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(190 29 29) var(--fleet-deep), rgb(245 117 117))) 37.6%, transparent);
+  --state: var(--fleet-bad);
+  --edge: color-mix(in srgb, var(--fleet-bad) 37.6%, transparent);
 }
 #t3-fleet .node[data-state="Done"] {
-  --state: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(141 206 170)));
+  --state: var(--fleet-good);
 }
 #t3-fleet .node.context {
   opacity: 0.76;
@@ -399,14 +399,14 @@
   height: 26px;
   border-radius: 50%;
   color: var(--fleet-bg);
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  background: var(--fleet-good);
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--fleet-raised) min(100%, calc(2.6% * var(--fleet-lift))), var(--fleet-bg)),
     0 4px 12px rgb(0 0 0 / calc(40% * var(--fleet-shade)));
   animation: fleet-notice-in 0.42s cubic-bezier(0.3, 1.5, 0.5, 1) both;
 }
 #t3-fleet .node[data-state="Failed"] .notice {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+  background: var(--fleet-bad);
   color: var(--fleet-bg);
 }
 #t3-fleet .node .notice svg {
@@ -422,22 +422,22 @@
   inset: 0;
   border-radius: inherit;
   border: 2px solid currentColor;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  color: var(--fleet-good);
   opacity: 0;
   animation: fleet-notice-pulse 2.4s 0.4s ease-out 3;
   pointer-events: none;
 }
 #t3-fleet .node[data-state="Failed"] .notice::after {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+  color: var(--fleet-bad);
 }
 #t3-fleet .node .notice:hover {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 61) var(--fleet-deep), rgb(142 227 179)));
+  background: var(--fleet-good);
   color: var(--fleet-bg);
 }
 /* Unread: finished or failed since you last looked. The card lights up in
    its state's colour until you open it or dismiss the bell. */
 #t3-fleet .node.unread {
-  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  --news: var(--fleet-good);
   border-color: color-mix(in srgb, var(--news) 62%, transparent);
   background:
     radial-gradient(
@@ -452,7 +452,7 @@
     0 8px 22px rgb(0 0 0 / calc(20% * var(--fleet-shade)));
 }
 #t3-fleet .node.unread[data-state="Failed"] {
-  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+  --news: var(--fleet-bad);
 }
 #t3-fleet .node.unread .status i {
   box-shadow:
@@ -466,7 +466,7 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--fleet-bg);
-  background: var(--news, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156))));
+  background: var(--news, var(--fleet-good));
   border-radius: 6px;
   padding: 1px 6px 1px;
   margin-left: 1px;
@@ -477,7 +477,7 @@
 /* Waiting on you: a question or an approval. Lit blue, like unread news,
    until it's answered, whether or not you've looked. */
 #t3-fleet .node:is([data-state="Approval"], [data-state="Input"]) {
-  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  --news: var(--fleet-wait);
   border-color: color-mix(in srgb, var(--news) 62%, transparent);
   background:
     radial-gradient(
@@ -582,8 +582,8 @@
 }
 #t3-fleet .node[data-state="Running"] i {
   box-shadow:
-    0 0 0 3px #ff895519,
-    0 0 10px #ff895560;
+    0 0 0 3px color-mix(in srgb, var(--fleet-work) 9.8%, transparent),
+    0 0 10px color-mix(in srgb, var(--fleet-work) 37.6%, transparent);
 }
 #t3-fleet time {
   margin-left: auto;
@@ -783,7 +783,7 @@
   margin-right: 6px;
 }
 #t3-fleet .context-size {
-  color: var(--tone, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(28 91 207) var(--fleet-deep), rgb(165 195 250))));
+  color: var(--tone, var(--fleet-work));
   font:
     11px var(--font-mono, ui-monospace),
     monospace;
@@ -917,7 +917,7 @@
 }
 #t3-fleet .terminal .body {
   background: color-mix(in srgb, var(--fleet-raised) min(100%, calc(1.1% * var(--fleet-lift))), var(--fleet-bg));
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 114 46) var(--fleet-deep), rgb(198 223 204)));
+  color: var(--fleet-good);
   font:
     12px/1.6 var(--font-mono, ui-monospace),
     monospace;
@@ -983,7 +983,7 @@
 #t3-fleet .wt-merge button.confirm,
 #t3-fleet .wt-merge button.confirm:hover {
   color: color-mix(in srgb, var(--fleet-fg) max(0%, var(--fleet-faint)), var(--fleet-bg));
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+  background: var(--fleet-good);
   border-color: transparent;
 }
 #t3-fleet .wt-merge button:disabled {
@@ -995,7 +995,7 @@
   color: color-mix(in srgb, var(--fleet-fg) max(86.8%, var(--fleet-faint)), var(--fleet-bg));
 }
 #t3-fleet .wt .ex-hint.warn {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 89 23) var(--fleet-deep), rgb(242 194 116)));
+  color: var(--fleet-wait);
 }
 #t3-fleet .delta,
 #t3-fleet .window {
@@ -1015,10 +1015,10 @@
   font:
     12px var(--font-mono, ui-monospace),
     monospace;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 58) var(--fleet-deep), rgb(134 230 173)));
+  color: var(--fleet-good);
 }
 #t3-fleet .delta em {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(189 36 15) var(--fleet-deep), rgb(255 153 139)));
+  color: var(--fleet-bad);
 }
 #t3-fleet .window span:first-child,
 #t3-fleet .delta span {
@@ -1058,7 +1058,7 @@
   background: rgb(0 0 0 / calc(13.3% * var(--fleet-shade)));
 }
 #t3-fleet .preview .body > small.error {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 16) var(--fleet-deep), rgb(255 143 143)));
+  color: var(--fleet-bad);
 }
 /* Suggested addresses: running now, mentioned by the agent, used before. */
 #t3-fleet .preview .suggest {
@@ -1091,8 +1091,8 @@
   background: color-mix(in srgb, var(--fleet-fg) 22%, transparent);
 }
 #t3-fleet .preview .suggest .up i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
-  box-shadow: 0 0 7px #6fd39caa;
+  background: var(--fleet-good);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--fleet-good) 66.7%, transparent);
 }
 #t3-fleet .preview .suggest b {
   font-weight: 600;
@@ -1180,7 +1180,7 @@
 #t3-fleet .ink-panel button:hover:not(:disabled) { background-color: color-mix(in srgb, var(--fleet-fg) 7.8%, transparent); }
 #t3-fleet .ink-panel button:disabled { opacity: .34; cursor: default; }
 #t3-fleet .ink-panel button:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247)));
+  outline: 2px solid var(--fleet-work);
   outline-offset: -1px;
 }
 #t3-fleet .ink-panel svg { width: 18px; height: 18px; }
@@ -1301,7 +1301,7 @@
   cursor: pointer;
   border: 0;
   border-radius: 50%;
-  background: conic-gradient(color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 29) var(--fleet-deep), rgb(255 119 129))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 95 10) var(--fleet-deep), rgb(255 217 98))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 69) var(--fleet-deep), rgb(104 221 166))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(13 101 165) var(--fleet-deep), rgb(103 191 255))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(89 19 236) var(--fleet-deep), rgb(181 146 255))), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 29) var(--fleet-deep), rgb(255 119 129))));
+  background: conic-gradient(var(--fleet-bad), var(--fleet-wait), var(--fleet-good), var(--fleet-work), color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(89 19 236) var(--fleet-deep), rgb(181 146 255))), var(--fleet-bad));
 }
 #t3-fleet .ink-mixer input[type=color]::-webkit-color-swatch-wrapper { padding: 4px; }
 #t3-fleet .ink-mixer input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
@@ -1313,7 +1313,7 @@
   margin: 0;
   cursor: pointer;
   border-radius: 3px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247))) calc(var(--at, 1) * 100%), color-mix(in srgb, var(--fleet-fg) 18%, transparent) 0);
+  background: linear-gradient(90deg, var(--fleet-work) calc(var(--at, 1) * 100%), color-mix(in srgb, var(--fleet-fg) 18%, transparent) 0);
 }
 #t3-fleet .ink-mixer input[type=range]::-webkit-slider-thumb {
   appearance: none;
@@ -1344,9 +1344,9 @@
   border: none;
   border-radius: 1px;
   box-shadow: none;
-  outline: 1px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247)));
+  outline: 1px solid var(--fleet-work);
   outline-offset: 4px;
-  caret-color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(24 94 195) var(--fleet-deep), rgb(75 145 247)));
+  caret-color: var(--fleet-work);
   user-select: text;
 }
 #t3-fleet .ink-scale-text {
@@ -1355,7 +1355,7 @@
   height: 9px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--fleet-fg) 100%, var(--fleet-bg));
-  border: 1px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(31 96 184) var(--fleet-deep), rgb(47 128 237)));
+  border: 1px solid var(--fleet-work);
   cursor: nwse-resize;
   transform: translate(-50%, -50%);
 }
@@ -1380,8 +1380,8 @@
 }
 
 #t3-fleet .tile.note {
-  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(124 92 19) var(--fleet-deep), rgb(247 215 141)));
-  background: linear-gradient(145deg, color-mix(in srgb, rgb(234 176 62) 16%, var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.4% * var(--fleet-lift))), var(--fleet-bg)));
+  --tone: var(--fleet-wait);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--fleet-wait) 16%, var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.4% * var(--fleet-lift))), var(--fleet-bg)));
 }
 #t3-fleet .note .body {
   padding: 10px 15px 0;
@@ -1393,7 +1393,7 @@
   resize: none;
   flex: 1 0 70px;
   background: transparent;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 93 10) var(--fleet-deep), rgb(255 244 213)));
+  color: var(--fleet-wait);
   font-family: inherit;
   font-size: 14px;
   line-height: 1.55;
@@ -1408,12 +1408,12 @@
   align-items: center;
   gap: 8px;
   flex: none;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(126 93 27) var(--fleet-deep), rgb(238 213 163)));
+  color: var(--fleet-wait);
 }
 #t3-fleet .note-tools {
   position: sticky;
   bottom: 0;
-  background: color-mix(in srgb, rgb(234 176 62) 16%, var(--fleet-bg));
+  background: color-mix(in srgb, var(--fleet-wait) 16%, var(--fleet-bg));
   padding: 6px 0;
 }
 #t3-fleet .note-tools [data-add] {
@@ -1426,7 +1426,7 @@
 }
 #t3-fleet .tasks input[type="checkbox"] {
   flex: none;
-  accent-color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(131 87 12) var(--fleet-deep), rgb(254 214 146)));
+  accent-color: var(--fleet-wait);
 }
 #t3-fleet .tasks input:checked + input {
   text-decoration: line-through;
@@ -1509,13 +1509,13 @@
   border: 0;
 }
 #t3-fleet .report meter::-webkit-meter-optimum-value {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 66) var(--fleet-deep), rgb(148 219 183)));
+  background: var(--fleet-good);
 }
 #t3-fleet > .notice {
   right: 50%;
   transform: translateX(50%);
   padding: 12px 16px;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 90 23) var(--fleet-deep), rgb(245 211 153)));
+  color: var(--fleet-wait);
   text-align: center;
 }
 #t3-fleet > .notice button {
@@ -1598,16 +1598,16 @@
   gap: 5px;
 }
 #t3-fleet .load-meter {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 81) var(--fleet-deep), rgb(122 218 186)));
+  --level: var(--fleet-good);
   color: color-mix(in srgb, var(--fleet-fg) max(73.7%, var(--fleet-faint)), var(--fleet-bg));
   font-size: 11px;
   line-height: 14px;
 }
 #t3-fleet .load-meter.busy {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 92 28) var(--fleet-deep), rgb(235 190 116)));
+  --level: var(--fleet-wait);
 }
 #t3-fleet .load-meter.high {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 137 94)));
+  --level: var(--fleet-bad);
 }
 #t3-fleet .load-meter b {
   color: color-mix(in srgb, var(--fleet-fg) max(99.9%, var(--fleet-faint)), var(--fleet-bg));
@@ -1703,10 +1703,10 @@
   stroke-width: 2.2;
 }
 #t3-fleet .ex-state.ok {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+  color: var(--fleet-good);
 }
 #t3-fleet .ex-state.warn {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 89 23) var(--fleet-deep), rgb(242 194 116)));
+  color: var(--fleet-wait);
 }
 #t3-fleet .ex-state.off {
   color: var(--fleet-muted);
@@ -1734,13 +1734,13 @@
 }
 #t3-fleet .ex-dirty summary b,
 #t3-fleet .ex-dirty .delta b {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+  color: var(--fleet-good);
   font-weight: 550;
   font-size: 11.5px;
 }
 #t3-fleet .ex-dirty summary em,
 #t3-fleet .ex-dirty .delta em {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(189 39 15) var(--fleet-deep), rgb(255 154 138)));
+  color: var(--fleet-bad);
   font-style: normal;
   font-size: 11.5px;
 }
@@ -1780,19 +1780,19 @@
   background: color-mix(in srgb, var(--fleet-fg) 64.9%, var(--fleet-bg));
 }
 #t3-fleet .ex-session[data-state="Running"] i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 153 116)));
+  background: var(--fleet-work);
 }
 #t3-fleet .ex-session[data-state="Waiting"] i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(123 91 20) var(--fleet-deep), rgb(244 206 121)));
+  background: var(--fleet-wait);
 }
 #t3-fleet .ex-session:is([data-state="Input"], [data-state="Approval"]) i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  background: var(--fleet-wait);
 }
 #t3-fleet .ex-session[data-state="Done"] i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(141 206 170)));
+  background: var(--fleet-good);
 }
 #t3-fleet .ex-session[data-state="Failed"] i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+  background: var(--fleet-bad);
 }
 #t3-fleet .ex-hint {
   margin: 14px 0 0;
@@ -1923,14 +1923,14 @@
   gap: 11px;
 }
 #t3-fleet .procs li {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 81) var(--fleet-deep), rgb(122 218 186)));
+  --level: var(--fleet-good);
   min-width: 0;
 }
 #t3-fleet .procs li.busy {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 92 28) var(--fleet-deep), rgb(235 190 116)));
+  --level: var(--fleet-wait);
 }
 #t3-fleet .procs li.high {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(175 57 14) var(--fleet-deep), rgb(255 137 94)));
+  --level: var(--fleet-bad);
 }
 #t3-fleet .procs li > div:first-child {
   display: flex;
@@ -1974,7 +1974,7 @@
   white-space: nowrap;
 }
 #t3-fleet .procs small .long {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 92 28) var(--fleet-deep), rgb(235 190 116)));
+  color: var(--fleet-wait);
 }
 /* The cleaner sits at the foot of a machine's panel. */
 #t3-fleet .machines .machine-report {
@@ -2145,15 +2145,15 @@
 
 #t3-fleet .summary button {
   pointer-events: auto;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  color: var(--fleet-wait);
   margin: -5px 0;
   padding: 5px 7px;
-  background: #8fb8ff17;
+  background: color-mix(in srgb, var(--fleet-wait) 9%, transparent);
   gap: 4px;
 }
 #t3-fleet .summary button:hover,
 #t3-fleet .summary button[aria-expanded="true"] {
-  background: #8fb8ff30;
+  background: color-mix(in srgb, var(--fleet-wait) 18.8%, transparent);
 }
 #t3-fleet .summary button svg {
   color: inherit;
@@ -2334,8 +2334,8 @@
 }
 #t3-fleet .controls button:is([data-action="browser"], [data-action="device"]) {
   position: relative;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 68) var(--fleet-deep), rgb(130 231 182)));
-  background: #79daa116;
+  color: var(--fleet-good);
+  background: color-mix(in srgb, var(--fleet-good) 8.6%, transparent);
 }
 #t3-fleet
   .controls
@@ -2347,7 +2347,7 @@
   right: 2px;
   top: 3px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(143 240 187)));
+  background: var(--fleet-good);
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--fleet-raised) min(100%, calc(6.2% * var(--fleet-lift))), var(--fleet-bg));
 }
 #t3-fleet
@@ -2356,7 +2356,7 @@
     :hover,
     [aria-pressed="true"]
   ) {
-  background: #79daa139;
+  background: color-mix(in srgb, var(--fleet-good) 22.4%, transparent);
 }
 #t3-fleet .context-size {
   font-family: inherit;
@@ -2490,16 +2490,16 @@
   align-items: center;
   gap: 3px 14px;
   padding: 8px 0 11px;
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 70) var(--fleet-deep), rgb(134 220 181)));
+  --level: var(--fleet-good);
 }
 #t3-fleet .week-row + .week-row {
   border-top: 1px solid var(--line);
 }
 #t3-fleet .week-row.low {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(184 41 15) var(--fleet-deep), rgb(255 138 117)));
+  --level: var(--fleet-bad);
 }
 #t3-fleet .week-row.warn {
-  --level: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(130 89 23) var(--fleet-deep), rgb(242 194 116)));
+  --level: var(--fleet-wait);
 }
 #t3-fleet .week-row strong {
   color: var(--level);
@@ -2663,7 +2663,7 @@
   will-change: transform;
 }
 #t3-fleet .tile.pop.note {
-  background: linear-gradient(145deg, color-mix(in srgb, rgb(234 176 62) 16%, var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.4% * var(--fleet-lift))), var(--fleet-bg)));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--fleet-wait) 16%, var(--fleet-bg)), color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.4% * var(--fleet-lift))), var(--fleet-bg)));
 }
 #t3-fleet .pop .bar {
   cursor: default;
@@ -2696,7 +2696,7 @@
 }
 #t3-fleet .controls button.noted {
   position: relative;
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(124 92 19) var(--fleet-deep), rgb(247 215 141)));
+  color: var(--fleet-wait);
 }
 #t3-fleet .controls button.noted:after {
   content: "";
@@ -2706,7 +2706,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(124 92 19) var(--fleet-deep), rgb(247 215 141)));
+  background: var(--fleet-wait);
 }
 #t3-fleet .usage,
 #t3-fleet .notice {
@@ -2875,7 +2875,7 @@
 
 /* Terminal node */
 #t3-fleet .tile.shell {
-  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 65) var(--fleet-deep), rgb(159 227 192)));
+  --tone: var(--fleet-good);
   background: var(--fleet-bg);
 }
 #t3-fleet .shell .body {
@@ -2943,11 +2943,11 @@
   stroke-width: 2;
 }
 #t3-fleet .node:hover .meta .settle {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 60) var(--fleet-deep), rgb(207 233 218)));
+  color: var(--fleet-good);
 }
 #t3-fleet .node .meta .settle:hover {
   color: var(--fleet-bg);
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  background: var(--fleet-good);
 }
 #t3-fleet .node.departing {
   pointer-events: none;
@@ -2970,9 +2970,9 @@
   padding: 10px;
   border-radius: 50%;
   color: var(--fleet-bg);
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  background: var(--fleet-good);
   stroke-width: 2.6;
-  box-shadow: 0 0 0 6px #6fd39c2e, 0 8px 24px rgb(0 0 0 / calc(40% * var(--fleet-shade)));
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--fleet-good) 18%, transparent), 0 8px 24px rgb(0 0 0 / calc(40% * var(--fleet-shade)));
   animation: fleet-settle-check 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 #t3-fleet .node .settled-mark path {
@@ -2980,7 +2980,7 @@
   animation: fleet-settle-draw 0.22s 0.06s ease-out both;
 }
 #t3-fleet .node.settled {
-  border-color: #6fd39c99;
+  border-color: color-mix(in srgb, var(--fleet-good) 60%, transparent);
 }
 @keyframes fleet-settle-veil {
   from {
@@ -3090,15 +3090,15 @@
 }
 #t3-fleet .chip[data-state="Limited"] i,
 #t3-fleet .peek-bar[data-state="Limited"] .peek-dot {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(120 92 18) var(--fleet-deep), rgb(245 207 107)));
+  background: var(--fleet-wait);
 }
 #t3-fleet .chip:is([data-state="Input"], [data-state="Approval"]) i,
 #t3-fleet .peek-bar:is([data-state="Input"], [data-state="Approval"]) .peek-dot {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
-  box-shadow: 0 0 0 3px #8fb8ff33;
+  background: var(--fleet-wait);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fleet-wait) 20%, transparent);
 }
 #t3-fleet .chip[data-state="Failed"] i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(189 34 15) var(--fleet-deep), rgb(255 123 107)));
+  background: var(--fleet-bad);
 }
 #t3-fleet .chip.dragging {
   opacity: 0.35;
@@ -3193,9 +3193,9 @@
 /* Terminal: the screen runs edge to edge into the tile's rounded corners,
    in Fleet's dark palette or, with the switch, a light one. */
 #t3-fleet .tile.shell {
-  --tone: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 65) var(--fleet-deep), rgb(159 227 192)));
+  --tone: var(--fleet-good);
   background: var(--fleet-bg);
-  border-color: #9fe3c033;
+  border-color: color-mix(in srgb, var(--fleet-good) 20%, transparent);
   border-radius: 14px;
 }
 #t3-fleet .tile.shell .bar {
@@ -3244,10 +3244,10 @@
   background: var(--hot);
 }
 #t3-fleet .chip-preview[data-state="Limited"] .pv-head i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(120 92 18) var(--fleet-deep), rgb(245 207 107)));
+  background: var(--fleet-wait);
 }
 #t3-fleet .chip-preview:is([data-state="Input"], [data-state="Approval"]) .pv-head i {
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(17 89 212) var(--fleet-deep), rgb(143 184 255)));
+  background: var(--fleet-wait);
 }
 #t3-fleet .pv-head time {
   margin-left: auto;
@@ -3360,27 +3360,27 @@
 
 /* "N new" in the summary: jumps to threads with news and pings them. */
 #t3-fleet .summary button.news {
-  color: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 60) var(--fleet-deep), rgb(127 224 168)));
-  background: #6fd39c1c;
+  color: var(--fleet-good);
+  background: color-mix(in srgb, var(--fleet-good) 11%, transparent);
   gap: 6px;
 }
 #t3-fleet .summary button.news:hover {
-  background: #6fd39c33;
+  background: color-mix(in srgb, var(--fleet-good) 20%, transparent);
 }
 #t3-fleet .summary button.news i {
   position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  background: var(--fleet-good);
+  box-shadow: 0 0 8px var(--fleet-good);
 }
 #t3-fleet .summary button.news i::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  border: 1.5px solid var(--fleet-good);
   animation: fleet-news-dot 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
 }
 @keyframes fleet-news-dot {
@@ -3396,12 +3396,12 @@
 /* Shockwave ping around a card: a bright burst, then three waves in the
    card's own shape rolling outward from its edge. */
 #t3-fleet .radar {
-  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(23 109 62) var(--fleet-deep), rgb(111 211 156)));
+  --news: var(--fleet-good);
   position: absolute;
   pointer-events: none;
 }
 #t3-fleet .radar[data-state="Failed"] {
-  --news: color-mix(in srgb, var(--fleet-fg) var(--fleet-settle), color-mix(in srgb, rgb(198 16 19) var(--fleet-deep), rgb(255 130 132)));
+  --news: var(--fleet-bad);
 }
 #t3-fleet .radar i,
 #t3-fleet .radar b {

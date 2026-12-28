@@ -66,9 +66,12 @@ async function newThread(page) {
   await page.getByRole("button", { name: "New thread", exact: true }).first().evaluate((button) => button.click());
   const list = page.getByRole("dialog").getByText("No project", { exact: true });
   await list.waitFor();
-  // Enter picks the project that is first in T3's list.
-  await page.keyboard.press("Enter");
-  await list.waitFor({ state: "hidden" });
+  // Enter picks the project that is first in T3's list. A busy page can miss the first press.
+  for (let attempt = 0; attempt < 10 && (await list.isVisible()); attempt += 1) {
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+  }
+  await list.waitFor({ state: "hidden", timeout: 5_000 });
   await page.locator("[data-chat-composer-overlay]").waitFor();
   await page.waitForTimeout(900);
 }
@@ -92,7 +95,7 @@ const visible = (page, selector) => page.locator(selector).first().isVisible();
 async function runCase(name, faults, index) {
   const { page, context, errors } = await openLab({
     config: { name: "Ada", features },
-    storage: { "foyer:faults": JSON.stringify(faults) },
+    storage: { "foyer:faults": JSON.stringify(faults), "foyer:activity:v1": "{}" },
   });
   const crashing = Object.values(faults).includes("throw");
   const rooted = CARRIERS.some((id) => faults[id] !== "off");
@@ -125,6 +128,36 @@ async function runCase(name, faults, index) {
       await page.locator('#t3-fleet header [data-action="back"]').click();
     }
 
+    // The activity panel only exists in a thread that has started.
+    await page.locator("[data-thread-item]").first().click();
+    await page.waitForTimeout(900);
+    const activity = page.locator(".fy-header-pill[title=Activity]");
+    if ((await activity.count()) > 0) {
+      await activity.click();
+      const panel = page.locator(".fy-activity");
+      assert.notEqual(faults.activity, "off", "The panel opened without its data");
+      const unlisted = ["files", "projects", "threads"].some((id) => id in faults);
+      const expected = faults.files === "throw"
+        ? panel.getByText("This view stopped working.")
+        : unlisted
+          ? panel.getByText(/can’t list this folder|changed how files are read|doesn’t say which folder/).or(panel.locator(".fy-tree button")).first()
+          : panel.locator(".fy-tree button").first();
+      await expected.waitFor({ timeout: 5_000 });
+      if (faults.files === "throw") {
+        // The other views do not list folders, so they have to go on working.
+        await panel.locator(".fy-segmented button", { hasText: "Git" }).click();
+        await panel.getByText(/No Git commands yet|doesn’t say which folder/).or(panel.locator("li")).first().waitFor({ timeout: 5_000 });
+      }
+      await activity.click();
+      await panel.waitFor({ state: "detached" });
+    } else {
+      assert.ok(
+        ["header", "threads", "projects", "activity", "files"].some((id) => id in faults),
+        "activity went away, and it does not use what is missing",
+      );
+      lost.push("activity");
+    }
+
     // The settings open from any Customize button, or from the keyboard when none is left.
     const button = page.locator("[aria-label='Customize Foyer']:visible").first();
     if (rooted) {
@@ -137,7 +170,7 @@ async function runCase(name, faults, index) {
       const health = await page.getByRole("tabpanel").textContent();
       for (const [id, mode] of Object.entries(faults)) {
         // A part that nothing on this screen uses has no crash to report yet.
-        if (mode === "throw" && !["files", "markdown"].includes(id) && !(Object.keys(faults).length > 1)) {
+        if (mode === "throw" && !["files", "markdown", "repository"].includes(id) && !(Object.keys(faults).length > 1)) {
           assert.ok(health.includes(`T3 Code changed ${id}`), "Health does not name the crash");
         }
       }

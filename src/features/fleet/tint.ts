@@ -1,8 +1,10 @@
 // Turns a colour from Fleet's own dark design into a recipe made of the active theme's colours.
 // The importer writes the recipes into the stylesheet, and look.ts uses them for canvas drawing.
 
-/** The theme's page, text, raised surface, accent, and the text on that accent. */
-export type Source = "bg" | "fg" | "raised" | "hot" | "onHot";
+/** What T3 colours a thread's state with: working, needs you, failed and done. */
+export type Status = "work" | "wait" | "bad" | "good";
+/** The theme's page, text, raised surface, accent, the text on that accent, and its status colours. */
+export type Source = "bg" | "fg" | "raised" | "hot" | "onHot" | Status;
 /** Text and strokes, or surfaces and borders. */
 export type Kind = "fg" | "bg";
 
@@ -70,8 +72,19 @@ function fromHsl(hue: number, strength: number, light: number): Rgb {
   return [channel(0), channel(8), channel(4)];
 }
 
-/** Status colours mean the same in every theme. A blue accent would make a running thread look like a question. */
-const RUNNING = ["#ff9974", "#ff9155", "#ff8955", "#ff8957", "#ff9c6e", "#ff895e"];
+// The orange that means "running". Every other orange in Fleet is its accent.
+const RUNNING = ["#ff9974", "#ff9155", "#ff8955", "#ff8957", "#ff9c6e"];
+// And the one of a machine that is close to its limit.
+const FULL = "#ff895e";
+
+/** The status that a strong colour stands for. Fleet's plain blue becomes the theme's quiet blue, as in T3. */
+function statusOf(color: string, hue: number): Status | null {
+  if (RUNNING.includes(color.toLowerCase().slice(0, 7))) return "work";
+  if (hue < 10 || hue > 345 || color.toLowerCase() === FULL) return "bad";
+  if (hue >= 30 && hue <= 62) return "wait";
+  if (hue >= 125 && hue <= 180) return "good";
+  return hue >= 200 && hue <= 235 ? "work" : null;
+}
 
 const between =(value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
@@ -93,15 +106,17 @@ export function recipeOf(color: string, kind: Kind): Recipe | null {
     return { from: "bg", to: "fg", share: step, alpha };
   }
   // Fleet's orange is its accent, so the theme's accent stands in for it, except where it means "running".
-  if (!RUNNING.includes(color.toLowerCase().slice(0, 7)) && hue >= 10 && hue <= 25 && strength > 0.6 && light > 0.5) {
+  const status = statusOf(color.trim(), hue);
+  if (status === null && hue >= 10 && hue <= 25 && strength > 0.6 && light > 0.5) {
     return { from: "hot", to: "fg", share: between((light - 0.68) / 0.32, 0, 0.5), alpha };
   }
   if (light < 0.3) {
     // A dark tinted surface becomes the page with a hint of the hue. As text, a dark colour sits on a badge.
     // An accent that reads on the canvas is just as clear with the canvas colour on top of it.
     if (kind === "fg") return { from: "bg", to: "bg", share: 0, alpha };
-    return { from: "bg", to: fromHsl(hue, 0.8, 0.58), share: 0.16, alpha };
+    return { from: "bg", to: status ?? fromHsl(hue, 0.8, 0.58), share: 0.16, alpha };
   }
+  if (status !== null) return { from: status, to: status, share: 0, alpha };
   return kind === "fg" || alpha === 1 ? { from: rgb, deep: deepen(rgb), to: "fg", share: 0, alpha, by: "settle" } : null;
 }
 

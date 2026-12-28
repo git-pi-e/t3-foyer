@@ -29,9 +29,31 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 | Focus mode | Hides the cards and controls until you want them back |
 | Wallpaper switcher | Your wallpapers, none, and add. You can drop an image on it |
 | Decisions | Everything that waits for your answer, across projects |
-| Artifacts | Files, plans, pages and pull requests a thread made |
+| Artifacts | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
+| Live activity | What the agent does to your files, [explained below](#live-activity) |
 | Loops | Scheduled tasks |
 | Context | The project's guides, links and notes |
+
+## Live activity
+
+A panel beside the chat that follows the open thread. Open it from the header or with ⌘⌥Y. It stays open from thread to thread, and in a narrow window it lies over the conversation.
+
+| View | What it shows |
+| --- | --- |
+| Files | The project's folders. A file lights up when the agent reads, edits, creates, moves or deletes it. **Follow** opens the folders on the way and closes them ten seconds later. Folders you open stay open |
+| Touched | Every file of the thread, newest first. Click one for its history |
+| Log | Every step with its time. Click one to open the file in T3's panel |
+| Git | The Git commands the agent ran, and in which folder |
+| Turns | The files each finished turn changed, with lines added and removed |
+
+What to know about it:
+
+- A question mark, as in **Read?**, means it was worked out from a shell command.
+- Failed commands are left out. So are commands joined with `&&` or `|`, and commands with variables, because their parts can't be told apart safely.
+- Command output, file contents and Git arguments such as commit messages never show up here.
+- T3 sends only the latest part of a long thread. **Include more** fetches the rest.
+- For a thread in its own worktree, it shows that worktree.
+- To search inside files, use T3's own search with ⌘⇧F.
 
 ## Sidebar
 
@@ -82,7 +104,9 @@ The notes, drawings and layout stay on this device. Foyer reads them from the sa
 
 What is different from Fleet's own frontend:
 
-- It takes its colours from your T3 theme. Status colours stay the same in every theme.
+- It follows your T3 theme: its colours, its picture, and the colours T3's sidebar gives each status.
+- A chat opens from its card in a window that grows, and takes the whole window from there without a jump.
+- Escape in the quick view never stops the agent.
 - It updates with Foyer. Fleet's own updater downloads and runs a script, so it is left out.
 - Clicking a file change inside a card's chat opens the thread. In Fleet it stops with an error.
 
@@ -107,5 +131,5 @@ Foyer follows any other theme as well. It takes its colours from the theme, and 
 ## Good to know
 
 - **Swarm** adds instructions to your message that tell one agent to split the work between subagents. How well it splits depends on the agent.
-- **Compare** needs a new thread, because T3 starts one background thread for each model.
+- **Compare** opens T3's list of models. Click each one you want, and click it again to leave it out. T3 then starts a background thread for each, in a worktree of its own, so it needs a new thread in a Git project.
 - **Workflows** hides the sidebar while it is open. That is T3's own behaviour.

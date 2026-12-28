@@ -2,14 +2,16 @@ import { useState } from "react";
 
 import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
-import { joinPath, slug, webLink } from "../../core/format";
+import { joinPath, slug, webLink, when } from "../../core/format";
 import { inbox, type ProjectActivity } from "../../core/model";
+import { useToolCalls } from "../../host/activity";
 import { useArtifacts } from "../../host/artifacts";
 import { useFile, useFolder, useLocalEnvironment } from "../../host/files";
 import { Markdown } from "../../host/markdown";
 import { useNavigation } from "../../host/navigation";
-import type { FoyerArtifact, FoyerEntry } from "../../host/types";
+import type { FoyerArtifact, FoyerEntry, FoyerThreadRef } from "../../host/types";
 import { Button, Dialog, Empty, Icon, useNow } from "../../ui/kit";
+import { Earlier } from "../activity/views";
 
 /** Everything waiting for an answer, across all projects. */
 export function DecisionRows({ onOpen }: { readonly onOpen?: () => void }) {
@@ -79,78 +81,89 @@ export function FilePreview({
 }
 
 const ARTIFACT_ICON: Record<FoyerArtifact["kind"], string> = {
-  file: "file",
+  file: "page",
   plan: "plan",
   page: "page",
   pull: "pull",
   issue: "issue",
 };
 
-/** What a thread made: changed files, plans, rendered pages and pull requests. */
-export function useThreadArtifacts(
-  thread: { readonly environmentId: string; readonly id: string } | null,
-): ReadonlyArray<FoyerArtifact> {
+/** What a thread made to be looked at: HTML pages, plans, pull requests and issues. */
+export function useThreadArtifacts(thread: FoyerThreadRef | null): ReadonlyArray<FoyerArtifact> {
   const made = useArtifacts(thread);
   const { threads } = useWorkspace();
   const own = thread
     ? threads.filter(({ environmentId, id }) => environmentId === thread.environmentId && id === thread.id)
     : [...threads].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 60);
   const links = own.flatMap(({ title, links: found }) =>
-    found.map(({ kind, label, url }) => ({ key: url, kind, label, detail: title, url })),
+    found.map(({ kind, label, url }) => ({
+      key: url,
+      kind,
+      label,
+      detail: title,
+      at: 0,
+      url,
+      path: "",
+      source: null,
+    })),
   );
-  return [...links, ...made];
+  return [...made, ...links];
 }
 
 export function ArtifactRows({
   artifacts,
-  environmentId,
-  root,
+  onOpen,
 }: {
   readonly artifacts: ReadonlyArray<FoyerArtifact>;
-  readonly environmentId: string | null;
-  readonly root: string;
+  readonly onOpen: (artifact: FoyerArtifact) => void;
 }) {
-  const [preview, setPreview] = useState<string | null>(null);
-  if (artifacts.length === 0) return <Empty>Files, plans, pages and pull requests show up here.</Empty>;
+  const now = useNow();
+  if (artifacts.length === 0) {
+    return <Empty>HTML pages, plans, pull requests and issues of this thread show up here.</Empty>;
+  }
   return (
-    <>
-      <ul className="fy-files">
-        {artifacts.slice(0, 40).map(({ key, kind, label, detail, url }) => {
-          const content = (
-            <>
-              <Icon name={ARTIFACT_ICON[kind]} size={15} />
-              <span className="fy-row-text">
-                <strong>{label}</strong>
-                <span>{detail}</span>
+    <ul className="fy-files">
+      {artifacts.slice(0, 60).map((artifact) => {
+        const { key, kind, label, detail, at, url } = artifact;
+        const content = (
+          <>
+            <Icon name={ARTIFACT_ICON[kind]} size={15} />
+            <span className="fy-row-text">
+              <strong>{label}</strong>
+              <span>
+                {detail}
+                {at > 0 ? ` · ${when(at, now)}` : ""}
               </span>
-            </>
-          );
-          return (
-            <li key={key}>
-              {url ? (
-                <a href={url} target="_blank" rel="noreferrer">
-                  {content}
-                </a>
-              ) : kind === "file" && root !== "" ? (
-                <button type="button" onClick={() => setPreview(detail)}>
-                  {content}
-                </button>
-              ) : (
-                <div>{content}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {preview ? (
-        <FilePreview
-          environmentId={environmentId}
-          root={root}
-          path={preview}
-          onClose={() => setPreview(null)}
-        />
-      ) : null}
-    </>
+            </span>
+          </>
+        );
+        return (
+          <li key={key}>
+            {url ? (
+              <a href={url} target="_blank" rel="noreferrer">
+                {content}
+              </a>
+            ) : kind === "plan" ? (
+              <div>{content}</div>
+            ) : (
+              <button type="button" onClick={() => onOpen(artifact)}>
+                {content}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Pages from turns that T3 has not sent yet would otherwise be missing without a word. */
+export function EarlierArtifacts({ thread }: { readonly thread: FoyerThreadRef }) {
+  const { folded, more } = useToolCalls(thread);
+  return (
+    <div className="fy-popover-end">
+      <Earlier thread={thread} folded={folded} more={more} empty={false} />
+    </div>
   );
 }
 

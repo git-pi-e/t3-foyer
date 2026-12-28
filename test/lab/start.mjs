@@ -9,29 +9,12 @@ import * as Path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { installThemes, THEMES } from "../../engine/themes.mjs";
+import { base, cli, env, lab, startThread, t3 } from "./cli.mjs";
 
 const here = Path.dirname(fileURLToPath(import.meta.url));
 const build = Path.resolve(process.argv[2] ?? Path.join(OS.homedir(), ".t3/frontends/t3-foyer"));
-const lab = process.env.LAB_HOME ?? "/tmp/foyer-lab";
-const base = Path.join(lab, "t3");
-const t3 = process.env.LAB_T3 ?? Path.join(OS.homedir(), ".local/bin/t3");
 const port = Number(process.env.LAB_PORT ?? 3_988);
 const backend = port - 1;
-const env = {
-  ...process.env,
-  // T3 reads PATH from the login shell, and a long shell profile makes that time out after 20 seconds.
-  SHELL: "/bin/sh",
-  T3CODE_HOME: base,
-  T3CODE_NO_BROWSER: "1",
-  LAB_LOG: Path.join(lab, "prompts.log"),
-};
-// A parent T3 thread sets these, and they would point the lab at the real server.
-for (const name of Object.keys(env)) {
-  if (/^T3CODE_(?!HOME|NO_BROWSER)|^T3_/.test(name)) delete env[name];
-}
-
-const cli = (...args) =>
-  CP.execFileSync(t3, [...args, "--base-dir", base], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 FS.rmSync(lab, { recursive: true, force: true });
 FS.mkdirSync(Path.join(base, "userdata"), { recursive: true });
@@ -44,6 +27,12 @@ FS.writeFileSync(
       lab: {
         driver: "acpRegistry",
         displayName: "Lab agent",
+        config: { source: "local", commandPath: process.execPath, commandArgs: [Path.join(here, "agent.mjs")] },
+      },
+      // A second one, so there is something to compare.
+      other: {
+        driver: "acpRegistry",
+        displayName: "Other agent",
         config: { source: "local", commandPath: process.execPath, commandArgs: [Path.join(here, "agent.mjs")] },
       },
       codex: { driver: "codex", enabled: false },
@@ -167,16 +156,16 @@ for (const title of Object.keys(PROJECTS)) {
 cli("project", "add", Path.join(lab, "vault"), "--title", "Vault");
 const THREADS = [
   ["gallery-guide", "Museum map filters", "Add filters to the museum map"],
-  ["gallery-guide", "Write the gallery guide", "[edit] Write the gallery guide"],
+  ["gallery-guide", "Write the gallery guide", "[edit] [page] Write the gallery guide"],
   ["gallery-guide", "Weekend exhibitions", "List weekend exhibitions"],
-  ["trail-notes", "Packing list", "Draft a packing list"],
+  ["trail-notes", "Packing list", "[tools] [shell] Draft a packing list"],
   ["trail-notes", "Sync the route file", "[fail] Sync the route file"],
   ["paper-shop", "Publish the price list", "[approve] Publish the price list"],
   ["paper-shop", "Index new stock", "[slow] Index new stock"],
 ];
 for (const [folder, title, message] of THREADS) {
   try {
-    cli("thread", "start", Path.join(lab, folder), message, "--title", title, "--provider", "lab", "--model", "default");
+    startThread(folder, title, message);
   } catch (error) {
     console.error(`Could not start ${title}: ${String(error.stderr ?? error.message).trim().split("\n").at(-1)}`);
   }
