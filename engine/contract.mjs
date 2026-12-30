@@ -100,6 +100,7 @@ export const CAPABILITIES = [
   { id: "usage", label: "Cache and tokens" },
   { id: "replies", label: "Text of the last reply" },
   { id: "decisions", label: "Answers to question cards" },
+  { id: "projectFilter", label: "Project filter of the thread list" },
   { id: "messageTools", label: "Thread of a message" },
   { id: "family", label: "Subagents of a thread" },
   { id: "edits", label: "Recorded edits" },

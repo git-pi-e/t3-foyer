@@ -43,6 +43,9 @@ export async function openLab({ width = 1440, height = 900, config = {}, storage
   await page.evaluate(
     ([saved, extra]) => {
       localStorage.removeItem("foyer:off");
+      // T3 remembers its project filter, and a category of an earlier check would still hide threads.
+      sessionStorage.setItem("t3code:sidebar-project-scope:v1", "[]");
+      sessionStorage.setItem("foyer:category:v1", "{}");
       localStorage.setItem("foyer:config:v1", JSON.stringify(saved));
       for (const [key, value] of Object.entries(extra)) localStorage.setItem(key, value);
     },

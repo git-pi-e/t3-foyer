@@ -387,6 +387,56 @@ export function inCategory(
   );
 }
 
+interface FilterGroup {
+  readonly key: string;
+  readonly refs: ReadonlyArray<string>;
+  /** False for one that T3 leaves out of its list, because it is archived or on a hidden machine. */
+  readonly listed: boolean;
+}
+
+/** The keys of T3's project groups that hold any of these projects. */
+export const filterKeys = (groups: ReadonlyArray<FilterGroup>, refs: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const wanted = new Set(refs);
+  return groups.filter((group) => group.listed && group.refs.some((ref) => wanted.has(ref))).map(({ key }) => key);
+};
+
+/**
+ * What to do about a category that is on, when T3's filter or the category's projects changed.
+ * Null means nothing, "leave" means the person chose another filter in T3, and "clear" means the category is gone.
+ * Otherwise `own` is the category's part and `filter` is what T3 has to get.
+ */
+export function categoryStep({
+  set,
+  current,
+  wanted,
+  loaded,
+  ready,
+}: {
+  /** The category's part, as Foyer set it last. */
+  readonly set: ReadonlyArray<string>;
+  /** T3's filter now. */
+  readonly current: ReadonlyArray<string>;
+  /** The category's projects as T3 lists them now, or null without the category. */
+  readonly wanted: ReadonlyArray<string> | null;
+  /** Every project T3 knows by now, listed or not. */
+  readonly loaded: ReadonlyArray<string>;
+  /** False while a machine is offline or has not sent its projects yet. */
+  readonly ready: boolean;
+}): "leave" | "clear" | { readonly own: ReadonlyArray<string>; readonly filter: ReadonlyArray<string> } | null {
+  const isSame = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) => a.length === b.length && a.every((key) => b.includes(key));
+  if (wanted === null) return isSame(set, current) ? "clear" : "leave";
+  // A project nobody has heard of yet may be on a machine that still has to answer.
+  const own = ready ? wanted : [...wanted, ...set.filter((key) => !loaded.includes(key))];
+  // T3 adds the project of a thread that was opened from elsewhere. It stays until the next click on the category.
+  const extra = current.filter((key) => !set.includes(key));
+  // T3 also takes projects out, when the person hides their machine. Those have left the category's part as well.
+  const isTakenOut = set.some((key) => own.includes(key) && !current.includes(key));
+  if (isTakenOut || (extra.length > 0 && set.length === 0)) return "leave";
+  // The category can be empty for a while, as with its only machine hidden. A thread from elsewhere alone would not be this category.
+  const filter = own.length === 0 ? [] : [...new Set([...own, ...extra])];
+  return isSame(own, set) && isSame(filter, current) ? null : { own, filter };
+}
+
 export function fill(template: string, values: Readonly<Record<string, string>>): string {
   return template.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 }

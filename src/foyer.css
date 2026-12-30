@@ -1774,10 +1774,51 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   padding-inline: 0.55rem;
 }
 
-/* A category shows its projects in place of the thread list beside it. */
-/* T3's settings menu has the same slot name, so the rule only reaches the sidebar that holds the projects. */
-[data-slot="sidebar-inner"]:has(.fy-category-projects) [data-slot="sidebar-content"] {
+.fy-category {
+  display: grid;
+  gap: 2px;
+}
+
+.fy-outside {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 560;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-outside > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-outside:hover {
+  background: var(--fy-hover);
+}
+
+.fy-disclosure > .fy-category-projects {
+  min-height: 0;
+  max-height: none;
+}
+
+/* The category says already what T3's own chip would repeat below it. With more than the category in it, the chip stays. */
+.fy-sidebar-top:has(.fy-category[data-exact]) + div {
   display: none;
+}
+
+/* A category without projects has no threads, and T3's list would show all of them. */
+/* T3's settings menu has the same slot name, so the rule only reaches the sidebar that holds the projects. */
+/* The rows keep their place, because T3 waits for the row of a thread that was just opened. */
+[data-slot="sidebar-inner"]:has(.fy-category-alone) [data-slot="sidebar-content"] {
+  visibility: hidden;
 }
 
 /* In the sidebar the arrow stands at the end, as in T3's own rows there. */

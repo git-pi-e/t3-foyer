@@ -136,6 +136,18 @@ export interface FoyerThreadRef {
   readonly id: string;
 }
 
+export interface FoyerProjectFilter {
+  /** The projects T3's thread list is limited to. Empty means all. */
+  readonly keys: ReadonlyArray<string>;
+  readonly set: (keys: ReadonlyArray<string>) => void;
+  /** Whether every machine is online and has sent its projects. */
+  readonly ready: boolean;
+  /** Machines the person hides in T3's menu. */
+  readonly hidden: ReadonlyArray<string>;
+  /** T3's own grouping of projects, which a setting there changes. */
+  readonly groups: ReadonlyArray<{ readonly key: string; readonly refs: ReadonlyArray<string>; readonly listed: boolean }>;
+}
+
 export interface FoyerThreadPlace {
   readonly projectRef: string;
   readonly title: string;

@@ -4,7 +4,7 @@ import { useConfig, type NavItem } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { age, DAY, plural, webLink } from "../../core/format";
 import { inbox, inCategory, running } from "../../core/model";
-import { openSettings, setUi, useUi } from "../../core/ui-state";
+import { openSettings, useUi } from "../../core/ui-state";
 import { useAppearance } from "../../host/appearance";
 import { useLocation, useNavigation } from "../../host/navigation";
 import { useAgents } from "../../host/providers";
@@ -18,6 +18,7 @@ import { fleetFits, openFleet } from "../fleet/Fleet";
 import { useAsks } from "../review/asks";
 import { useNextWaiting } from "../review/next";
 import { useOnHome } from "../wallpaper/Wallpaper";
+import { useCategory, useCategorySync } from "./category";
 
 function isCurrent(item: NavItem, view: FoyerView | null, onHome: boolean, path: string): boolean {
   switch (item.target) {
@@ -118,33 +119,101 @@ function Nav() {
 }
 
 function Categories() {
-  const { categories } = useConfig();
-  const { category } = useUi();
+  const { features } = useConfig();
+  const { category, categories, filter, keysOf, choose } = useCategory();
+  useCategorySync();
+  // T3 lists every thread when it knows none of the projects in its filter, so the category then shows no list at all.
+  const filtered = filter === null || category === "" ? [] : filter.groups.filter(({ key, listed }) => listed && filter.keys.includes(key));
+  const isFiltered = filtered.length > 0;
+  const own = keysOf(category);
+  const isExact = isFiltered && own.length === filter?.keys.length && own.every((key) => filter.keys.includes(key));
+  const label = categories.find(({ id }) => id === category)?.label ?? "";
   return (
-    <div role="group" aria-label="Project category" className="fy-categories">
-      {[{ id: "", label: "All" }, ...categories].map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={category === id}
-          onClick={() => setUi({ category: id })}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <>
+      <div role="group" aria-label="Project category" className="fy-categories">
+        {[{ id: "", label: "All" }, ...categories].map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            // T3's own filter can hold other projects, and then neither All nor a category is right.
+            aria-pressed={category === id && (id !== "" || !filter?.keys.length)}
+            onClick={() => choose(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {category === "" ? null : (
+        <div className="fy-category" data-exact={isExact ? "" : undefined}>
+          <WaitingOutside
+            category={category}
+            label={label}
+            listed={isFiltered ? filtered.flatMap(({ refs }) => refs) : null}
+            hidden={filter?.hidden ?? []}
+            onShowAll={() => choose("")}
+          />
+          {!isFiltered ? (
+            <CategoryProjects category={category} alone isLoading={filter !== null && !filter.ready && filter.keys.length > 0} />
+          ) : features.sidebarProjects ? (
+            <CategoryProjects category={category} />
+          ) : null}
+        </div>
+      )}
+    </>
   );
 }
 
-function CategoryProjects({ category }: { readonly category: string }) {
+/** T3 is silent about threads its filter hides, so this says when one of them needs an answer. */
+function WaitingOutside({
+  category,
+  label,
+  listed,
+  hidden,
+  onShowAll,
+}: {
+  readonly category: string;
+  readonly label: string;
+  /** The projects in T3's list, or null when the list is hidden. A project can be in one and not in the other. */
+  readonly listed: ReadonlyArray<string> | null;
+  /** Machines the person hides in T3. Their threads would not show up under All either. */
+  readonly hidden: ReadonlyArray<string>;
+  readonly onShowAll: () => void;
+}) {
+  const config = useConfig();
+  const { threads, projects } = useWorkspace();
+  const now = useNow();
+  const inside = new Set(listed ?? inCategory(projects, config, category).flatMap(({ project }) => project.members.map(({ ref }) => ref)));
+  const count = inbox(threads, config.home.days, now, useAsks(threads)).filter(
+    ({ severity, thread }) => severity === "ask" && !inside.has(thread.projectRef) && !hidden.includes(thread.environmentId),
+  ).length;
+  return count === 0 ? null : (
+    <button type="button" className="fy-outside" title="Threads in other projects wait for your answer. Click to show all" onClick={onShowAll}>
+      <span className="fy-dot" data-severity="ask" />
+      <span>
+        {count} waiting outside {label}
+      </span>
+    </button>
+  );
+}
+
+/** The projects of a category: a fold above its threads, or by themselves where T3 has no threads to show for it. */
+function CategoryProjects({
+  category,
+  alone = false,
+  isLoading = false,
+}: {
+  readonly category: string;
+  readonly alone?: boolean;
+  readonly isLoading?: boolean;
+}) {
   const config = useConfig();
   const navigation = useNavigation();
   const { projects } = useWorkspace();
   const { view } = useLocation();
   const shown = inCategory(projects, config, category);
-  return (
-    <div className="fy-category-projects">
-      <h3>Projects</h3>
+  const list = (
+    <div className={`fy-category-projects ${alone ? "fy-category-alone" : ""}`}>
+      {alone ? <h3>Projects</h3> : null}
       {shown.map(({ project }) => (
         <button
           key={project.key}
@@ -157,7 +226,9 @@ function CategoryProjects({ category }: { readonly category: string }) {
           <Icon name="right" size={14} />
         </button>
       ))}
-      {shown.length === 0 ? (
+      {shown.length === 0 && isLoading ? (
+        <Empty>T3 has not loaded these projects yet. Their machine may be offline.</Empty>
+      ) : shown.length === 0 ? (
         <Empty>
           No projects here yet.{" "}
           <button type="button" className="fy-link" onClick={() => openSettings("projects")}>
@@ -167,18 +238,29 @@ function CategoryProjects({ category }: { readonly category: string }) {
       ) : null}
     </div>
   );
+  return alone ? (
+    list
+  ) : (
+    <details className="fy-disclosure">
+      <summary>{plural(shown.length, "project")}</summary>
+      {list}
+    </details>
+  );
 }
 
 /** Threads that an agent or a schedule started, rather than the user. */
 function Routed() {
-  const { home } = useConfig();
-  const { threads, projectOf } = useWorkspace();
+  const config = useConfig();
+  const { home } = config;
+  const { category } = useUi();
+  const { threads, projects, projectOf } = useWorkspace();
+  const refs = category === "" || !config.features.sidebarCategories ? null : new Set(inCategory(projects, config, category).flatMap(({ project }) => project.members.map(({ ref }) => ref)));
   const navigation = useNavigation();
   const now = useNow();
   const routed = threads
     .filter(
-      ({ startedBy, createdAt, settled }) =>
-        startedBy !== "user" && !settled && now - createdAt <= home.days * DAY,
+      ({ startedBy, createdAt, settled, projectRef }) =>
+        startedBy !== "user" && !settled && now - createdAt <= home.days * DAY && (refs === null || refs.has(projectRef)),
     )
     .sort((a, b) => b.createdAt - a.createdAt);
   if (routed.length === 0) return null;
@@ -205,23 +287,14 @@ function Routed() {
 
 export function SidebarTop({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
   const { features } = useConfig();
-  const { category } = useUi();
   const { isSearching } = slotProps as unknown as SidebarTopProps;
   // Search results own the sidebar while the user searches.
   if (isSearching) return null;
-  const filtering = features.sidebarCategories && category !== "";
   return (
     <div className="fy-sidebar-top">
       <Boundary name="sidebar items">{features.sidebarNav ? <Nav /> : null}</Boundary>
       <Boundary name="sidebar categories">{features.sidebarCategories ? <Categories /> : null}</Boundary>
-      {filtering && features.sidebarProjects ? (
-        <Boundary name="sidebar projects">
-          <CategoryProjects category={category} />
-        </Boundary>
-      ) : null}
-      <Boundary name="sidebar deliveries">
-        {features.sidebarRouted && !filtering ? <Routed /> : null}
-      </Boundary>
+      <Boundary name="sidebar deliveries">{features.sidebarRouted ? <Routed /> : null}</Boundary>
     </div>
   );
 }

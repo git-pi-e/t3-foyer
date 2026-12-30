@@ -94,13 +94,17 @@ What to know about it:
 | --- | --- |
 | Navigation | Links to pages, projects, notes folders or web addresses |
 | More tools | Items marked **In More** under **Customize → Sidebar items**. No switch |
-| Categories | Group your projects, and list one group at a time |
+| Categories | Group your projects, and see the threads of one group at a time. A fold leads to each project's page |
 | Routed | Threads that an agent or a schedule started |
 | Agents & Functions | Your agents and active scheduled tasks |
 | Next waiting thread | The button beside the status line, and ⌘⌥J, go to the next thread that waits for your answer |
 | Status line | Issues and running threads. It opens Open Loops |
 | Light and dark button | Switches T3's appearance |
 | Sidebar tint | Soft colour from the theme |
+
+A category sets T3's own project filter, so the threads are T3's own rows. With one project in the category, a new thread starts there. With more, T3 asks for the project. A thread you open from elsewhere joins the list, and a click on the category takes it out again.
+
+T3 only notifies you about projects in its filter. Foyer therefore shows a line under the categories when a thread outside waits for you.
 
 ## Pages
 

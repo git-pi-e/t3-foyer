@@ -14,7 +14,7 @@ const PARTS = {
   agents: [".fy-sidebar-bottom .fy-disclosure", "sidebarBottom providers schedules navigation"],
   "light and dark button": [".fy-status [aria-label^='Switch to']", "sidebarBottom appearance"],
   "sidebar items": [".fy-nav", "sidebarTop navigation"],
-  categories: [".fy-categories", "sidebarTop"],
+  categories: [".fy-categories", "sidebarTop threads projects projectFilter"],
   "sidebar glow": [":root[data-foyer-aurora]", ""],
   "theme guard": ["#foyer-theme-guard", ""],
   wallpaper: ["main .fy-wall", "hero"],

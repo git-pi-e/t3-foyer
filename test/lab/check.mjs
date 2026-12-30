@@ -884,8 +884,12 @@ await check(
     await page.keyboard.press("Enter");
     await waitForPrompt((text) => text.includes("[half second]"));
     await send(page, "[leaflet] Update the leaflet");
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(5_000);
+    // T3 does not take the key while the message before is still on its way.
+    for (let attempt = 0; attempt < 5 && (await composer(page).innerText()).includes("leaflet"); attempt += 1) {
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(800);
+    }
+    await page.waitForTimeout(4_500);
     assert.equal(await page.locator(".fy-clash").count(), 0);
     await page.keyboard.press("ControlOrMeta+Alt+KeyY");
     await activityTab(page, "Log");
@@ -1235,18 +1239,97 @@ await check("focus mode hides the dashboard and brings it back", {}, async (page
   await page.locator(".fy-dashboard").waitFor();
 });
 
-await check("categories sort projects and stay after a reload", {}, async (page) => {
+await check("a category lists the threads of its projects, and says when another one waits", {}, async (page) => {
   await page.getByRole("button", { name: "Customize Foyer" }).last().click();
   await page.getByRole("tab", { name: "Projects" }).click();
   await page.getByLabel("Category for Gallery Guide").selectOption({ label: "Builds" });
   await page.keyboard.press("Escape");
   await page.reload();
-  await page.locator(".fy-categories").getByRole("button", { name: "Builds" }).click();
-  const names = await page.locator(".fy-category-projects > button").allInnerTexts();
-  assert.deepEqual(names.map((name) => name.split("\n").at(-1).trim()), ["Gallery Guide"]);
-  assert.equal(await page.locator('[data-slot="sidebar-content"]').isVisible(), false);
-  await page.locator(".fy-categories").getByRole("button", { name: "All" }).click();
-  assert.equal(await page.locator('[data-slot="sidebar-content"]').isVisible(), true);
+  const category = (name) => page.locator(".fy-categories").getByRole("button", { name, exact: true });
+  const rows = page.locator("[data-thread-item]:visible");
+  const pressed = (name) => category(name).getAttribute("aria-pressed");
+  await rows.filter({ hasText: "Trail Notes" }).first().waitFor();
+  const all = await rows.allInnerTexts();
+  assert.ok(all.some((row) => row.includes("Trail Notes")) && all.some((row) => row.includes("Gallery Guide")));
+  await category("Builds").click();
+  await page.waitForTimeout(600);
+  const listed = await rows.allInnerTexts();
+  assert.ok(listed.length > 0 && listed.every((row) => row.includes("Gallery Guide")), listed.join("\n---\n"));
+  // T3 would repeat the filter in a chip of its own.
+  assert.equal(await page.getByRole("button", { name: "Show all projects" }).isVisible(), false);
+  await page.locator(".fy-category summary", { hasText: "1 project" }).click();
+  assert.deepEqual((await page.locator(".fy-category-projects > button").allInnerTexts()).map((name) => name.split("\n").at(-1).trim()), ["Gallery Guide"]);
+  await shoot(page, "category");
+
+  // T3 keeps the filter after a reload, and the category has to say so.
+  await page.reload();
+  await page.locator('.fy-categories [aria-pressed="true"]', { hasText: "Builds" }).waitFor();
+  assert.equal(await pressed("All"), "false");
+
+  // The approval in Paper Shop is outside, where T3 stays silent.
+  const outside = page.locator(".fy-outside");
+  assert.match(await outside.innerText(), /^\d+ waiting outside Builds$/);
+  await outside.click();
+  await page.waitForTimeout(600);
+  assert.equal(await pressed("All"), "true");
+  assert.ok((await rows.allInnerTexts()).some((row) => row.includes("Paper Shop")));
+
+  // A thread opened from elsewhere joins the list, and the category stays on. T3's chip says what was added.
+  await category("Builds").click();
+  await page.locator('[data-card="inbox"] li', { hasText: "Publish the price list" }).getByRole("button").click();
+  await page.waitForTimeout(900);
+  assert.equal(await pressed("Builds"), "true");
+  assert.ok((await rows.allInnerTexts()).some((row) => row.includes("Paper Shop")));
+  assert.equal(await page.getByRole("button", { name: "Show all projects" }).isVisible(), true);
+  await category("Builds").click();
+  await page.waitForTimeout(600);
+  assert.ok((await rows.allInnerTexts()).every((row) => row.includes("Gallery Guide")));
+
+  // The same from a category without projects, where T3 cannot show the row of the thread.
+  await category("Fun").click();
+  await home(page);
+  await page.locator('[data-card="inbox"] li', { hasText: "Publish the price list" }).getByRole("button").click();
+  await page.waitForTimeout(900);
+  await category("Builds").click();
+  await page.waitForTimeout(600);
+  assert.equal(await pressed("Builds"), "true");
+  assert.ok((await rows.allInnerTexts()).every((row) => row.includes("Gallery Guide")));
+
+  // The cross on T3's own chip ends the category as well.
+  await home(page);
+  await page.locator('[data-card="inbox"] li', { hasText: "Publish the price list" }).getByRole("button").click();
+  await page.waitForTimeout(900);
+  await page.getByRole("button", { name: "Show all projects" }).click();
+  await page.waitForTimeout(600);
+  assert.equal(await pressed("All"), "true");
+  await category("Builds").click();
+
+  // A project that joins while the category is on brings its threads, and takes them along when it leaves.
+  // Both also work while a thread from elsewhere is in the list, which stays there.
+  await home(page);
+  await page.locator('[data-card="inbox"] li', { hasText: "Publish the price list" }).getByRole("button").click();
+  await page.waitForTimeout(900);
+  const sort = async (name) => {
+    await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+    await page.getByRole("tab", { name: "Projects" }).click();
+    await page.getByLabel("Category for Trail Notes").selectOption({ label: name });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+    const texts = await rows.allInnerTexts();
+    return ["Gallery Guide", "Trail Notes", "Paper Shop"].filter((project) => texts.some((row) => row.includes(project)));
+  };
+  assert.deepEqual(await sort("Builds"), ["Gallery Guide", "Trail Notes", "Paper Shop"]);
+  assert.deepEqual(await sort("Brand"), ["Gallery Guide", "Paper Shop"]);
+  assert.equal(await pressed("Builds"), "true");
+
+  // A category without projects shows no threads, and not all of them.
+  await category("Fun").click();
+  await page.getByText("No projects here yet.").waitFor();
+  await shoot(page, "category-empty");
+  assert.equal(await rows.count(), 0);
+  await category("All").click();
+  await page.waitForTimeout(400);
+  assert.ok((await rows.count()) > 0);
 });
 
 await check("an added wallpaper shows, stays after a reload and can be deleted", {}, async (page) => {
@@ -1305,7 +1388,7 @@ await check("panels in the header show their buttons in the theme's own colours"
 
 await check("T3's settings menu stays while a category is chosen", {}, async (page) => {
   await page.locator(".fy-categories").getByRole("button", { name: "Builds" }).click();
-  await page.waitForFunction(() => !document.querySelector("[data-thread-item]")?.checkVisibility());
+  await page.waitForFunction(() => !document.querySelector("[data-thread-item]")?.checkVisibility({ visibilityProperty: true }));
   await page.locator(".fy-nav-item", { hasText: "More tools" }).click();
   await page.locator(".fy-nav-item", { hasText: "Scheduled tasks" }).click();
   for (const name of ["General", "Appearance", "Providers"]) {
@@ -1318,6 +1401,7 @@ await check("project icons in a sidebar category keep their size", {}, async (pa
   await page.getByRole("button", { name: "Sort your projects" }).click();
   await page.locator(".fy-dialog select[aria-label^='Category for']").first().selectOption({ label: "Builds" });
   await page.keyboard.press("Escape");
+  await page.locator(".fy-category summary").click();
   const size = await page.locator(".fy-category-projects .foyer-project-icon").first().evaluate((node) => [node.offsetWidth, node.offsetHeight]);
   assert.deepEqual(size, [22, 22]);
 });

@@ -19,6 +19,7 @@ import type * as FleetUsage from "../fleetUsage";
 import type * as Markdown from "../markdown";
 import type * as MessageTools from "../messageTools";
 import type * as Navigation from "../navigation";
+import type * as ProjectFilter from "../projectFilter";
 import type * as ProjectIcon from "../projectIcon";
 import type * as Projects from "../projects";
 import type * as Providers from "../providers";
@@ -47,6 +48,7 @@ import * as fleetUsage from "../stubs/fleetUsage";
 import * as markdown from "../stubs/markdown";
 import * as messageTools from "../stubs/messageTools";
 import * as navigation from "../stubs/navigation";
+import * as projectFilter from "../stubs/projectFilter";
 import * as projectIcon from "../stubs/projectIcon";
 import * as projects from "../stubs/projects";
 import * as providers from "../stubs/providers";
@@ -76,6 +78,7 @@ export const parity: [
   typeof Markdown,
   typeof MessageTools,
   typeof Navigation,
+  typeof ProjectFilter,
   typeof ProjectIcon,
   typeof Projects,
   typeof Providers,
@@ -104,6 +107,7 @@ export const parity: [
   markdown,
   messageTools,
   navigation,
+  projectFilter,
   projectIcon,
   projects,
   providers,

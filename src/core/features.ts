@@ -270,14 +270,14 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "sidebarCategories",
         label: "Categories",
-        detail: "All, Builds, Brand and any others you name",
+        detail: "All, Builds, Brand and any others you name. One shows only its projects’ threads, and T3 notifies you about those only",
         slots: ["sidebarTop"],
         needs: ["projects"],
       },
       {
         id: "sidebarProjects",
-        label: "Projects by category",
-        detail: "Swaps the thread list for projects while a category is on",
+        label: "Projects of a category",
+        detail: "A fold above the threads that leads to each project’s page",
         slots: ["sidebarTop"],
         needs: ["projects", "navigation"],
       },
