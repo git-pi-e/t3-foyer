@@ -2,7 +2,9 @@
 
 A front page, sidebar, project panels, themes and a canvas of all your threads for the T3 Code desktop app. Every part has a switch, and every colour comes from the T3 theme you use.
 
-![Foyer's home screen](docs/images/home.jpg)
+[![A short loop of Foyer: the inbox on Home, an answer to an agent's question, and a swipe between groups of projects](docs/film/foyer-preview.webp)](docs/film/foyer.mp4)
+
+[Watch the film with sound](docs/film/foyer.mp4), 50 seconds in one take.
 
 ## Install it
 
@@ -117,7 +119,7 @@ To change the code, read [docs/develop.md](docs/develop.md) first.
 - **Project panels** in each thread: decisions, scheduled tasks, guides, artifacts and live file activity
 - **Ways to answer**: a note on a question card, a box on a picture, keep or undo in a document
 - **Fleet**: every thread on one canvas, across all your machines
-- **Categories**: groups of projects that you swipe between in the sidebar
+- **Categories**: groups of projects that you swipe between in the sidebar, like workspaces
 
 [See every part](docs/features.md)
 
@@ -184,5 +186,7 @@ Home, Foyer's pages and your chats can each have another wallpaper, or an image 
 - Coast by Salvatore Gerace, CC0
 - Orbit by NASA Earth Observatory, public domain
 - Mist by [James Bloedel](https://commons.wikimedia.org/wiki/File:Misty_Mountains_(Unsplash_zR40wedS1aQ).jpg), CC0
+
+**Film.** Recorded from demo data. The type is [Inter](https://rsms.me/inter/) by The Inter Project Authors, under the Open Font License, and the music was made for it.
 
 And [T3 Code](https://github.com/pingdotgg/t3code) itself, by Theo, Julius Marminge and everyone at T3 Tools, who made [custom frontends](https://github.com/pingdotgg/t3code/blob/main/docs/user/custom-frontends.md) possible. It has its own license and terms. Foyer is not affiliated with T3 Tools.
