@@ -65,7 +65,10 @@ export function MarkButton() {
     <button
       type="button"
       data-slot="button"
-      className="fy-button fy-button-pill fy-header-pill"
+      // It starts something, where its neighbours open lists.
+      className="fy-button fy-button-pill fy-header-pill fy-header-action"
+      data-icon="mark"
+      data-fits="few"
       title="Mark a place on a picture, PDF or page (⌘⌥X)"
       onClick={startMark}
     >

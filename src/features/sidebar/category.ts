@@ -77,9 +77,11 @@ export function useStepper(step: (direction: 1 | -1) => void) {
   });
 }
 
+/** Asked for once in the sidebar and handed on, because each call goes through all projects again. */
+export type CategoryState = ReturnType<typeof useCategory>;
+
 /** The category before or after the one that is on, with All as the first. */
-export function useCategorySteps() {
-  const { category, categories, pick } = useCategory();
+export function useCategorySteps({ category, categories, pick }: CategoryState) {
   const row = ["", ...categories.map(({ id }) => id)];
   const after = (direction: 1 | -1) => row[row.indexOf(category) + direction];
   const step = (direction: 1 | -1) => {
@@ -90,8 +92,7 @@ export function useCategorySteps() {
 }
 
 /** Follows changes from either side: a project that joins the category, and a filter chosen in T3. */
-export function useCategorySync() {
-  const { category, categories, filter, keysOf, choose } = useCategory();
+export function useCategorySync({ category, categories, filter, keysOf, choose }: CategoryState) {
   useEffect(() => {
     if (filter === null || category === "") return;
     const step = categoryStep({

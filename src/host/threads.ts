@@ -1,5 +1,6 @@
 import { useQuietThreadShells } from "~/state/entities";
 
+import { lastOf } from "../core/once";
 import type { FoyerThread, ThreadLink, ThreadState } from "./types";
 
 type Shell = ReturnType<typeof useQuietThreadShells>[number];
@@ -71,9 +72,9 @@ function present(thread: Shell): FoyerThread {
 // Shells are immutable, so an unchanged thread keeps its presented object.
 const presented = new WeakMap<Shell, FoyerThread>();
 
-/** Listed threads only. Subagents, archived threads and threads hidden by tag stay out. */
-export function useThreads(): ReadonlyArray<FoyerThread> {
-  return useQuietThreadShells().flatMap((shell) => {
+// T3 hands out the same list until a thread changes, so everyone who asks in between gets one list as well.
+const listed = lastOf((shells: ReadonlyArray<Shell>): ReadonlyArray<FoyerThread> =>
+  shells.flatMap((shell) => {
     if (
       shell.archivedAt !== null ||
       shell.deletedAt !== null ||
@@ -86,5 +87,10 @@ export function useThreads(): ReadonlyArray<FoyerThread> {
     const thread = presented.get(shell) ?? present(shell);
     presented.set(shell, thread);
     return [thread];
-  });
+  }),
+);
+
+/** Listed threads only. Subagents, archived threads and threads hidden by tag stay out. */
+export function useThreads(): ReadonlyArray<FoyerThread> {
+  return listed(useQuietThreadShells());
 }

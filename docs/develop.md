@@ -55,6 +55,16 @@ FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
   FOYER_TARGET=/tmp/foyer-faults/build bin/foyer update
 ```
 
+## Speed
+
+`node test/lab/perf.mjs <build folder> --json run.json` measures Foyer against the same build with Foyer switched off: the start, an idle window, the common actions, memory, and a reply that streams. It takes about four minutes and starts its own lab.
+
+`node test/lab/perf.mjs --compare before.json after.json` lists what changed by more than two runs of one build differ. Measure before a change and after it, and keep the change only if a count fell.
+
+- Counts, such as elements restyled or components drawn, hold to about 1%. Trust these.
+- Times on the main thread move by 10 to 30% with whatever else the computer does. Wall-clock times are only a hint.
+- A build made with `FOYER_SOURCEMAP=1` names the file and line of the slowest functions. Compare such a build only with another one like it.
+
 `node test/lab/start.mjs <build folder>` keeps one server up, for looking around or running a suite by itself.
 
 `test/lab/desktop.mjs` opens the real desktop app on the demo data. It refuses to run on a Mac, because a second T3 Code window full of invented threads looks like lost history. Use a contained Linux machine for it.

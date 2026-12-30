@@ -4,7 +4,7 @@ import {
 } from "@t3tools/shared/htmlRender";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
 import { HtmlRenderDialog } from "~/components/chat/HtmlRenderDialog";
@@ -77,17 +77,34 @@ function artifactsOf(item: Item): ReadonlyArray<FoyerArtifact> {
 
 const NONE: ReadonlyArray<FoyerArtifact> = [];
 
+// T3 hands out a new list for every piece of a streaming reply, many times a second, with the same finished items in it.
+const made = new WeakMap<Item, ReadonlyArray<FoyerArtifact>>();
+
+function madeBy(item: Item): ReadonlyArray<FoyerArtifact> {
+  let found = made.get(item);
+  if (!found) {
+    found = artifactsOf(item);
+    made.set(item, found);
+  }
+  return found;
+}
+
 /** What the loaded part of a thread produced, newest first. */
 export function useArtifacts(thread: FoyerThreadRef | null): ReadonlyArray<FoyerArtifact> {
   const rows = useQuietThreadVisibleTurnItems(thread === null ? null : refOf(thread));
+  const last = useRef<ReadonlyArray<FoyerArtifact>>(NONE);
   return useMemo(() => {
     const found = new Map<string, FoyerArtifact>();
-    for (const { item } of rows.toReversed()) {
-      for (const artifact of artifactsOf(item)) {
+    for (let at = rows.length - 1; at >= 0; at -= 1) {
+      for (const artifact of madeBy(rows[at]!.item)) {
         if (!found.has(artifact.key)) found.set(artifact.key, artifact);
       }
     }
-    return found.size === 0 ? NONE : [...found.values()];
+    const next = found.size === 0 ? NONE : [...found.values()];
+    // The same artifacts are the same list, so what shows them is not drawn again while a reply streams.
+    if (next.length === last.current.length && next.every((artifact, index) => artifact === last.current[index])) return last.current;
+    last.current = next;
+    return next;
   }, [rows]);
 }
 

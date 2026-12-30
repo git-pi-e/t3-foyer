@@ -11,10 +11,13 @@ import {
   parseMetrics,
   projectBars,
   readyToReview,
+  running,
   sparkline,
   swarmPrompt,
+  workspaceOf,
   writableFolder,
 } from "../src/core/model.ts";
+import { lastOf } from "../src/core/once.ts";
 
 const NOW = Date.parse("2026-12-24T16:00:00");
 const HOUR = 3_600_000;
@@ -97,6 +100,45 @@ test("activity counts a project's threads across its machines", () => {
   ]);
   assert.equal(entries[0].project.key, "a");
   assert.deepEqual(projectBars(entries, 7, NOW).items.map(({ label, value }) => [label, value]), [["a", 2]]);
+});
+
+test("the last answer is kept for the same values, and worked out again for any other", () => {
+  let runs = 0;
+  const total = lastOf((list, extra = 0) => {
+    runs += 1;
+    return { sum: list.reduce((sum, value) => sum + value, extra) };
+  });
+  const list = [1, 2];
+  const first = total(list);
+  assert.equal(total(list), first, "the same object for the same list");
+  assert.equal(runs, 1);
+  // A list with the same numbers is another list, because nobody says it was not edited.
+  assert.notEqual(total([1, 2]), first);
+  assert.deepEqual(total(list, 5), { sum: 8 });
+  // One more value is another question, also when it is the default.
+  assert.deepEqual(total(list), { sum: 3 });
+  assert.equal(runs, 4);
+});
+
+test("everyone gets the same workspace until a list is replaced", () => {
+  const projects = [project("a"), project("b")];
+  const threads = [thread("1"), thread("2", { projectRef: "m:b", state: "failed" })];
+  const first = workspaceOf(projects, threads);
+  assert.equal(workspaceOf(projects, threads), first);
+  assert.equal(first.projectOf(threads[1]).key, "b");
+  assert.equal(inbox(threads, 7, NOW), inbox(threads, 7, NOW));
+  // A thread that changes arrives in a new list, and then nothing old may be handed out.
+  const later = [thread("1", { state: "approval" }), threads[1]];
+  const second = workspaceOf(projects, later);
+  assert.notEqual(second, first);
+  assert.equal(second.projects.find(({ project: { key } }) => key === "a").threads[0].state, "approval");
+  assert.deepEqual(inbox(later, 7, NOW).map(({ thread: { id } }) => id), ["1", "2"]);
+  assert.deepEqual(inbox(threads, 7, NOW).map(({ thread: { id } }) => id), ["2"]);
+  // The clock and the written questions count as well.
+  assert.equal(inbox(threads, 7, NOW + 30 * DAY).length, 0);
+  assert.deepEqual(inbox([thread("1")], 7, NOW, new Map([["m:1", "Blue or green?"]])).map(({ tag }) => tag), ["Question"]);
+  assert.equal(running(later), running(later));
+  assert.deepEqual(running([thread("w", { state: "working" })]).map(({ id }) => id), ["w"]);
 });
 
 test("trends place each thread on its local day and compare with the window before", () => {

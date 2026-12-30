@@ -1,5 +1,5 @@
 // The project's folders, with the files an agent reads and changes lighting up in place.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { foldersOf, nameOf, parentOf, type Act, type FileAct, type Touch } from "../../core/activity";
 import { foldersFirst } from "../../core/format";
@@ -30,17 +30,37 @@ interface Tree {
 
 const LISTED: ReadonlySet<Act> = new Set<Act>(["create", "write", "delete", "move"]);
 
-function Row({ tree, path, folder }: { readonly tree: Tree; readonly path: string; readonly folder: boolean }) {
+/**
+ * One file or folder. A folder can show hundreds of these, and every step of the agent draws the tree again.
+ * So a row takes only what it shows, and is left alone while none of that changes.
+ */
+const Row = memo(function Row({
+  path,
+  folder,
+  open,
+  lit,
+  reveal,
+  last,
+  count,
+  onToggle,
+  onFile,
+}: {
+  readonly path: string;
+  readonly folder: boolean;
+  readonly open: boolean;
+  readonly lit: boolean;
+  /** Goes up when this row should scroll into view. */
+  readonly reveal: number;
+  readonly last: FileAct | undefined;
+  readonly count: number | undefined;
+  readonly onToggle: (folder: string) => void;
+  readonly onFile: (path: string) => void;
+}) {
   const row = useRef<HTMLButtonElement>(null);
-  const open = folder && tree.isOpen(path);
-  const lit = tree.live.lit.has(path);
-  const reveal = tree.follow && tree.live.latest === path ? tree.live.pulse : 0;
   useEffect(() => {
     if (reveal > 0) row.current?.scrollIntoView({ block: "nearest" });
   }, [reveal]);
-  const last = folder ? undefined : tree.last.get(path);
   const gone = last?.act === "delete" && lit;
-  const count = folder && !open ? tree.inside.get(path) : undefined;
   return (
     <button
       ref={row}
@@ -51,7 +71,7 @@ function Row({ tree, path, folder }: { readonly tree: Tree; readonly path: strin
       aria-expanded={folder ? open : undefined}
       disabled={gone}
       title={path}
-      onClick={() => (folder ? tree.toggle(path) : tree.onFile(path))}
+      onClick={() => (folder ? onToggle(path) : onFile(path))}
     >
       <span className="fy-tree-arrow">{folder ? <Icon name={open ? "down" : "right"} size={13} /> : null}</span>
       <Icon name={folder ? "folder" : "file"} size={15} />
@@ -60,7 +80,7 @@ function Row({ tree, path, folder }: { readonly tree: Tree; readonly path: strin
       {count ? <small title="Files this thread touched in here">{count}</small> : null}
     </button>
   );
-}
+});
 
 function Level({ tree, folder }: { readonly tree: Tree; readonly folder: string }) {
   const listing = useFolder(tree.environmentId, tree.root, folder);
@@ -114,12 +134,25 @@ function Level({ tree, folder }: { readonly tree: Tree; readonly folder: string 
       : rows.filter(({ path }, index) => index < MOST_ROWS || tree.last.has(path) || tree.inside.has(path));
   return (
     <ul className="fy-tree">
-      {shown.map((entry) => (
-        <li key={entry.path}>
-          <Row tree={tree} path={entry.path} folder={entry.folder} />
-          {entry.folder && tree.isOpen(entry.path) ? <Level tree={tree} folder={entry.path} /> : null}
-        </li>
-      ))}
+      {shown.map(({ path, folder: isFolder }) => {
+        const open = isFolder && tree.isOpen(path);
+        return (
+          <li key={path}>
+            <Row
+              path={path}
+              folder={isFolder}
+              open={open}
+              lit={tree.live.lit.has(path)}
+              reveal={tree.follow && tree.live.latest === path ? tree.live.pulse : 0}
+              last={isFolder ? undefined : tree.last.get(path)}
+              count={isFolder && !open ? tree.inside.get(path) : undefined}
+              onToggle={tree.toggle}
+              onFile={tree.onFile}
+            />
+            {open ? <Level tree={tree} folder={path} /> : null}
+          </li>
+        );
+      })}
       {shown.length < rows.length ? (
         <li>
           <Empty>{(rows.length - shown.length).toLocaleString()} more in this folder.</Empty>
@@ -161,8 +194,14 @@ export function LiveTree({
     [follow, live.lit],
   );
   const isOpen = (folder: string) => mine.has(folder) || (followed.has(folder) && !shut.has(folder));
-  const toggle = (folder: string) => {
-    const open = isOpen(folder);
+  // The rows keep one function for their clicks, so it looks the folders up as they are when it is called.
+  const now = useRef({ isOpen, followed });
+  useEffect(() => {
+    now.current = { isOpen, followed };
+  });
+  const toggle = useCallback((folder: string) => {
+    const open = now.current.isOpen(folder);
+    const isFollowed = now.current.followed.has(folder);
     const change = (add: boolean) => (current: ReadonlySet<string>) => {
       const next = new Set(current);
       if (add) next.add(folder);
@@ -170,8 +209,8 @@ export function LiveTree({
       return next;
     };
     setMine(change(!open));
-    setShut(change(open && followed.has(folder)));
-  };
+    setShut(change(open && isFollowed));
+  }, []);
   useEffect(() => {
     // A folder closed by hand opens again once the agent has left it and come back.
     setShut((current) => {

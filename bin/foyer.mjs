@@ -269,7 +269,8 @@ function writeViteConfig() {
       `const plugins = [...(extra ? [(await import(extra)).default(plan)] : []), foyerPlugin(plan)];`,
       `export default ((env) => mergeConfig(`,
       `  (typeof base === "function" ? base(env) : base) as UserConfig,`,
-      `  { plugins, build: { outDir: plan.outDir, sourcemap: false } },`,
+      // FOYER_SOURCEMAP=1 is for test/lab/perf.mjs, which then names functions by their source file.
+      `  { plugins, build: { outDir: plan.outDir, sourcemap: process.env.FOYER_SOURCEMAP === "1" } },`,
       `)) satisfies UserConfigFnObject;`,
       "",
     ].join("\n"),
@@ -309,7 +310,7 @@ async function build(version) {
   await timed("T3's bundler", () =>
     must(Path.join(web, "node_modules/.bin/vp"), ["build", "--config", config, "--logLevel", "warn"], {
       cwd: web,
-      env: { FOYER_PLAN: file, APP_VERSION: version, T3CODE_WEB_SOURCEMAP: "false" },
+      env: { FOYER_PLAN: file, APP_VERSION: version, T3CODE_WEB_SOURCEMAP: process.env.FOYER_SOURCEMAP === "1" ? "true" : "false" },
     }),
   );
   FS.writeFileSync(

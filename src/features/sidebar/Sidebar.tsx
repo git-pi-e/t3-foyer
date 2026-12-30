@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { useConfig, type NavItem } from "../../core/config";
 import { useWorkspace } from "../../core/data";
@@ -122,8 +122,9 @@ function Nav() {
 
 function Categories() {
   const { features } = useConfig();
-  const { category, categories, filter, keysOf, pick } = useCategory();
-  useCategorySync();
+  const state = useCategory();
+  const { category, categories, filter, keysOf, pick } = state;
+  useCategorySync(state);
   // Kept here, because each category draws its part anew.
   const [isFoldOpen, setFoldOpen] = useState(false);
   // T3 lists every thread when it knows none of the projects in its filter, so the category then shows no list at all.
@@ -134,13 +135,24 @@ function Categories() {
   const current = categories.find(({ id }) => id === category);
   const label = current?.label ?? "";
   const root = useRef<HTMLDivElement>(null);
-  const { has, step } = useCategorySteps();
+  const { has, step } = useCategorySteps(state);
   useStepper(useSwipe(root, features.categorySwipe, has, step));
   // While one is dragged, the others make room for it. Nothing is saved before it is dropped.
   const [drag, setDrag] = useState<{ readonly id: string; readonly order: ReadonlyArray<string> } | null>(null);
   // Another window can take the dragged one away, and then nothing is dragged any more.
   const row = drag && categories.some(({ id }) => id === drag.id) ? drag.order.flatMap((key) => categories.find(({ id }) => id === key) ?? []) : categories;
   const hasFold = isFiltered && features.sidebarProjects;
+  const isAlone = category !== "" && !isFiltered;
+  // T3 would list every thread under a category that has none, so a mark on the sidebar hides its list.
+  // The stylesheet could find that out by itself, but only by searching the sidebar again for every row that changes.
+  useLayoutEffect(() => {
+    const sidebar = root.current?.closest<HTMLElement>('[data-slot="sidebar-inner"], [data-slot="sidebar"]');
+    if (!sidebar || !isAlone) return;
+    sidebar.dataset.foyerAlone = "";
+    return () => {
+      delete sidebar.dataset.foyerAlone;
+    };
+  }, [isAlone]);
   return (
     <>
       <div ref={root} className="fy-categories-row">
@@ -237,7 +249,8 @@ function WaitingOutside({
   const { threads, projects } = useWorkspace();
   const now = useNow();
   const inside = new Set(listed ?? inCategory(projects, config, category).flatMap(({ project }) => project.members.map(({ ref }) => ref)));
-  const count = inbox(threads, config.home.days, now, useAsks(threads)).filter(
+  const asks = useAsks(threads);
+  const count = inbox(threads, config.home.days, now, asks).filter(
     ({ severity, thread }) => severity === "ask" && !inside.has(thread.projectRef) && !hidden.includes(thread.environmentId),
   ).length;
   return count === 0 ? null : (
@@ -410,7 +423,8 @@ function StatusButton() {
   const { threads } = useWorkspace();
   const navigation = useNavigation();
   const now = useNow();
-  const issues = inbox(threads, home.days, now, useAsks(threads)).length;
+  const asks = useAsks(threads);
+  const issues = inbox(threads, home.days, now, asks).length;
   const working = running(threads).length;
   return (
     <button

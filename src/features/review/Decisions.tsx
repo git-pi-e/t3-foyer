@@ -1,12 +1,13 @@
 // The decisions of one project: what agents asked in question cards with the answer, and what the person saved from a message.
 // T3 keeps the answers inside each thread, so the threads are read one at a time while the panel is open, and the answers are kept.
-import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
+import { batched } from "../../core/batch";
 import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { listed, merged, needsOlder, type Decision, type Record } from "../../core/decisions";
 import { plural, when } from "../../core/format";
-import { inbox } from "../../core/model";
+import { inbox, type InboxItem } from "../../core/model";
 import { useLoadEarlier } from "../../host/activity";
 import { knowsDecisions, useAnswers } from "../../host/decisions";
 import { asDecision, homeOf } from "../../core/saved";
@@ -14,6 +15,7 @@ import { useNavigation } from "../../host/navigation";
 import type { FoyerProject, FoyerThread, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import { Button, Empty, Icon, IconButton, useNow } from "../../ui/kit";
+import { useAsks } from "./asks";
 import { removeSaved, useSaved } from "./saved-store";
 
 const KEY = "foyer:decisions:v2";
@@ -56,23 +58,30 @@ function load(): ReadonlyMap<string, Record> {
   }
 }
 
-let records = load();
+// Read when the panel is first opened. Most windows never open it, and the text of every answer is a lot to parse at the start.
+let loaded: ReadonlyMap<string, Record> | null = null;
+const records = () => (loaded ??= load());
 const listeners = new Set<() => void>();
 
-function keep(key: string, now: Record) {
-  const before = records.get(key);
-  const entry = merged(before, now);
-  if (before && JSON.stringify(before) === JSON.stringify(entry)) return;
-  const next = new Map(records);
-  next.delete(key);
-  next.set(key, entry);
-  records = new Map([...next].slice(-REMEMBERED));
-  for (const listener of listeners) listener();
+// Opening the panel on a large project reads hundreds of threads in a row. What is lost in a crash is simply read again.
+const writeSoon = batched(() => {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify([...records]));
+    window.localStorage.setItem(KEY, JSON.stringify([...records()]));
   } catch {
     // Without storage, the threads are read again after a reload.
   }
+});
+
+function keep(key: string, now: Record) {
+  const before = records().get(key);
+  const entry = merged(before, now);
+  if (before && JSON.stringify(before) === JSON.stringify(entry)) return;
+  const next = new Map(records());
+  next.delete(key);
+  next.set(key, entry);
+  loaded = new Map([...next].slice(-REMEMBERED));
+  for (const listener of listeners) listener();
+  writeSoon();
 }
 
 const useRecords = () =>
@@ -83,7 +92,7 @@ const useRecords = () =>
         listeners.delete(listener);
       };
     },
-    () => records,
+    records,
   );
 
 /** Changes when a thread can hold a new answer. Its other updates are none of ours. */
@@ -91,21 +100,18 @@ const markOf = ({ completedAt, createdAt }: FoyerThread) => completedAt ?? creat
 
 function Read({ thread, onGiveUp }: { readonly thread: FoyerThread; readonly onGiveUp: () => void }) {
   const answers = useAnswers(thread, thread.completedAt);
-  const loadEarlier = useRef(async (_thread: FoyerThreadRef, _anchor: null, _gap: string | null) => false);
-  loadEarlier.current = useLoadEarlier();
-  const before = useRef(records.get(thread.key));
+  const loadEarlier = useLoadEarlier();
+  const { environmentId, id, key } = thread;
+  // What was known when the reading began, how many pages were asked for, and for which state of the thread.
+  const before = useRef(records().get(key));
   const pages = useRef(0);
   const asked = useRef("");
-  const giveUp = useRef(onGiveUp);
-  giveUp.current = onGiveUp;
+  const giveUp = useEffectEvent(onGiveUp);
+  const load = useEffectEvent((gap: string | null) => loadEarlier({ environmentId, id }, null, gap));
   const mark = markOf(thread);
-  const older =
-    answers !== null &&
-    (answers.gap !== null || (answers.more && needsOlder(before.current, answers.oldest))) &&
-    pages.current < MOST_PAGES;
-  const { environmentId, id, key } = thread;
   useEffect(() => {
     if (answers === null) return;
+    const older = (answers.gap !== null || (answers.more && needsOlder(before.current, answers.oldest))) && pages.current < MOST_PAGES;
     if (!older) {
       const { readAt: until, oldest, more, gap, decisions } = answers;
       keep(key, { mark, until, from: gap === null ? oldest : Number.MAX_SAFE_INTEGER, whole: !more && gap === null, decisions });
@@ -116,13 +122,13 @@ function Read({ thread, onGiveUp }: { readonly thread: FoyerThread; readonly onG
     if (asked.current === state) return;
     asked.current = state;
     pages.current += 1;
-    void loadEarlier.current({ environmentId, id }, null, answers.gap).then((worked) => {
-      if (!worked) giveUp.current();
+    void load(answers.gap).then((worked) => {
+      if (!worked) giveUp();
     });
-  }, [answers, older, key, mark, environmentId, id]);
+  }, [answers, key, mark]);
   const steps = answers?.steps ?? -1;
   useEffect(() => {
-    const timer = setTimeout(() => giveUp.current(), PATIENCE);
+    const timer = setTimeout(() => giveUp(), PATIENCE);
     return () => clearTimeout(timer);
   }, [steps]);
   return null;
@@ -145,12 +151,19 @@ const isIn = (project: FoyerProject) => {
   return ({ projectRef }: FoyerThread) => refs.has(projectRef);
 };
 
-/** Threads of one project that stopped for an answer. */
-export function useOpenQuestions(project: FoyerProject | null) {
+const NO_QUESTIONS: ReadonlyArray<InboxItem> = [];
+
+/** Threads of one project that stopped for an answer. A question that an agent only wrote is no decision to make here. */
+export function useOpenQuestions(project: FoyerProject | null): ReadonlyArray<InboxItem> {
   const { home } = useConfig();
   const { threads } = useWorkspace();
   const now = useNow();
-  return project === null ? [] : inbox(threads.filter(isIn(project)), home.days, now).filter(({ severity }) => severity === "ask");
+  const asks = useAsks(threads);
+  // The same list that the sidebar and Home ask for, so it is worked out once for all of them.
+  const items = inbox(threads, home.days, now, asks);
+  if (project === null) return NO_QUESTIONS;
+  const isOwn = isIn(project);
+  return items.filter(({ severity, written, thread }) => severity === "ask" && !written && isOwn(thread));
 }
 
 export function ProjectDecisions({

@@ -1,8 +1,7 @@
 // Reads the active theme's real colours and publishes readable ones for Foyer's stylesheet.
 import { safeTheme, type ThemeColors } from "../core/readable";
 import { withColors } from "./read-colors";
-
-const STYLE_ID = "foyer-theme-guard";
+import { GUARD_SHEET as STYLE_ID, onThemeChange } from "./theme-watch";
 
 // Each colour names the T3 variables to try, best first, and what to use when a release drops them.
 // The "contrast" ones follow the user's own Contrast setting in T3.
@@ -68,7 +67,7 @@ function publish() {
     "}",
   ].join("\n");
   const existing = document.getElementById(STYLE_ID);
-  // Writing the same text again would wake the observer that called this, forever.
+  // The same text again would only make the browser match every rule once more.
   if (existing?.textContent === css) return;
   const style = existing ?? document.createElement("style");
   style.id = STYLE_ID;
@@ -78,18 +77,10 @@ function publish() {
 
 /** Follows theme changes until the returned function is called. */
 export function startThemeGuard(): () => void {
-  let frame = 0;
-  const schedule = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(publish);
-  };
-  const observer = new MutationObserver(schedule);
-  observer.observe(document.documentElement, { attributes: true });
-  observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+  const stop = onThemeChange(publish);
   publish();
   return () => {
-    observer.disconnect();
-    cancelAnimationFrame(frame);
+    stop();
     document.getElementById(STYLE_ID)?.remove();
   };
 }

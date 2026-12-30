@@ -674,6 +674,52 @@ await check("context finds the guides in every folder of the project", {}, async
   assert.deepEqual(await listed(), ["repo-07/README.md"]);
 });
 
+await check("a guide shows its pictures, tables and links as T3 draws the file", {}, async (page) => {
+  // A thread of its own, because another check opens a file beside the chat and that leaves less room in the header.
+  startThread("gallery-guide", "Visiting hours", "Read the visiting guide");
+  await openThread(page, "Visiting hours");
+  await page.locator('.fy-header-pill[title="Context"]').click();
+  await page.locator(".fy-popover:popover-open").locator('button[title="docs/README.md"]').click({ timeout: 20_000 });
+  const guide = page.locator("dialog.fy-dialog");
+  // A placeholder has the same alt text, so the size of the picture itself is what counts.
+  const loaded = () => guide.locator("img").evaluateAll((all) => all.map((picture) => `${picture.alt} ${picture.naturalWidth}`));
+  await page.waitForFunction(() => [...document.querySelectorAll("dialog.fy-dialog img")].filter((picture) => picture.naturalWidth === 640).length === 2, undefined, { timeout: 20_000 });
+  assert.deepEqual(await loaded(), ["Map of the ground floor 640", "Small map 640"]);
+  await shoot(page, "guide");
+  const text = await guide.innerText();
+  assert.ok(!/unavailable|owner: Ada|<table|<kbd/.test(text), text);
+  assert.equal(await guide.locator("table").count(), 2);
+  assert.equal(await guide.locator("kbd").count(), 1);
+  assert.deepEqual(await guide.locator('input[type="checkbox"]').evaluateAll((all) => all.map((box) => box.checked)), [true, false]);
+
+  // A link to a heading scrolls there and leaves the address alone, where the desktop app keeps its page.
+  const address = page.url();
+  await guide.getByRole("link", { name: "the rooms" }).click();
+  await page.waitForFunction(() => document.querySelector("dialog.fy-dialog .fy-dialog-body").scrollTop > 100);
+  assert.ok(await guide.getByRole("heading", { name: "Rooms" }).evaluate((heading) => heading.getBoundingClientRect().top < innerHeight / 2));
+  assert.equal(page.url(), address);
+  await guide.locator(".fy-dialog-body").evaluate((body) => body.scrollTo(0, 0));
+
+  // A link to another document opens it in the same place, and Back returns.
+  await guide.getByRole("link", { name: "the project's own page" }).click();
+  await guide.getByText("A demo project.").waitFor();
+  assert.match(await guide.locator(".fy-document-top").innerText(), /gallery-guide\/README\.md$/);
+  await guide.getByRole("button", { name: "Back" }).click();
+  await guide.getByRole("heading", { name: "Visiting guide" }).waitFor();
+
+  // T3 makes a picture large in a layer of its own. Escape closes that first, and the guide with the next press.
+  await page.waitForFunction(() => document.querySelector('dialog.fy-dialog img[alt="Map of the ground floor"]')?.naturalWidth === 640);
+  await guide.locator('img[alt="Map of the ground floor"]').first().click();
+  const large = guide.locator('[role="dialog"]');
+  await large.waitFor();
+  assert.ok((await large.boundingBox()).width > 600, "The large picture is not on screen");
+  await page.keyboard.press("Escape");
+  await large.waitFor({ state: "detached" });
+  assert.ok(await guide.isVisible(), "Escape closed the guide with the picture");
+  await page.keyboard.press("Escape");
+  await guide.waitFor({ state: "detached" });
+});
+
 await check("two agents on one file are named, and a file of one agent is not", {}, async (page) => {
   startThread("gallery-guide", "Festival programme", "Read the programme");
   await openThread(page, "Festival programme");
@@ -1352,18 +1398,24 @@ await check("an added wallpaper shows, stays after a reload and can be deleted",
 
 await check("wallpapers outlive the server that sent them, and hills stand in for a lost one", {}, async (page, context) => {
   await home(page);
-  await page.waitForTimeout(1_500);
+  // The photo on screen is copied into the page once the browser has a quiet moment.
+  const copied = page.waitForResponse((response) => response.url().includes("valley") && response.request().resourceType() === "fetch");
+  await page.getByRole("button", { name: "Valley", exact: true }).click();
+  await copied;
+  await page.waitForTimeout(300);
   // The app keeps running in the page while every photo address stops answering.
   await context.route((url) => url.pathname.endsWith(".jpg"), (route) => route.abort());
   await (await context.newCDPSession(page)).send("Network.clearBrowserCache");
   await page.evaluate(() => {
-    for (const image of document.images) if (image.src.includes("valley")) image.src = `${image.src}?gone`;
+    for (const image of document.querySelectorAll("main .fy-wall img")) image.src = `${image.src}?gone`;
   });
-  await page.getByRole("button", { name: "Valley", exact: true }).click();
   await page.waitForFunction(() => {
     const image = document.querySelector("main .fy-wall img");
     return image?.src.startsWith("blob:") && image.naturalWidth > 0;
   });
+  // A photo that was never on screen has no copy in a published build, and hills stand in for it.
+  await page.getByRole("button", { name: "Coast", exact: true }).click();
+  await page.locator("main .fy-wall .fy-ridgeline").waitFor();
   // With no copy either, which is a reload after the files are gone, something is still drawn.
   await page.reload();
   await page.waitForFunction(() => globalThis.__foyer?.started === true);
@@ -1531,13 +1583,13 @@ await check("categories can be moved, changed and swiped between", {}, async (pa
   await swipe(-50);
   assert.equal(await on(), "All");
   // A short one comes back, and up and down still scrolls.
-  await page.locator('[data-slot="sidebar-inner"]').evaluate((node) => {
-    new MutationObserver(() => { globalThis.swiped ||= node.style.getPropertyValue("--fy-swipe"); }).observe(node, { attributes: true });
+  await page.locator('[data-slot="sidebar-content"]').evaluate((node) => {
+    new MutationObserver(() => { globalThis.swiped ||= node.style.translate; }).observe(node, { attributes: true });
   });
   await page.mouse.wheel(30, 0);
   await page.waitForFunction(() => globalThis.swiped);
   await page.waitForTimeout(500);
-  assert.equal(await page.locator('[data-slot="sidebar-inner"]').evaluate((node) => node.style.getPropertyValue("--fy-swipe")), "");
+  assert.equal(await page.locator('[data-slot="sidebar-content"]').evaluate((node) => node.style.translate), "");
   // A first event can point the wrong way, and a long scroll drifts. Neither is a swipe, and the list must move.
   const down = await page.locator('[data-slot="sidebar-content"]').evaluate((node) => {
     let seen = 0;
@@ -1555,10 +1607,10 @@ await check("categories can be moved, changed and swiped between", {}, async (pa
   await page.waitForTimeout(400);
   assert.equal(await on(), "All");
   // A hard push at the end gives way a little and no more.
-  await page.locator('[data-slot="sidebar-inner"]').evaluate((node) => {
+  await page.locator('[data-slot="sidebar-content"]').evaluate((node) => {
     globalThis.furthest = 0;
     new MutationObserver(() => {
-      globalThis.furthest = Math.max(globalThis.furthest, Math.abs(Number.parseFloat(node.style.getPropertyValue("--fy-swipe")) || 0));
+      globalThis.furthest = Math.max(globalThis.furthest, Math.abs(Number.parseFloat(node.style.translate) || 0));
     }).observe(node, { attributes: true });
   });
   for (let turn = 0; turn < 10; turn += 1) await page.mouse.wheel(-200, 0);

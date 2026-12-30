@@ -10,7 +10,7 @@ import type { FoyerEntry, FoyerThread, FoyerView } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import { Button, Empty, Icon, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
-import { DecisionsButton, LoopsButton } from "../header/Header";
+import { DecisionsButton, Group, LoopsButton } from "../header/Header";
 import { FilePreview, ProjectContext } from "../header/panels";
 import { useAsks } from "../review/asks";
 import { WallpaperSwitcher } from "../wallpaper/Switcher";
@@ -34,15 +34,22 @@ function PageFrame({
       <header className="fy-page-header">
         <p>{crumbs.join(" / ")}</p>
         <div className="fy-header-controls" data-room="full">
-          {wallpaper.show === "home" ? null : <WallpaperSwitcher />}
-          {entry ? (
-            <Boundary name="header decisions">
-              <DecisionsButton entry={entry} />
+          {/* The same kinds in the same order as in a thread's header. */}
+          <Group kind="project" label="Project">
+            {entry ? (
+              <Boundary name="header decisions">
+                <DecisionsButton entry={entry} />
+              </Boundary>
+            ) : null}
+            <Boundary name="header loops">
+              <LoopsButton entry={entry} />
             </Boundary>
-          ) : null}
-          <Boundary name="header loops">
-            <LoopsButton entry={entry} />
-          </Boundary>
+          </Group>
+          {wallpaper.show === "home" ? null : (
+            <Group kind="look" label="Look">
+              <WallpaperSwitcher />
+            </Group>
+          )}
         </div>
       </header>
       <div className="fy-page-body">{children}</div>
@@ -62,7 +69,8 @@ function NextStep({ entry }: { readonly entry: ProjectActivity }) {
   const start = useStartThread();
   const now = useNow();
   const { project } = entry;
-  const step = nextStep(config.projects[project.key], useVaultStep(project), entry.threads);
+  const fromVault = useVaultStep(project);
+  const step = nextStep(config.projects[project.key], fromVault, entry.threads);
   const [draft, setDraft] = useState<string | null>(null);
   if (draft !== null) {
     return (

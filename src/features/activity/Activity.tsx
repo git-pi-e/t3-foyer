@@ -172,6 +172,8 @@ export function ActivityControl({
         title="Activity"
         aria-label="Activity"
         aria-expanded={shown}
+        // The panel stays from thread to thread, so the button stays pressed with it.
+        aria-pressed={shown}
         onClick={toggle}
       >
         <Icon name="activity" size={15} />

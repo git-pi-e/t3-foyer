@@ -1,6 +1,9 @@
 // The wallpapers on offer, and the user's own images in this browser's database.
 import { useSyncExternalStore } from "react";
 
+import { whenIdle } from "../../ui/idle";
+import { onThemeChange } from "../../ui/theme-watch";
+
 import coastThumb from "../../assets/thumbs/coast.jpg?inline";
 import harborThumb from "../../assets/thumbs/harbor.jpg?inline";
 import mistThumb from "../../assets/thumbs/mist.jpg?inline";
@@ -41,12 +44,15 @@ interface StoredImage {
   readonly id: string;
   readonly name: string;
   readonly blob: Blob;
+  /** A small version. Images saved before Foyer made these get one the next time they are loaded. */
+  readonly thumb?: Blob;
   readonly tone: Tone;
 }
 
 const DATABASE = "foyer";
 const STORE = "wallpapers";
 const MAX_EDGE = 2_560;
+const THUMB_EDGE = 240;
 
 let wallpapers: ReadonlyArray<Wallpaper> = BUILT_IN;
 const listeners = new Set<() => void>();
@@ -83,11 +89,12 @@ async function withStore<T>(
   }
 }
 
-const present = ({ id, name, blob, tone }: StoredImage): Wallpaper => ({
+const present = ({ id, name, blob, thumb, tone }: StoredImage): Wallpaper => ({
   id,
   name,
   kind: "photo",
   url: URL.createObjectURL(blob),
+  ...(thumb ? { thumb: URL.createObjectURL(thumb) } : {}),
   tone,
   custom: true,
 });
@@ -96,20 +103,48 @@ const present = ({ id, name, blob, tone }: StoredImage): Wallpaper => ({
 export async function loadWallpapers() {
   const stored = await withStore<StoredImage[]>("readonly", (store) => store.getAll());
   publish([...BUILT_IN, ...stored.map(present)]);
+  const bare = stored.filter(({ thumb }) => !thumb);
+  if (bare.length > 0) whenIdle(() => void addThumbs(bare));
+}
+
+/** The header and the settings show every image small. Without a small version, each one is decoded at full size for that. */
+async function addThumbs(bare: ReadonlyArray<StoredImage>) {
+  for (const image of bare) {
+    try {
+      const bitmap = await createImageBitmap(image.blob);
+      const thumb = await jpegOf(draw(bitmap, THUMB_EDGE).canvas, 0.8);
+      bitmap.close();
+      if (!thumb) continue;
+      await withStore("readwrite", (store) => store.put({ ...image, thumb }));
+      const url = URL.createObjectURL(thumb);
+      publish(wallpapers.map((wallpaper) => (wallpaper.id === image.id ? { ...wallpaper, thumb: url } : wallpaper)));
+    } catch {
+      // It stays as it is, and shows at full size as before.
+    }
+  }
 }
 
 // Copies of the built-in photos that live in the page.
 // A preview server can stop while its window stays open, and every address from it then fails.
 const copies = new Map<string, string>();
 
-/** Keeps a copy of each built-in photo while the files can still be reached. */
-export async function keepCopies() {
-  await Promise.all(
-    BUILT_IN.filter(({ url }) => url !== "" && !copies.has(url)).map(async ({ url }) => {
-      const response = await fetch(url).catch(() => null);
-      if (response?.ok) copies.set(url, URL.createObjectURL(await response.blob()));
-    }),
-  );
+const copying = new Set<string>();
+
+/** Keeps a copy of a photo that is on screen, while its file can still be reached. One of your own is in the page already. */
+export function keepCopy(url: string) {
+  if (/^(blob|data):/.test(url) || copies.has(url) || copying.has(url)) return;
+  copying.add(url);
+  whenIdle(async () => {
+    const response = await fetch(url).catch(() => null);
+    if (response?.ok) copies.set(url, URL.createObjectURL(await response.blob()));
+    copying.delete(url);
+  });
+}
+
+/** A preview server can stop at any time, so with one every photo is copied. A published build keeps its files, and the photo on screen is enough. */
+export function keepCopies() {
+  if (!import.meta.env.DEV) return;
+  for (const { url } of BUILT_IN) if (url !== "") keepCopy(url);
 }
 
 export const copyOf = (url: string): string | undefined => copies.get(url);
@@ -140,6 +175,9 @@ function draw(image: ImageBitmap, edge: number) {
   return { canvas, context };
 }
 
+const jpegOf = (canvas: HTMLCanvasElement, quality: number) =>
+  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+
 /** Saves an image and returns its id. */
 export async function addWallpaper(file: File): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
@@ -148,15 +186,14 @@ export async function addWallpaper(file: File): Promise<string> {
   });
   try {
     const small = draw(image, 48);
-    const { canvas } = draw(image, MAX_EDGE);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.86),
-    );
+    const blob = await jpegOf(draw(image, MAX_EDGE).canvas, 0.86);
     if (!blob) throw new Error("This image could not be read.");
+    const thumb = await jpegOf(draw(image, THUMB_EDGE).canvas, 0.8);
     const stored: StoredImage = {
       id: `custom:${crypto.randomUUID()}`,
       name: file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "My image",
       blob,
+      ...(thumb ? { thumb } : {}),
       tone: toneOf(small.context, small.canvas.width, small.canvas.height),
     };
     await withStore("readwrite", (store) => store.put(stored));
@@ -170,7 +207,7 @@ export async function addWallpaper(file: File): Promise<string> {
 export async function removeWallpaper(id: string) {
   await withStore("readwrite", (store) => store.delete(id));
   const removed = wallpapers.find((wallpaper) => wallpaper.id === id);
-  if (removed) URL.revokeObjectURL(removed.url);
+  if (removed) for (const url of [removed.url, removed.thumb]) if (url) URL.revokeObjectURL(url);
   publish(wallpapers.filter((wallpaper) => wallpaper.id !== id));
 }
 
@@ -191,14 +228,31 @@ const readThemeBackground = () =>
     getComputedStyle(document.documentElement).getPropertyValue("--theme-background-image").trim(),
   );
 
+// Asking the browser makes it work out every pending style, so the answer is kept until the theme changes.
+let pictured: boolean | null = null;
+const picturedListeners = new Set<() => void>();
+let stopWatching: (() => void) | null = null;
+
+function followPicture(listener: () => void) {
+  picturedListeners.add(listener);
+  stopWatching ??= onThemeChange(() => {
+    const next = readThemeBackground();
+    if (next === pictured) return;
+    pictured = next;
+    for (const told of [...picturedListeners]) told();
+  });
+  return () => {
+    picturedListeners.delete(listener);
+    if (picturedListeners.size > 0) return;
+    stopWatching?.();
+    stopWatching = null;
+    pictured = null;
+  };
+}
+
 /** Whether the active T3 theme ships its own background image. Follows theme changes. */
 export function useThemeBackground(): boolean {
-  return useSyncExternalStore((listener) => {
-    const observer = new MutationObserver(listener);
-    observer.observe(document.documentElement, { attributes: true });
-    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
-  }, readThemeBackground);
+  return useSyncExternalStore(followPicture, () => (pictured ??= readThemeBackground()));
 }
 
 /** What Automatic shows with a theme that has no picture of its own. */

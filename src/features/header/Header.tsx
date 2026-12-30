@@ -11,6 +11,7 @@ import type { FoyerArtifact, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { HeaderProps } from "../../slots/props";
 import { Button, Empty, Icon, IconButton, Popover } from "../../ui/kit";
+import { ProjectIcon } from "../../ui/project-icon";
 import { ActivityControl } from "../activity/Activity";
 import { ScheduleRows } from "../home/Dashboard";
 import { ClashWatch } from "../review/Clashes";
@@ -21,11 +22,15 @@ import { WallpaperSwitcher } from "../wallpaper/Switcher";
 import { useOnHome } from "../wallpaper/Wallpaper";
 import { ArtifactRows, EarlierArtifacts, ProjectContext, useThreadArtifacts } from "./panels";
 
+/** The narrowest header a button still has a place in. Below that it is in the More menu. */
+type Fits = "icons" | "few";
+
 function PanelButton({
   icon,
   label,
   detail = "",
   count = 0,
+  fits = "icons",
   children,
 }: {
   readonly icon: string;
@@ -33,6 +38,7 @@ function PanelButton({
   /** What the panel is about, beside its title. */
   readonly detail?: string | undefined;
   readonly count?: number;
+  readonly fits?: Fits;
   readonly children: (close: () => void) => ReactNode;
 }) {
   return (
@@ -44,6 +50,8 @@ function PanelButton({
           data-slot="button"
           className="fy-button fy-button-pill fy-header-pill"
           title={label}
+          data-icon={icon}
+          data-fits={fits}
           {...button}
         >
           <Icon name={icon} size={15} />
@@ -78,7 +86,7 @@ export function DecisionsButton({
   const open = useOpenQuestions(project);
   if (!features.headerDecisions) return null;
   return (
-    <PanelButton icon="decisions" label="Decisions" detail={project?.title} count={open.length}>
+    <PanelButton icon="decisions" label="Decisions" detail={project?.title} count={open.length} fits="few">
       {(close) =>
         project ? (
           <ProjectDecisions key={project.key} project={project} current={current} onOpen={close} />
@@ -130,23 +138,108 @@ export function FocusButton() {
   );
 }
 
-type Room = "full" | "icons" | "few" | "none";
+/**
+ * One capsule for the buttons that act on the same thing, as in a toolbar on the Mac.
+ * The stylesheet takes it away while none of its buttons shows.
+ */
+export function Group({ kind, label, children }: { readonly kind: "project" | "thread" | "look"; readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="fy-header-group" data-kind={kind}>
+      {children}
+    </div>
+  );
+}
+
+interface Spilled {
+  readonly button: HTMLButtonElement;
+  readonly icon: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+/** The buttons that the stylesheet took out for lack of room. Read when the menu opens, so nothing has to watch them. */
+function spilled(controls: Element | null | undefined): ReadonlyArray<Spilled> {
+  return [...(controls?.querySelectorAll<HTMLButtonElement>(".fy-header-pill[data-fits]") ?? [])]
+    .filter((button) => button.getClientRects().length === 0)
+    .map((button) => {
+      const text = button.querySelector(":scope > span")?.textContent ?? "";
+      return {
+        button,
+        icon: button.dataset.icon ?? "circle",
+        label: button.dataset.label ?? text,
+        value: button.querySelector("em")?.textContent ?? (button.dataset.label ? text : ""),
+      };
+    });
+}
+
+function MoreRows({ read, close }: { readonly read: () => ReadonlyArray<Spilled>; readonly close: () => void }) {
+  const [rows] = useState(read);
+  return rows.length === 0 ? (
+    <Empty>Everything has a place in the header now.</Empty>
+  ) : (
+    <ul className="fy-spilled">
+      {rows.map(({ button, icon, label, value }) => (
+        <li key={label}>
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              // Each row presses the button it stands for, so every panel has one place in the code.
+              button.click();
+            }}
+          >
+            <Icon name={icon} size={15} />
+            <span>{label}</span>
+            {value ? <small>{value}</small> : null}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What no longer fits in a narrow header stays one click away. */
+function MoreButton() {
+  const anchor = useRef<HTMLSpanElement>(null);
+  return (
+    <span ref={anchor} className="fy-header-more" data-overflow-button="">
+      <Popover
+        className="fy-panel fy-more-panel"
+        trigger={(button) => (
+          <button type="button" data-slot="button" className="fy-button fy-button-pill fy-button-icon" title="More" aria-label="More" {...button}>
+            <Icon name="more" size={15} />
+          </button>
+        )}
+      >
+        {(close) => <MoreRows read={() => spilled(anchor.current?.closest(".fy-header-controls"))} close={close} />}
+      </Popover>
+    </span>
+  );
+}
+
+type Room = "full" | "icons" | "lean" | "few" | "none";
 
 /** T3's own buttons, and a title that can still be read. Home has only its project there. */
 const TAKEN = { home: 300, thread: 460 };
 
 /**
- * How much fits beside the breadcrumb: full labels, icons, the icons that matter most, or no more than the activity button.
+ * How much fits beside the breadcrumb. The names go first, then the wallpapers, which the settings have as well.
+ * After that the lists that matter less move into the menu for more, and at last everything but the activity button does.
  * It goes by what is there, hidden or not, so a button that comes and goes cannot make the others flicker.
  */
 function roomFor(width: number, controls: HTMLElement, onHome: boolean): Room {
   if (width < 660) return "none";
   const pills = [...controls.querySelectorAll(".fy-header-pill, .fy-header-soon")];
-  // An icon, the ends and the gap, and then about seven pixels for each letter.
-  const labels = pills.reduce((sum, pill) => sum + 48 + 6.8 * (pill.textContent?.length || 4), 0);
-  const others = controls.querySelectorAll(".fy-button:not(.fy-header-pill, .fy-switcher *, .fy-popover *)").length;
-  const left = width - TAKEN[onHome ? "home" : "thread"] - others * 40 - (controls.querySelector(".fy-switcher") ? 200 : 0);
-  return left >= labels ? "full" : left >= pills.length * 52 ? "icons" : "few";
+  // An icon and the ends, and then about seven pixels for each letter.
+  const labels = pills.reduce((sum, pill) => sum + 40 + 6.8 * (pill.textContent?.length || 4), 0);
+  // The number of a readout stays when the labels go.
+  const icons = pills.reduce((sum, pill) => sum + (pill.matches(".fy-header-readout, .fy-header-soon") ? 40 + 6.8 * (pill.textContent?.length || 4) : 36), 0);
+  const others = controls.querySelectorAll(".fy-button:not(.fy-header-pill, .fy-switcher *, .fy-popover *, .fy-header-more *)").length;
+  // The ends of each capsule, the gaps between them, and the project's icon.
+  const frames = controls.querySelectorAll(".fy-header-group").length * 16 + (controls.querySelector(".fy-header-cap") ? 26 : 0);
+  const left = width - TAKEN[onHome ? "home" : "thread"] - others * 36 - frames;
+  const wallpapers = controls.querySelector(".fy-switcher") ? 190 : 0;
+  return left - wallpapers >= labels ? "full" : left - wallpapers >= icons ? "icons" : left >= icons ? "lean" : "few";
 }
 
 function useRoom(root: React.RefObject<HTMLElement | null>, onHome: boolean) {
@@ -260,7 +353,21 @@ function ContextButton({ chat }: { readonly chat: HeaderProps }) {
   ) : null;
 }
 
-/** The controls at the right of T3's chat header. Each one can fail without the others. */
+/** The project's own icon at the head of its buttons, the same one that stands before its name in the title. */
+function ProjectCap({ chat }: { readonly chat: HeaderProps }) {
+  const { entry } = useChatProject(chat);
+  return entry ? (
+    <span className="fy-header-cap" title={entry.project.title} aria-hidden="true">
+      <ProjectIcon project={entry.project} size={18} />
+    </span>
+  ) : null;
+}
+
+/**
+ * The controls at the right of T3's chat header. Each one can fail without the others.
+ * They stand in the order of the title to their left: first what belongs to the project, then what belongs to the thread.
+ * Each kind has its own look: a list of the project or the thread in a capsule, a switch that stays pressed, a number to read, and an action.
+ */
 export function HeaderControls({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
   const props = slotProps as unknown as HeaderProps;
   const { features, wallpaper } = useConfig();
@@ -268,66 +375,79 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
   const onHome = useOnHome();
   const root = useRef<HTMLDivElement>(null);
   const { room, narrow } = useRoom(root, onHome);
-  const full = room === "none";
+  const tight = room === "none";
   // A draft has no agent yet, so there is nothing to watch.
   const activity = features.headerActivity && props.isServerThread;
+  const thread = `${props.activeThreadEnvironmentId}:${props.activeThreadId}`;
+  // Focus mode leaves Home with its composer and the button that ends it.
+  const bare = focus && onHome;
   return (
-    <div
-      ref={root}
-      className="fy-header-controls"
-      data-room={room}
-      data-panel={props.rightPanelOpen}
-    >
-      {/* Unmeasured, it could open wide for a moment and then stay in the way of a narrow chat. */}
-      {activity && narrow !== null ? (
-        <Boundary name="header activity">
-          <ActivityButton chat={props} narrow={narrow} />
-        </Boundary>
-      ) : null}
-      {/* Both belong to one thread, so another one starts them afresh. */}
-      {props.isServerThread ? (
-        <Fragment key={`${props.activeThreadEnvironmentId}:${props.activeThreadId}`}>
-          {/* A warning has to come in a narrow window as well, and one of its links makes this one narrow. */}
-          <Boundary name="header same file">
-            <Clashes chat={props} />
+    <div ref={root} className="fy-header-controls" data-room={room} data-panel={props.rightPanelOpen} data-overflow="">
+      {bare ? null : (
+        <Group kind="project" label="Project">
+          <Boundary name="header project icon">
+            <ProjectCap chat={props} />
           </Boundary>
-          {full ? null : (
-            <Boundary name="header usage">
-              <UsageButton thread={{ environmentId: props.activeThreadEnvironmentId, id: props.activeThreadId }} />
-            </Boundary>
-          )}
-        </Fragment>
-      ) : null}
-      {onHome && !full ? <FocusButton /> : null}
-      {full || (focus && onHome) ? null : (
-        <>
-          {onHome || wallpaper.show === "everywhere" ? (
-            <Boundary name="header wallpapers">
-              <WallpaperSwitcher />
-            </Boundary>
-          ) : null}
           <Boundary name="header decisions">
             <Decisions chat={props} />
-          </Boundary>
-          {features.headerArtifacts ? (
-            <Boundary name="header artifacts">
-              {/* A page left open closes with its thread. */}
-              <ArtifactsButton key={`${props.activeThreadEnvironmentId}:${props.activeThreadId}`} chat={props} />
-            </Boundary>
-          ) : null}
-          <Boundary name="header loops">
-            <Loops chat={props} />
-          </Boundary>
-          <Boundary name="header mark">
-            <MarkButton />
           </Boundary>
           {features.headerContext ? (
             <Boundary name="header context">
               <ContextButton chat={props} />
             </Boundary>
           ) : null}
-        </>
+          <Boundary name="header loops">
+            <Loops chat={props} />
+          </Boundary>
+        </Group>
       )}
+      <Group kind="thread" label="Thread">
+        {/* Unmeasured, it could open wide for a moment and then stay in the way of a narrow chat. */}
+        {activity && narrow !== null ? (
+          <Boundary name="header activity">
+            <ActivityButton chat={props} narrow={narrow} />
+          </Boundary>
+        ) : null}
+        {features.headerArtifacts && !bare ? (
+          <Boundary name="header artifacts">
+            {/* A page left open closes with its thread. */}
+            <ArtifactsButton key={thread} chat={props} />
+          </Boundary>
+        ) : null}
+      </Group>
+      {/* Both belong to one thread, so another one starts them afresh. */}
+      {props.isServerThread ? (
+        <Fragment key={thread}>
+          {/* A warning has to come in a narrow window as well, and one of its links makes this one narrow. */}
+          <Boundary name="header same file">
+            <Clashes chat={props} />
+          </Boundary>
+          <Boundary name="header usage">
+            <UsageButton thread={{ environmentId: props.activeThreadEnvironmentId, id: props.activeThreadId }} />
+          </Boundary>
+        </Fragment>
+      ) : null}
+      {bare ? null : (
+        <Boundary name="header mark">
+          <MarkButton />
+        </Boundary>
+      )}
+      {(room === "few" || tight) && !bare ? (
+        <Boundary name="header more">
+          <MoreButton />
+        </Boundary>
+      ) : null}
+      {/* Beside T3's own buttons for the layout of the window, because it is about how the page looks. */}
+      {!tight && (onHome || wallpaper.show === "everywhere") ? (
+        <Group kind="look" label="Look">
+          {onHome ? <FocusButton /> : null}
+          {bare ? null : (
+            <Boundary name="header wallpapers">
+              <WallpaperSwitcher />
+            </Boundary>
+          )}
+        </Group>
+      ) : null}
     </div>
   );
 }

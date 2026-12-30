@@ -71,7 +71,8 @@ function InboxCard() {
   const navigation = useNavigation();
   const now = useNow();
   const [all, setAll] = useState(false);
-  const items = inbox(threads, home.days, now, useAsks(threads));
+  const asks = useAsks(threads);
+  const items = inbox(threads, home.days, now, asks);
   const working = running(threads);
   const shown = all ? items : items.slice(0, home.inboxLimit);
   return (
@@ -136,7 +137,8 @@ function InboxCard() {
 
 function RowStep({ entry, now }: { readonly entry: ProjectActivity; readonly now: number }) {
   const notes = useConfig().projects[entry.project.key];
-  const step = nextStep(notes, useVaultStep(entry.project), entry.threads);
+  const fromVault = useVaultStep(entry.project);
+  const step = nextStep(notes, fromVault, entry.threads);
   return (
     <>
       {step.text ? <span>{step.text}</span> : null}
@@ -198,7 +200,8 @@ function ResumeCard() {
   const navigation = useNavigation();
   const now = useNow();
   // A thread that asks something is in the Inbox.
-  const done = readyToReview(threads, useAsks(threads)).slice(0, 3);
+  const asks = useAsks(threads);
+  const done = readyToReview(threads, asks).slice(0, 3);
   const active = inCategory(projects, config, "").filter(({ lastAt }) => lastAt > 0);
   const shown = active.slice(0, Math.max(1, config.home.resumeLimit - done.length));
   return (

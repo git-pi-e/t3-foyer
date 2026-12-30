@@ -298,3 +298,15 @@ export type ProjectIconComponent = ComponentType<{
   readonly project: FoyerProject;
   readonly size: number;
 }>;
+
+export type MarkdownComponent = ComponentType<{
+  readonly text: string;
+  /** The machine that has the file. Without one, its pictures cannot be fetched. */
+  readonly environmentId: string | null;
+  /** The folder that the path, the links and the pictures are counted from. */
+  readonly root: string;
+  /** The file itself, inside that folder. */
+  readonly path: string;
+  /** A click on a link to another file in the folder. True means that the caller shows it. */
+  readonly onOpen?: ((path: string) => boolean) | undefined;
+}>;

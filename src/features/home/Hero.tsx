@@ -27,9 +27,13 @@ function useBelowComposer(
     element.className = "fy-below";
     overlay.append(element);
     overlay.dataset.foyerHome = wanted;
+    // The column around it gets a shade for the cards. A mark on it spares the browser a look through the whole chat.
+    const column = overlay.closest<HTMLElement>("[data-chat-column]");
+    if (column) column.dataset.foyerHomeColumn = wanted;
     setPlace(element);
     return () => {
       delete overlay.dataset.foyerHome;
+      delete column?.dataset.foyerHomeColumn;
       element.remove();
       setPlace(null);
     };
@@ -53,6 +57,15 @@ export function Hero({
   const row = features.askBar || features.insight;
   const below = useBelowComposer(root, focus ? null : cardColumns(config).length > 0 ? "cards" : row ? "row" : null);
   useReportHome();
+  // T3's details card hides on Home, and the stylesheet finds Home by this mark.
+  useEffect(() => {
+    const main = root.current?.closest<HTMLElement>("main");
+    if (!main) return;
+    main.dataset.foyerHero = "";
+    return () => {
+      delete main.dataset.foyerHero;
+    };
+  }, []);
   return (
     <div ref={root} className="fy-hero" data-greeting={features.greeting}>
       {features.greeting ? (

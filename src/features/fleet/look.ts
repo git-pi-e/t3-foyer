@@ -1,6 +1,7 @@
 // Gives Fleet the active T3 theme, both to its stylesheet and to what it draws on a canvas.
 import { BLACK, contrast, luminance, mix, readable, WHITE, type Rgb } from "../../core/readable";
 import { withColors } from "../../ui/read-colors";
+import { onThemeChange } from "../../ui/theme-watch";
 import { amountsOf, deepen, recipeOf, type Amounts, type Kind, type Source, type Status } from "./tint";
 
 // The "contrast" ones follow the user's own Contrast setting in T3.
@@ -151,11 +152,14 @@ function pictureOf(root: HTMLElement) {
   };
 }
 
+let stopFollowing = () => {};
+
 /** Follows the theme. `onChange` gets "light" or "dark" now, and after every change of colour. */
 export function followTheme(element: HTMLElement, onChange: (theme: "light" | "dark") => void) {
   const root = document.documentElement;
   let last = "";
-  let frame = 0;
+  // Fleet asks again each time it is built, and the canvas before it needs no word any more.
+  stopFollowing();
   const apply = () => {
     const light = !root.classList.contains("dark");
     const sample = readTheme();
@@ -179,12 +183,6 @@ export function followTheme(element: HTMLElement, onChange: (theme: "light" | "d
     }
     onChange(light ? "light" : "dark");
   };
-  const schedule = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(apply);
-  };
-  const observer = new MutationObserver(schedule);
-  observer.observe(root, { attributes: true });
-  observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+  stopFollowing = onThemeChange(apply);
   apply();
 }

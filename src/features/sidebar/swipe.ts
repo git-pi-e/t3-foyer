@@ -15,47 +15,70 @@ const isCalm = () => window.matchMedia("(prefers-reduced-motion: reduce)").match
 const partsOf = (sidebar: HTMLElement) => [...sidebar.querySelectorAll<HTMLElement>(PARTS)];
 /** How far a part is from its place, under the fingers or on its way in. */
 const shiftOf = (part: HTMLElement | undefined) => (part ? Number.parseFloat(getComputedStyle(part).translate) || 0 : 0);
-const stopFollowing = (sidebar: HTMLElement) => {
-  sidebar.style.removeProperty("--fy-swipe");
+const SCROLLERS = ".fy-category-projects, .fy-disclosure";
+
+// The offset goes on the three parts themselves. As a variable on the sidebar, every row in it would be styled again for each event.
+function shift(parts: ReadonlyArray<HTMLElement>, by: number) {
+  for (const part of parts) part.style.translate = `${by}px`;
+}
+
+function stopFollowing(sidebar: HTMLElement) {
+  if (sidebar.dataset.foyerSwiping === undefined) return;
+  for (const part of partsOf(sidebar)) part.style.removeProperty("translate");
   delete sidebar.dataset.foyerSwiping;
-};
+}
 
 /** In a narrow window T3 draws its sidebar in a sheet, under another name. */
 const sidebarOf = (inside: HTMLElement | null) => inside?.closest<HTMLElement>('[data-slot="sidebar-inner"], [data-slot="sidebar"]') ?? null;
 
-/** A picture of one part that slides out while the next list comes in. `place` puts it where the part was. */
-function copyOf(part: HTMLElement): { readonly copy: HTMLElement; readonly place: () => void } {
-  const box = part.getBoundingClientRect();
-  const copy = part.cloneNode(true) as HTMLElement;
-  copy.dataset.foyerCopy = "";
-  copy.inert = true;
-  // It tells the stylesheet about the category that is on, and the copy shows the one before.
-  copy.removeAttribute("data-exact");
-  // Rows that T3 is fading out would come back at full strength, because a copy has no animations.
-  for (const leaving of copy.querySelectorAll('li[aria-hidden="true"][inert]')) leaving.remove();
-  for (const named of [copy, ...copy.querySelectorAll("[id]")]) named.removeAttribute("id");
-  Object.assign(copy.style, {
-    position: "absolute",
-    inset: "0 auto auto 0",
-    margin: "0",
-    width: `${box.width}px`,
-    height: `${box.height}px`,
+/**
+ * Pictures of the parts, which slide out while the next list comes in. `hold` puts them where the parts were.
+ * All reading comes before all writing, so the browser lays the sidebar out once and not once for each part.
+ */
+function copiesOf(parts: ReadonlyArray<HTMLElement>) {
+  const seen = parts.map((part) => ({
+    box: part.getBoundingClientRect(),
     visibility: getComputedStyle(part).visibility,
-    pointerEvents: "none",
+    scrolled: [...part.querySelectorAll(SCROLLERS)].map((element) => element.scrollTop),
+  }));
+  const copies = parts.map((part, index) => {
+    const { box, visibility } = seen[index]!;
+    const copy = part.cloneNode(true) as HTMLElement;
+    copy.dataset.foyerCopy = "";
+    copy.inert = true;
+    // It tells the stylesheet about the category that is on, and the copy shows the one before.
+    copy.removeAttribute("data-exact");
+    // Rows that T3 is fading out would come back at full strength, because a copy has no animations.
+    for (const leaving of copy.querySelectorAll('li[aria-hidden="true"][inert]')) leaving.remove();
+    for (const named of [copy, ...copy.querySelectorAll("[id]")]) named.removeAttribute("id");
+    Object.assign(copy.style, {
+      position: "absolute",
+      inset: "0 auto auto 0",
+      margin: "0",
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      translate: "none",
+      visibility,
+      pointerEvents: "none",
+    });
+    part.parentElement?.append(copy);
+    return copy;
   });
-  part.parentElement?.append(copy);
-  const scrollers = ".fy-category-projects, .fy-disclosure";
-  const copied = copy.querySelectorAll(scrollers);
-  part.querySelectorAll(scrollers).forEach((element, index) => {
-    copied[index]!.scrollTop = element.scrollTop;
-  });
-  const place = () => {
-    const now = copy.getBoundingClientRect();
-    copy.style.left = `${Number.parseFloat(copy.style.left) + box.left - now.left}px`;
-    copy.style.top = `${Number.parseFloat(copy.style.top) + box.top - now.top}px`;
+  const hold = () => {
+    const now = copies.map((copy) => copy.getBoundingClientRect());
+    copies.forEach((copy, index) => {
+      const { box } = seen[index]!;
+      copy.style.left = `${Number.parseFloat(copy.style.left) + box.left - now[index]!.left}px`;
+      copy.style.top = `${Number.parseFloat(copy.style.top) + box.top - now[index]!.top}px`;
+    });
   };
-  place();
-  return { copy, place };
+  hold();
+  copies.forEach((copy, index) => {
+    copy.querySelectorAll(SCROLLERS).forEach((element, at) => {
+      element.scrollTop = seen[index]!.scrolled[at] ?? 0;
+    });
+  });
+  return { copies, hold };
 }
 
 let finish: (() => void) | null = null;
@@ -71,7 +94,7 @@ function slide(sidebar: HTMLElement, direction: 1 | -1, change: () => void, draw
     afterDrawing(drawn);
     return;
   }
-  const copies = parts.map(copyOf);
+  const { copies, hold } = copiesOf(parts);
   // A step that comes during the last slide goes on from where that one is.
   finish?.();
   for (const part of parts) for (const animation of part.getAnimations()) animation.cancel();
@@ -81,7 +104,7 @@ function slide(sidebar: HTMLElement, direction: 1 | -1, change: () => void, draw
     if (isOver) return;
     isOver = true;
     finish = null;
-    for (const { copy } of copies) copy.remove();
+    for (const copy of copies) copy.remove();
     delete sidebar.dataset.foyerSliding;
   };
   finish = end;
@@ -90,9 +113,6 @@ function slide(sidebar: HTMLElement, direction: 1 | -1, change: () => void, draw
   sidebar.dataset.foyerSliding = "waiting";
   change();
   // The next list can start at its top and lower down, and the copies must not move with it.
-  const hold = () => {
-    for (const { place } of copies) place();
-  };
   hold();
   requestAnimationFrame(hold);
   afterDrawing(() => {
@@ -102,7 +122,7 @@ function slide(sidebar: HTMLElement, direction: 1 | -1, change: () => void, draw
     sidebar.dataset.foyerSliding = "";
     const timing = { duration: 320, easing: EASE };
     for (const part of partsOf(sidebar)) part.animate([{ translate: `${from + direction * width}px` }, { translate: "0px" }], timing);
-    for (const { copy } of copies) copy.animate([{ translate: "0px" }, { translate: `${-direction * width - from}px` }], { ...timing, fill: "forwards" });
+    for (const copy of copies) copy.animate([{ translate: "0px" }, { translate: `${-direction * width - from}px` }], { ...timing, fill: "forwards" });
     setTimeout(end, timing.duration);
   });
 }
@@ -138,9 +158,11 @@ export function useSwipe(inside: RefObject<HTMLElement | null>, on: boolean, has
     let gesture: Gesture | null = null;
     let last = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // The parts under the fingers. They are looked up once for each gesture, and a step draws new ones.
+    let moving: ReadonlyArray<HTMLElement> | null = null;
     const letGo = () => {
-      const isFollowing = sidebar.dataset.foyerSwiping !== undefined;
-      const back = isFollowing ? shiftOf(partsOf(sidebar)[0]) : 0;
+      const back = Number.parseFloat(moving?.[0]?.style.translate ?? "") || 0;
+      moving = null;
       stopFollowing(sidebar);
       if (back === 0 || isCalm()) return;
       for (const part of partsOf(sidebar)) part.animate([{ translate: `${back}px` }, { translate: "0px" }], { duration: 200, easing: EASE });
@@ -150,6 +172,7 @@ export function useSwipe(inside: RefObject<HTMLElement | null>, on: boolean, has
       const canGo = latest.current.has(direction);
       if (canGo && Math.abs(travel) >= FAR) {
         const done: Gesture = { kind: "done", isDrawn: false, weakest: push };
+        moving = null;
         slide(
           sidebar,
           direction,
@@ -164,7 +187,7 @@ export function useSwipe(inside: RefObject<HTMLElement | null>, on: boolean, has
       const kept = canGo ? travel : Math.max(-FAR, Math.min(FAR, travel));
       if (!isCalm()) {
         sidebar.dataset.foyerSwiping = "";
-        sidebar.style.setProperty("--fy-swipe", `${Math.round(-kept * (canGo ? 0.7 : 0.18))}px`);
+        shift((moving ??= partsOf(sidebar)), Math.round(-kept * (canGo ? 0.7 : 0.18)));
       }
       return { kind: "following", travel: kept, x, y };
     };
@@ -178,7 +201,7 @@ export function useSwipe(inside: RefObject<HTMLElement | null>, on: boolean, has
       last = event.timeStamp;
       clearTimeout(timer);
       timer = setTimeout(letGo, QUIET);
-      gesture ??= event.ctrlKey || event.shiftKey || scrollsSideways(event.target, sidebar) ? { kind: "other" } : { kind: "deciding", x: 0, y: 0 };
+      gesture ??= event.ctrlKey || event.shiftKey ? { kind: "other" } : { kind: "deciding", x: 0, y: 0 };
       if (gesture.kind === "other") return;
       if (gesture.kind === "done") {
         // Up and down is a scroll again. It must not wait for the end of the run-out.
@@ -200,7 +223,8 @@ export function useSwipe(inside: RefObject<HTMLElement | null>, on: boolean, has
         if (push > drift) event.preventDefault();
         const x = Math.abs(gesture.x);
         const y = Math.abs(gesture.y);
-        if (x + y >= DECIDE) gesture = x > y * 2 ? follow(push, gesture.x, x, y) : { kind: "other" };
+        // Whether something under the pointer scrolls sideways costs a layout, so only a sideways gesture asks.
+        if (x + y >= DECIDE) gesture = x > y * 2 && !scrollsSideways(event.target, sidebar) ? follow(push, gesture.x, x, y) : { kind: "other" };
         return;
       }
       const x = gesture.x + push;

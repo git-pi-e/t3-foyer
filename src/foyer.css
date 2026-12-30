@@ -655,6 +655,25 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
   overflow-wrap: anywhere;
 }
 
+/* A Markdown file comes in pieces of about a screen each, with the space of a paragraph between them. */
+.foyer-document {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.fy-document-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.fy-document-top > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Popovers, dialogs and toasts follow the theme's own popover colours. */
 
 .fy-popover-anchor {
@@ -688,6 +707,10 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
   box-shadow: 0 18px 50px -12px rgb(0 0 0 / 38%);
   font-size: 0.875rem;
   font-weight: 400;
+  /* It starts clear and a little small at the middle of its button. Closing takes no time, so a second click is never waited for. */
+  transition:
+    opacity 120ms ease-out,
+    scale 180ms cubic-bezier(0.22, 0.9, 0.3, 1);
 }
 
 .fy-popover > h2 {
@@ -1006,10 +1029,13 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
 /* Header controls */
 
 .fy-header-controls {
+  --fy-head-bg: var(--fy-soft);
+  --fy-head-fg: inherit;
+  --fy-head-hover: var(--fy-hover);
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   margin-inline: -4.5rem 6.75rem;
 }
 
@@ -1021,43 +1047,115 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
   margin-inline: auto 0;
 }
 
+/* Off the wallpaper, header buttons use the theme's own toolbar pair with a readable label. */
 [data-chat-header] .fy-header-controls {
   --fy-fg: var(--foreground, inherit);
   --fy-line: color-mix(in oklab, var(--foreground, black) 16%, transparent);
   --fy-soft: color-mix(in oklab, var(--foreground, black) 8%, transparent);
   --fy-hover: color-mix(in oklab, var(--foreground, black) 16%, transparent);
+  --fy-head-bg: var(--toolbar-control, var(--fy-soft));
+  --fy-head-fg: var(--fy-safe-head-fg, var(--foreground, inherit));
+  --fy-head-hover: var(--fy-safe-head-hover, var(--fy-hover));
 }
 
-/* Off the wallpaper, header buttons use the theme's own toolbar pair with a readable label. */
-html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button) {
+:root[data-foyer-tone]:not([data-foyer-tone="theme"]) main[data-foyer-wall="home"] [data-chat-header] .fy-header-controls {
+  --fy-head-fg: var(--foreground);
+  --fy-head-hover: var(--fy-hover);
+}
+
+/*
+ * Four kinds stand in the header, and each looks like what it does.
+ * A capsule holds the lists of one thing: first the project's, then the thread's, in the order of the title beside them.
+ * The switch for the activity panel stays pressed. Cache and tokens is a number to read. Mark is an action, and stands alone.
+ */
+html .fy-header-controls :is(.fy-header-pill, .fy-button, .fy-header-group) {
   border-color: var(--fy-line) !important;
-  background: var(--toolbar-control, var(--fy-soft));
-  color: var(--fy-safe-head-fg, var(--foreground, inherit));
+  background: var(--fy-head-bg);
+  color: var(--fy-head-fg);
 }
 
-/* Icon buttons sit inside a group that has its own outline. */
-html [data-chat-header] .fy-header-controls .fy-switcher .fy-button {
+.fy-header-controls :is(.fy-header-pill, .fy-button) {
+  min-height: 2.125rem;
+  transition:
+    background-color 120ms ease-out,
+    scale 100ms ease-out;
+}
+
+/* The answer comes while the button is still down. */
+.fy-header-controls :is(.fy-header-pill, .fy-button):active:not(:disabled) {
+  scale: 0.96;
+}
+
+html .fy-header-controls :is(.fy-header-pill, .fy-button):is(:hover, [aria-expanded="true"], [aria-pressed="true"]):not(:disabled) {
+  background: var(--fy-head-hover);
+}
+
+.fy-header-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 2.125rem;
+  padding: 0.125rem;
+  border: 1px solid;
+  border-radius: 999px;
+}
+
+/* A capsule whose buttons are all switched off, or all in the menu for more, would be an empty ring. */
+.fy-header-group:not(:has(button)),
+.fy-header-controls:is([data-room="lean"], [data-room="few"]) .fy-header-group:not(:has(button:not(.fy-switcher *))),
+.fy-header-controls[data-room="few"] .fy-header-group:not(:has(button:not([data-fits="icons"]))),
+.fy-header-controls[data-room="none"] .fy-header-group:not(:has(button:not([data-fits]))) {
+  display: none;
+}
+
+html .fy-header-controls .fy-header-group :is(.fy-header-pill, .fy-button) {
+  min-height: 1.75rem;
+  padding-inline: 0.6rem;
   border-color: transparent !important;
 }
 
-html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hover:not(:disabled) {
-  background: var(--fy-safe-head-hover, var(--fy-hover));
+html .fy-header-controls .fy-header-group :is(.fy-header-pill, .fy-button):not(:hover, [aria-expanded="true"], [aria-pressed="true"]) {
+  background: none;
 }
 
-:root[data-foyer-tone]:not([data-foyer-tone="theme"])
-  main[data-foyer-wall="home"]
-  [data-chat-header]
-  .fy-header-controls
-  :is(.fy-header-pill, .fy-button):hover:not(:disabled) {
-  background: var(--fy-hover);
+/* A switch that is on keeps a ring, which an open list does not have. */
+html .fy-header-controls :is(.fy-header-pill, .fy-header-group .fy-button)[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, currentcolor 62%, transparent);
 }
 
-:root[data-foyer-tone]:not([data-foyer-tone="theme"])
-  main[data-foyer-wall="home"]
-  [data-chat-header]
-  .fy-header-controls
-  :is(.fy-header-pill, .fy-button) {
-  color: var(--foreground);
+.fy-header-cap {
+  display: flex;
+  flex: none;
+  margin-inline: 0.3rem 0.1rem;
+  pointer-events: none;
+}
+
+html .fy-header-controls .fy-header-readout {
+  gap: 0.3rem;
+  padding-inline: 0.45rem;
+  border-color: transparent !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+html .fy-header-controls .fy-header-readout:not(:hover, [aria-expanded="true"]) {
+  background: none;
+}
+
+html .fy-header-controls .fy-header-action {
+  border-color: color-mix(in oklab, var(--fy-primary) 55%, var(--fy-line)) !important;
+}
+
+html .fy-header-controls .fy-header-action:not(:hover) {
+  background: color-mix(in oklab, var(--fy-primary) 14%, var(--fy-head-bg));
+}
+
+.fy-header-action .fy-icon {
+  color: color-mix(in oklab, var(--fy-primary) 70%, currentcolor);
+}
+
+.fy-header-more {
+  display: flex;
 }
 
 .fy-header-pill em {
@@ -1067,13 +1165,70 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   background: color-mix(in oklab, currentcolor calc(var(--fy-share-head-count, 0.18) * 100%), transparent);
   font-size: 0.6875rem;
   font-style: normal;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-.fy-header-controls:is([data-room="icons"], [data-room="few"], [data-room="none"]) .fy-header-pill > span,
-.fy-header-controls[data-room="few"]
-  .fy-popover-anchor:has(> .fy-header-pill:is([title="Artifacts"], [title="Loops"], [title="Context"])) {
+/* The names go first. A number that is the whole point of its button stays. */
+.fy-header-controls:not([data-room="full"]) .fy-header-pill:not(.fy-header-readout) > span,
+.fy-header-controls:is([data-room="few"], [data-room="none"]) .fy-header-cap,
+.fy-header-controls:is([data-room="lean"], [data-room="few"]) .fy-switcher,
+.fy-header-controls[data-room="few"] .fy-header-pill[data-fits="icons"],
+.fy-header-controls[data-room="none"] .fy-header-pill[data-fits] {
   display: none;
+}
+
+.fy-header-controls:not([data-room="full"]) .fy-header-pill:not(.fy-header-readout) {
+  min-width: 2.125rem;
+  padding-inline: 0.5rem;
+}
+
+/* The title beside them gives way last, so the buttons that are left move closer together. */
+.fy-header-controls:is([data-room="few"], [data-room="none"]) {
+  gap: 0.375rem;
+}
+
+.fy-header-controls:not([data-room="full"]) .fy-header-group .fy-header-pill {
+  min-width: 1.75rem;
+  padding-inline: 0.45rem;
+}
+
+/* The menu for what a narrow header has no room for. */
+.fy-more-panel {
+  width: min(15rem, calc(100vw - 1rem));
+  padding: 0.35rem;
+}
+
+.fy-spilled {
+  display: grid;
+  gap: 1px;
+}
+
+.fy-spilled button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.125rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.55rem;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-spilled button:hover {
+  background: var(--fy-soft);
+}
+
+.fy-spilled button > span {
+  flex: 1;
+}
+
+.fy-spilled small {
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .fy-switcher {
@@ -1084,6 +1239,18 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   padding-inline: 0.3rem;
   border-radius: 999px;
   background: var(--fy-soft);
+}
+
+/* In the header the capsule around it is the outline. */
+.fy-header-group .fy-switcher {
+  height: auto;
+  padding-inline: 0.2rem;
+  background: none;
+}
+
+html .fy-header-controls .fy-header-group .fy-switcher .fy-button {
+  min-height: 1.625rem;
+  padding-inline: 0;
 }
 
 .fy-switcher > button:not(.fy-button) {
@@ -1140,7 +1307,7 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   max-width: 54rem;
 }
 
-:root[data-foyer-hide-details] main:has(.fy-hero) [data-thread-details-card] {
+:root[data-foyer-hide-details] main[data-foyer-hero] [data-thread-details-card] {
   display: none;
 }
 
@@ -1190,7 +1357,7 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   content: none;
 }
 
-:root[data-foyer-pictured] [data-chat-column]:has([data-foyer-home="cards"]) {
+:root[data-foyer-pictured] [data-chat-column][data-foyer-home-column="cards"] {
   background-image: linear-gradient(
     color-mix(in oklab, var(--fy-scrim) calc(var(--fy-scrim-share) * 0.5), transparent),
     color-mix(in oklab, var(--fy-scrim) var(--fy-scrim-share), transparent) 9rem 16rem,
@@ -1274,6 +1441,10 @@ html [data-chat-header] .fy-header-controls :is(.fy-header-pill, .fy-button):hov
   background: color-mix(in oklab, var(--fy-base) var(--fy-glass, var(--fy-opacity)), transparent);
   color: var(--fy-fg);
   backdrop-filter: blur(var(--fy-blur)) saturate(1.25);
+}
+
+:root[data-foyer-flat] :is(.fy-pill, .fy-card, .fy-sheet) {
+  backdrop-filter: none;
 }
 
 .fy-pill {
@@ -1864,8 +2035,9 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   overflow-x: clip;
 }
 
+/* Only for as long as the fingers move it. */
 [data-foyer-swiping] :is([data-slot="sidebar-content"], .fy-category, .fy-routed):not([data-foyer-copy]) {
-  translate: var(--fy-swipe, 0);
+  will-change: translate;
 }
 
 /* T3 fades old rows out in the place of the new ones. The copy that slides out has them already. */
@@ -2004,7 +2176,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 /* T3's settings menu has the same slot name, so the rule only reaches the sidebar that holds the projects. */
 /* The rows keep their place, because T3 waits for the row of a thread that was just opened. */
 /* In a narrow window T3 draws its sidebar in a sheet, under another name. */
-:is([data-slot="sidebar-inner"], [data-slot="sidebar"][data-mobile]):has(.fy-category:not([data-foyer-copy]) > .fy-category-alone) [data-slot="sidebar-content"]:not([data-foyer-copy]) {
+[data-foyer-alone] [data-slot="sidebar-content"]:not([data-foyer-copy]) {
   visibility: hidden;
 }
 
@@ -3104,12 +3276,17 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 }
 
 /* Fleet's quick view cuts T3's window down to its middle 1000 pixels, so the header moves inside that. */
-:root:has(#t3-fleet.peeking:not(.dissolving)) main[data-slot="sidebar-inset"] [data-chat-header] {
+:root[data-foyer-peek] main[data-slot="sidebar-inset"] [data-chat-header] {
   padding-inline: calc(max(0px, 50% - 500px) + 1.25rem) !important;
 }
 
-:root:has(#t3-fleet.peeking:not(.dissolving))
+:root[data-foyer-peek]
   :is([data-thread-details-card], [data-panel-layout-controls], .fy-dashboard, .fy-activity, .fy-header-pill[title="Activity"]) {
+  display: none;
+}
+
+/* Without its switch, the thread's capsule can be left with nothing in it. */
+:root[data-foyer-peek] .fy-header-group:not(:has(button:not([title="Activity"]))) {
   display: none;
 }
 
@@ -3134,17 +3311,36 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   .fy-button,
   .fy-switch,
   .fy-switch > span,
-  .fy-switcher button {
+  .fy-switcher button,
+  .fy-popover {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .fy-header-controls :is(.fy-header-pill, .fy-button):active:not(:disabled) {
+    scale: none;
+  }
+
+  /* Everything else of Foyer's that fades, turns or slides by a stylesheet rule. */
+  :is([class^="fy-"], [class*=" fy-"]),
+  :is([class^="fy-"], [class*=" fy-"])::before,
+  :is([class^="fy-"], [class*=" fy-"])::after {
     animation: none !important;
     transition: none !important;
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
+/* More contrast asks for the same as less transparency: solid panels with nothing showing through. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .fy-pill,
   .fy-card,
-  .fy-sheet {
+  .fy-sheet,
+  :root[data-foyer-themed] :is(.fy-activity, .fy-popover) {
     background: var(--fy-base);
     backdrop-filter: none;
+  }
+
+  :root[data-foyer-composer-glass] main[data-foyer-wall="home"] [data-slot="composer-host"]::before {
+    backdrop-filter: none !important;
   }
 }

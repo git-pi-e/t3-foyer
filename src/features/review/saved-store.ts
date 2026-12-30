@@ -16,12 +16,24 @@ function load(): SavedList {
 }
 
 let saved = load().entries;
+// Every message on screen asks whether it is among them.
+let keys: ReadonlySet<string> = new Set(saved.map(({ key }) => key));
 const listeners = new Set<() => void>();
 
 function publish(next: ReadonlyArray<SavedDecision>) {
   saved = next;
+  keys = new Set(next.map(({ key }) => key));
   for (const listener of listeners) listener();
 }
+
+export const savedHas = (key: string) => keys.has(key);
+
+export const onSaved = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
 window.addEventListener("storage", (event) => {
   if (event.key === KEY || event.key === null) publish(load().entries);
@@ -47,13 +59,4 @@ function change(work: (known: ReadonlyArray<SavedDecision>) => ReadonlyArray<Sav
 export const addSaved = (added: ReadonlyArray<SavedDecision>) => change((known) => withSaved(known, added));
 export const removeSaved = (key: string) => change((known) => known.filter((entry) => entry.key !== key));
 
-export const useSaved = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => saved,
-  );
+export const useSaved = () => useSyncExternalStore(onSaved, () => saved);

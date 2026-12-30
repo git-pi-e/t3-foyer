@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
@@ -11,8 +11,10 @@ import { useFile, useFileSearch, useFolder, useLocalEnvironment } from "../../ho
 import { Markdown } from "../../host/markdown";
 import { useNavigation } from "../../host/navigation";
 import type { FoyerArtifact, FoyerEntry, FoyerThreadRef } from "../../host/types";
-import { Dialog, Empty, Icon, useNow } from "../../ui/kit";
+import { Button, Dialog, Empty, Icon, useNow } from "../../ui/kit";
 import { Earlier } from "../activity/views";
+
+const DOCUMENT = /\.(md|mdx|markdown)$/i;
 
 export function FilePreview({
   environmentId,
@@ -25,19 +27,44 @@ export function FilePreview({
   readonly path: string;
   readonly onClose: () => void;
 }) {
-  const file = useFile(environmentId, root, path);
-  const folder = joinPath(root, path.split("/").slice(0, -1).join("/"));
+  // A link in a document leads to the next one, and Back returns the way it came.
+  const [trail, setTrail] = useState<ReadonlyArray<string>>([]);
+  const shown = trail.at(-1) ?? path;
+  const file = useFile(environmentId, root, shown);
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The dialog scrolls, and the next document starts at its top.
+    top.current?.closest(".fy-dialog-body")?.scrollTo(0, 0);
+  }, [shown]);
   return (
-    <Dialog title={path.split("/").at(-1) ?? path} onClose={onClose} wide>
-      <p className="fy-faint">{joinPath(root, path)}</p>
+    <Dialog title={shown.split("/").at(-1) ?? shown} onClose={onClose} wide>
+      <div ref={top} className="fy-document-top">
+        {trail.length > 0 ? (
+          <Button look="quiet" icon="left" onClick={() => setTrail(trail.slice(0, -1))}>
+            Back
+          </Button>
+        ) : null}
+        <p className="fy-faint">{joinPath(root, shown)}</p>
+      </div>
       {file.error ? (
         <Empty>{file.error}</Empty>
       ) : !file.data ? (
         <Empty>Loading…</Empty>
       ) : !file.data.exists ? (
         <Empty>This file no longer exists.</Empty>
-      ) : /\.(md|mdx|markdown)$/i.test(path) ? (
-        <Markdown text={file.data.text} cwd={folder} />
+      ) : DOCUMENT.test(shown) ? (
+        <Markdown
+          text={file.data.text}
+          environmentId={environmentId}
+          root={root}
+          path={shown}
+          onOpen={(next) => {
+            // Other files open the way T3 opens them, since only text can be shown here.
+            if (!DOCUMENT.test(next)) return false;
+            setTrail([...trail, next]);
+            return true;
+          }}
+        />
       ) : (
         <pre className="foyer-plain">{file.data.text}</pre>
       )}

@@ -4,12 +4,16 @@
 // A dropdown that Foyer draws gets the key as well, where the browser can draw one.
 const DROPDOWN = globalThis.CSS?.supports?.("selector(select:open)") ? ", select:open" : "";
 const FOYER_LAYER = `.fy-dialog[open], .fy-mark[open], .fy-popover:popover-open${DROPDOWN}`;
+/** A layer of T3's own that opened inside a Foyer dialog, such as a picture of a document made large. */
+export const T3_LAYER_INSIDE = '.fy-dialog[open] :is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])';
 
 /** Keeps Escape from stopping an agent while a part of Foyer is in front. */
 export function guardEscape() {
   // The browser closes these by itself, and nothing in T3 below them should hear the key.
   const early = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && document.querySelector(FOYER_LAYER)) event.stopPropagation();
+    if (event.key !== "Escape" || !document.querySelector(FOYER_LAYER)) return;
+    // T3 closes its own layer with this key, and with one open it leaves the agent alone.
+    if (!document.querySelector(T3_LAYER_INSIDE)) event.stopPropagation();
   };
   // A Foyer page hides the chat but not T3's sidebar, which also uses Escape, to undo a rename for one.
   // So everything inside T3 goes first. Only then is the key marked as used, which T3 respects.

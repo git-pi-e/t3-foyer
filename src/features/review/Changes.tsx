@@ -5,12 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useConfig } from "../../core/config";
 import { changesIn, flip, gist, hasWords, linesToday, stateOf, type Change } from "../../core/edits";
 import { when } from "../../core/format";
+import { useSettled } from "../../host/activity";
 import { useEditDiff, useEdits, useReplaceText } from "../../host/edits";
 import { useSubagents } from "../../host/family";
 import type { FoyerEdit, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { DocumentProps } from "../../slots/props";
 import { Button, IconButton, toast, useNow } from "../../ui/kit";
+import { PATIENCE, SETTLE, useOneLook } from "./one-look";
 
 const KEY = "foyer:kept:v1";
 const MOST_EDITS = 24;
@@ -50,12 +52,21 @@ const useKept = () =>
 function EditProbe({
   agent,
   onEdits,
+  onRead,
 }: {
   readonly agent: FoyerThreadRef;
   readonly onEdits: (id: string, edits: ReadonlyArray<FoyerEdit>) => void;
+  /** For an agent that has ended: called once all of it is seen, so that the connection can go. */
+  readonly onRead: ((id: string) => void) | null;
 }) {
   const edits = useEdits(agent);
   useEffect(() => onEdits(agent.id, edits), [agent.id, edits, onEdits]);
+  const settled = useSettled(agent);
+  useEffect(() => {
+    if (onRead === null) return;
+    const timer = setTimeout(() => onRead(agent.id), settled ? SETTLE : PATIENCE);
+    return () => clearTimeout(timer);
+  }, [onRead, settled, agent.id]);
   return null;
 }
 
@@ -103,6 +114,7 @@ function Changes({ text, cwd, relativePath, threadRef }: DocumentProps) {
   const [undone, setUndone] = useState<ReadonlyMap<string, { readonly made: string; readonly undone: string }>>(new Map());
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
+  const { watched, onRead } = useOneLook(subagents.slice(0, MOST_AGENTS));
   const done = useKept();
   const now = useNow();
   const replace = useReplaceText();
@@ -179,10 +191,10 @@ function Changes({ text, cwd, relativePath, threadRef }: DocumentProps) {
   const step = (by: number) => setIndex((Math.min(index, count - 1) + by + count) % count);
   return (
     <>
-      <EditProbe agent={thread} onEdits={onEdits} />
-      {subagents.slice(0, MOST_AGENTS).map((agent) => (
+      <EditProbe agent={thread} onEdits={onEdits} onRead={null} />
+      {watched.map((agent) => (
         <Boundary key={agent.id} name="document changes: agent">
-          <EditProbe agent={agent} onEdits={onEdits} />
+          <EditProbe agent={agent} onEdits={onEdits} onRead={agent.endedAt === null ? null : onRead} />
         </Boundary>
       ))}
       {edits.map((edit) => (
@@ -249,6 +261,7 @@ const words = (line: string) =>
     .trim();
 
 const PAINT = "foyer-change";
+const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote";
 
 /** Marks the new text in the document itself. The browser paints it, and T3's own elements stay as they are. */
 function useHighlight(bar: React.RefObject<HTMLElement | null>, change: Change | null, text: string) {
@@ -258,42 +271,69 @@ function useHighlight(bar: React.RefObject<HTMLElement | null>, change: Change |
     if (!change || !page || !("highlights" in CSS)) return;
     const wanted = change.after.map(words).filter((line) => line.length > 2);
     if (wanted.length === 0) return;
-    const paint = () => {
-      const blocks = [...page.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote")];
-      const ranges = blocks.flatMap((block) => {
-        const shown = words(block.textContent ?? "");
-        // The innermost block only, or a quote would paint its paragraph twice.
-        if (shown === "" || block.querySelector("p, li")) return [];
-        if (!wanted.some((line) => shown === line || shown.includes(line) || (shown.length > 12 && line.includes(shown)))) return [];
-        const range = document.createRange();
-        range.selectNodeContents(block);
-        return [range];
-      });
-      CSS.highlights.set(PAINT, new Highlight(...ranges));
-      return ranges;
+    // T3 draws only the part of a long file that is near the screen and swaps blocks while it scrolls.
+    // So each block is judged once, when it arrives, and the marks of the others stay.
+    const marked = new Map<Element, Range>();
+    const judge = (block: Element) => {
+      const shown = words(block.textContent ?? "");
+      // The innermost block only, or a quote would paint its paragraph twice.
+      const isIt =
+        shown !== "" &&
+        !block.querySelector("p, li") &&
+        wanted.some((line) => shown === line || shown.includes(line) || (shown.length > 12 && line.includes(shown)));
+      if (!isIt) return void marked.delete(block);
+      const range = document.createRange();
+      range.selectNodeContents(block);
+      marked.set(block, range);
     };
-    const scroller = [...page.querySelectorAll<HTMLElement>("*")].find(
-      (element) => element.scrollHeight > element.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(element).overflowY),
-    );
-    const show = ([first]: ReadonlyArray<Range>) => {
+    const paint = () => CSS.highlights.set(PAINT, new Highlight(...marked.values()));
+    for (const block of page.querySelectorAll(BLOCKS)) judge(block);
+    paint();
+
+    // The first part inside the page that scrolls. Going through them one by one stops at it, without a list of all the others.
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_ELEMENT);
+    let scroller: HTMLElement | null = null;
+    for (let node = walker.nextNode(); node && !scroller; node = walker.nextNode()) {
+      const element = node as HTMLElement;
+      if (element.scrollHeight > element.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(element).overflowY)) scroller = element;
+    }
+    const show = () => {
+      const first = marked.values().next().value;
       if (!first || !scroller) return;
       const [at, view] = [first.getBoundingClientRect(), scroller.getBoundingClientRect()];
       if (at.top < view.top || at.bottom > view.bottom) scroller.scrollBy({ top: at.top - view.top - view.height / 3 });
     };
-    let ranges = paint();
-    if (ranges.length === 0 && scroller) {
+    let isShown = marked.size > 0;
+    if (!isShown && scroller) {
       // T3 draws only what is near the screen, so this goes to about the right place first.
-      const line = Math.max(0, text.split(/\r?\n/).indexOf(change.after.find((entry) => entry.trim() !== "") ?? ""));
-      scroller.scrollTop = (line / Math.max(1, text.split("\n").length)) * scroller.scrollHeight - scroller.clientHeight / 3;
+      const lines = text.split(/\r?\n/);
+      const line = Math.max(0, lines.indexOf(change.after.find((entry) => entry.trim() !== "") ?? ""));
+      scroller.scrollTop = (line / Math.max(1, lines.length)) * scroller.scrollHeight - scroller.clientHeight / 3;
     }
-    show(ranges);
+    show();
     let frame = 0;
-    const observer = new MutationObserver(() => {
+    const arrived = new Set<Element>();
+    const observer = new MutationObserver((records) => {
+      for (const { target, addedNodes } of records) {
+        // New words inside a block change that block, and a new block brings itself and what is in it.
+        const around = (target instanceof Element ? target : target.parentElement)?.closest(BLOCKS);
+        if (around) arrived.add(around);
+        for (const node of addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.matches(BLOCKS)) arrived.add(node);
+          for (const block of node.querySelectorAll(BLOCKS)) arrived.add(block);
+        }
+      }
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const first = ranges.length === 0;
-        ranges = paint();
-        if (first) show(ranges);
+        for (const block of marked.keys()) if (!block.isConnected) marked.delete(block);
+        for (const block of arrived) if (block.isConnected && page.contains(block)) judge(block);
+        arrived.clear();
+        paint();
+        if (!isShown && marked.size > 0) {
+          isShown = true;
+          show();
+        }
       });
     });
     observer.observe(page, { childList: true, subtree: true });

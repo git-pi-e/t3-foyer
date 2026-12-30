@@ -7,6 +7,7 @@ import * as FS from "node:fs";
 import * as OS from "node:os";
 import * as Path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as Zlib from "node:zlib";
 
 import { installThemes, THEMES } from "../../engine/themes.mjs";
 import { base, cli, env, lab, startThread, t3 } from "./cli.mjs";
@@ -83,6 +84,83 @@ for (let index = 0; index < Number(process.env.LAB_FUZZ ?? 0); index += 1) {
   );
 }
 
+/** Three rooms in plain colours, as a PNG file. */
+function floorMap() {
+  const [width, height] = [640, 360];
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  const colourAt = (x, y) => (y > 240 ? [233, 196, 106] : x < 260 ? [38, 70, 83] : x < 270 || y > 230 ? [250, 246, 235] : [231, 111, 81]);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) rows.set(colourAt(x, y), y * (width * 3 + 1) + 1 + x * 3);
+  }
+  const chunk = (name, data) => {
+    const body = Buffer.concat([Buffer.from(name), data]);
+    const ends = [Buffer.alloc(4), Buffer.alloc(4)];
+    ends[0].writeUInt32BE(data.length);
+    ends[1].writeUInt32BE(Zlib.crc32(body));
+    return Buffer.concat([ends[0], body, ends[1]]);
+  };
+  const head = Buffer.from([0, 0, width >> 8, width & 255, 0, 0, height >> 8, height & 255, 8, 2, 0, 0, 0]);
+  const start = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([start, chunk("IHDR", head), chunk("IDAT", Zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+// One guide with everything a README can hold, so the Context panel has more to draw than a heading.
+const VISITING_GUIDE = `---
+title: Visiting guide
+owner: Ada
+---
+
+# Visiting guide
+
+How the gallery map is put together. Go to [the rooms](#rooms), or read [the project's own page](../README.md).
+
+![Map of the ground floor](images/map.png)
+
+## Rooms
+
+| Room | Opens | Prints |
+| --- | --- | ---: |
+| North hall | 10:00 | 24 |
+| Print room | 11:00 | 12 |
+
+<table>
+<tr>
+<th width="50%">Weekdays</th>
+<th width="50%">Weekends</th>
+</tr>
+<tr>
+<td valign="top">
+
+**Quiet hours** last until noon.
+
+</td>
+<td valign="top">
+
+Open late, with <kbd>guided</kbd> tours.
+
+<img src="images/map.png" width="120" alt="Small map">
+
+</td>
+</tr>
+</table>
+
+## Before the opening
+
+- [x] Hang the prints
+- [ ] Print the map
+
+\`\`\`sh
+npm run map -- --floor ground
+\`\`\`
+
+<details>
+<summary>Why the map is a picture</summary>
+
+It is drawn by hand, and saved as \`docs/images/map.png\`.
+
+</details>
+`;
+
 const PROJECTS = {
   "Gallery Guide": "Next: check this weekend’s exhibition dates before updating the map.",
   "Trail Notes": "- [x] import the old routes\n- [ ] write the packing list",
@@ -94,6 +172,11 @@ for (const [title, status] of Object.entries(PROJECTS)) {
   FS.mkdirSync(folder, { recursive: true });
   FS.writeFileSync(Path.join(folder, "README.md"), `# ${title}\n\nA demo project.\n`);
   FS.writeFileSync(Path.join(folder, "AGENTS.md"), "Keep changes small.\n");
+  if (title === "Gallery Guide") {
+    FS.mkdirSync(Path.join(folder, "docs/images"), { recursive: true });
+    FS.writeFileSync(Path.join(folder, "docs/images/map.png"), floorMap());
+    FS.writeFileSync(Path.join(folder, "docs/README.md"), VISITING_GUIDE);
+  }
   CP.execFileSync("git", ["init", "-q", "-b", "main", folder]);
   CP.execFileSync("git", ["-C", folder, "add", "."]);
   CP.execFileSync("git", ["-C", folder, "-c", "user.name=Lab", "-c", "user.email=lab@example.com", "commit", "-qm", "Start"]);

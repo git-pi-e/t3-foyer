@@ -184,12 +184,19 @@ export function placeBeside(rect: DOMRect, width: number, align: "start" | "end"
   const below = window.innerHeight - rect.bottom - 16;
   const above = rect.top - 16;
   const upward = below < 260 && above > below;
+  const left = Math.max(8, Math.min(wanted, window.innerWidth - width - 8));
+  // It grows out of the middle of its button, so it is plain which one opened it.
+  const from = Math.max(12, Math.min(rect.left + rect.width / 2 - left, width - 12));
   return {
-    left: Math.max(8, Math.min(wanted, window.innerWidth - width - 8)),
+    left,
+    transformOrigin: `${Math.round(from)}px ${upward ? "100%" : "0"}`,
     maxHeight: Math.max(160, upward ? above : below),
     ...(upward ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
   };
 }
+
+/** What a panel grows from once it has its place. The stylesheet eases the step, and leaves it out for people who asked for less motion. */
+const UNPLACED: CSSProperties = { opacity: 0, scale: "0.96" };
 
 /**
  * A button with a panel under it. The panel is in the top layer, so nothing clips it.
@@ -226,9 +233,12 @@ export function Popover({
     return () => element.removeEventListener("toggle", onToggle);
   }, []);
   useLayoutEffect(() => {
-    const rect = anchor.current?.getBoundingClientRect();
-    if (!open || !panel.current || !rect) return;
-    setPlace(placeBeside(rect, panel.current.offsetWidth, align));
+    // A closed panel measures nothing. Asking for a place makes the browser style the whole page first, and every thread has several of these.
+    if (!open || !panel.current || !anchor.current) return;
+    const own = anchor.current.getBoundingClientRect();
+    // A button that a narrow row keeps in its menu for more opens its panel where that menu's button is.
+    const menu = own.width === 0 ? anchor.current?.closest("[data-overflow]")?.querySelector("[data-overflow-button]") : null;
+    setPlace(placeBeside(menu?.getBoundingClientRect() ?? own, panel.current.offsetWidth, align));
   }, [open, align]);
   return (
     <span ref={anchor} className="fy-popover-anchor">
@@ -241,8 +251,8 @@ export function Popover({
           popover="auto"
           data-slot="popover-popup"
           className={`fy-popover ${className}`}
-          // Clear until it has a place. Hiding it outright would block focus inside it.
-          style={place ?? { opacity: 0 }}
+          // Clear and a little small until it has a place. Hiding it outright would block focus inside it.
+          style={place ?? UNPLACED}
         >
           {open ? <Contained name="panel">{children(() => panel.current?.hidePopover())}</Contained> : null}
         </div>,
@@ -305,12 +315,48 @@ export function Toasts() {
   );
 }
 
-/** The current time, refreshed every half minute. */
+// One clock for every part that shows a time.
+// With a timer each, they would draw at a dozen different moments in every half minute, and go on while the window is hidden.
+let now = Date.now();
+const clockListeners = new Set<() => void>();
+let stopClock: (() => void) | null = null;
+
+function startClock(): () => void {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const tick = () => {
+    now = Date.now();
+    for (const listener of [...clockListeners]) listener();
+  };
+  const run = () => {
+    clearInterval(timer);
+    timer = document.hidden ? undefined : setInterval(tick, 30_000);
+  };
+  const onShown = () => {
+    run();
+    // The times on screen are as old as the window was hidden.
+    if (!document.hidden) tick();
+  };
+  document.addEventListener("visibilitychange", onShown);
+  now = Date.now();
+  run();
+  return () => {
+    document.removeEventListener("visibilitychange", onShown);
+    clearInterval(timer);
+  };
+}
+
+function watchClock(listener: () => void) {
+  clockListeners.add(listener);
+  stopClock ??= startClock();
+  return () => {
+    clockListeners.delete(listener);
+    if (clockListeners.size > 0) return;
+    stopClock?.();
+    stopClock = null;
+  };
+}
+
+/** The current time, refreshed every half minute while the window can be seen. */
 export function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
+  return useSyncExternalStore(watchClock, () => now);
 }

@@ -3,6 +3,7 @@
 import type { FoyerProject, FoyerSchedule, FoyerThread, ThreadState } from "../host/types";
 import type { FoyerConfig, ProjectNotes } from "./config";
 import { DAY, dateRange, plural, slug, until } from "./format.ts";
+import { lastOf } from "./once.ts";
 
 export type Severity = "ask" | "bad" | "warn" | "good";
 
@@ -42,13 +43,26 @@ const RANK: Partial<Record<ThreadState, number>> = {
 const NO_ASKS: ReadonlyMap<string, string> = new Map();
 const WAITING = new Set<ThreadState>(["approval", "input"]);
 
-/** Threads that need the user. A request always shows, and the rest drop off after `days`. */
-export function inbox(
+const MINUTE = 60_000;
+
+/**
+ * Threads that need the user. A request always shows, and the rest drop off after `days`.
+ * The sidebar, the header and Home all ask for the same list, so the last answer is kept for them.
+ * Each of them has a clock of its own, a few seconds apart. `days` is counted in days, so the minute is exact enough for all.
+ */
+export const inbox = (
   threads: ReadonlyArray<FoyerThread>,
   days: number,
   now: number,
   /** Questions that agents wrote in plain text, by thread. */
   asks: ReadonlyMap<string, string> = NO_ASKS,
+): ReadonlyArray<InboxItem> => inboxAt(threads, days, Math.floor(now / MINUTE) * MINUTE, asks);
+
+const inboxAt = lastOf(function inboxAt(
+  threads: ReadonlyArray<FoyerThread>,
+  days: number,
+  now: number,
+  asks: ReadonlyMap<string, string>,
 ): ReadonlyArray<InboxItem> {
   return threads
     .flatMap((thread): InboxItem[] => {
@@ -69,7 +83,7 @@ export function inbox(
         (RANK[a.thread.state] ?? 9) - (RANK[b.thread.state] ?? 9) ||
         b.thread.updatedAt - a.thread.updatedAt,
     );
-}
+});
 
 /**
  * The next thread that waits for an answer, after the one on screen, or null when no other does.
@@ -81,10 +95,11 @@ export function nextWaiting(items: ReadonlyArray<InboxItem>, current: string): F
   return next && next.key !== current ? next : null;
 }
 
-export const running = (threads: ReadonlyArray<FoyerThread>) =>
+export const running = lastOf((threads: ReadonlyArray<FoyerThread>): ReadonlyArray<FoyerThread> =>
   threads
     .filter(({ state }) => state === "working")
-    .sort((a, b) => (a.workingSince ?? a.updatedAt) - (b.workingSince ?? b.updatedAt));
+    .sort((a, b) => (a.workingSince ?? a.updatedAt) - (b.workingSince ?? b.updatedAt)),
+);
 
 /** Finished since the user last looked, newest first. */
 export const readyToReview = (threads: ReadonlyArray<FoyerThread>, asks: ReadonlyMap<string, string> = NO_ASKS) =>
@@ -118,6 +133,22 @@ export function activity(
     })
     .sort((a, b) => b.lastAt - a.lastAt || a.project.title.localeCompare(b.project.title));
 }
+
+export interface Workspace {
+  readonly threads: ReadonlyArray<FoyerThread>;
+  readonly projects: ReadonlyArray<ProjectActivity>;
+  readonly projectOf: (thread: FoyerThread) => FoyerProject | undefined;
+}
+
+/**
+ * The projects with their threads. About twenty parts of the page ask for this on every change of a thread.
+ * They all get the same objects until one of the two lists is replaced, so nothing that only looks at a project draws again.
+ */
+export const workspaceOf = lastOf((projects: ReadonlyArray<FoyerProject>, threads: ReadonlyArray<FoyerThread>): Workspace => {
+  const grouped = activity(projects, threads);
+  const byRef = new Map(grouped.flatMap(({ project }) => project.members.map(({ ref }) => [ref, project] as const)));
+  return { threads, projects: grouped, projectOf: (thread) => byRef.get(thread.projectRef) };
+});
 
 export interface Bar {
   readonly label: string;

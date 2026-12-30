@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { type ComponentType, useEffect, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { useConfig } from "./core/config";
@@ -28,6 +28,8 @@ function DocumentStyle() {
   const tone = useTone(shown);
   const themed = useThemeBackground();
   const pictured = tone === "theme" && (themed || shown !== null);
+  // Glass without blur, or with nothing showing through, is only a colour. The browser would still copy what lies behind it for every frame.
+  const isFlat = glass.blur === 0 || (tone === "theme" ? glass.opacity + 22 : glass.opacity) >= 100;
   useEffect(() => {
     const { dataset, style } = document.documentElement;
     dataset.foyerTone = tone;
@@ -38,6 +40,7 @@ function DocumentStyle() {
       ["foyerThemed", themed],
       ["foyerComposerAccent", features.composerAccent],
       ["foyerComposerGlass", features.composerGlass],
+      ["foyerFlat", isFlat],
     ] as const) {
       if (on) dataset[name] = "";
       else delete dataset[name];
@@ -47,7 +50,7 @@ function DocumentStyle() {
     style.setProperty("--fy-radius", `${glass.radius}px`);
     style.setProperty("--fy-dim", `${wallpaper.dim}%`);
     style.setProperty("--fy-wall-blur", `${wallpaper.blur}px`);
-  }, [features, glass, wallpaper, tone, themed, pictured]);
+  }, [features, glass, wallpaper, tone, themed, pictured, isFlat]);
   return null;
 }
 
@@ -64,8 +67,9 @@ function EscapeGuard() {
 function Shortcuts() {
   const { features } = useConfig();
   const navigation = useNavigation();
-  const next = useRef(() => {});
-  next.current = useNextWaiting().go;
+  const { go } = useNextWaiting();
+  // The keys are listened for once, and this goes to whatever waits at the moment of the press.
+  const goNext = useEffectEvent(go);
   // A Japanese keyboard has its brackets one key further on, and only the browser knows.
   const brackets = useRef(["BracketLeft", "BracketRight"]);
   useEffect(() => {
@@ -85,7 +89,7 @@ function Shortcuts() {
       KeyO: () => navigation.openView({ page: "loops" }),
       ...(features.headerActivity ? { KeyY: toggleActivity } : {}),
       ...(features.boxComments ? { KeyX: startMark } : {}),
-      ...(features.nextWaiting ? { KeyJ: () => next.current() } : {}),
+      ...(features.nextWaiting ? { KeyJ: () => goNext() } : {}),
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const command = /Mac|iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
@@ -111,7 +115,7 @@ function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
     if (loaded) return;
     loaded = true;
     loadWallpapers().catch((error) => reportFault("wallpaper images", error));
-    void keepCopies();
+    keepCopies();
   }, []);
   // Outside the layout, a page still has to sit beside T3's main area.
   const beside = inLayout ? null : document.querySelector('[data-slot="sidebar-wrapper"]');

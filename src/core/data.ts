@@ -3,28 +3,15 @@ import { useFile, useLocalEnvironment } from "../host/files";
 import { useNavigation } from "../host/navigation";
 import { useProjects } from "../host/projects";
 import { useThreads } from "../host/threads";
-import type { FoyerProject, FoyerProjectMember, FoyerThread } from "../host/types";
+import type { FoyerProjectMember } from "../host/types";
 import { toast } from "../ui/kit";
 import { useConfig } from "./config";
-import {
-  activity,
-  fill,
-  parseMetrics,
-  writableFolder,
-  type Metrics,
-  type ProjectActivity, projectNamed } from "./model";
+import { fill, parseMetrics, projectNamed, workspaceOf, writableFolder, type Metrics, type ProjectActivity, type Workspace } from "./model";
 
-export function useWorkspace(): {
-  readonly threads: ReadonlyArray<FoyerThread>;
-  readonly projects: ReadonlyArray<ProjectActivity>;
-  readonly projectOf: (thread: FoyerThread) => FoyerProject | undefined;
-} {
+export function useWorkspace(): Workspace {
+  const projects = useProjects();
   const threads = useThreads();
-  const projects = activity(useProjects(), threads);
-  const byRef = new Map(
-    projects.flatMap(({ project }) => project.members.map(({ ref }) => [ref, project] as const)),
-  );
-  return { threads, projects, projectOf: (thread) => byRef.get(thread.projectRef) };
+  return workspaceOf(projects, threads);
 }
 
 /** The checkout a new thread should use: the last active one, then this machine's. */

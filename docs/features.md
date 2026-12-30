@@ -24,19 +24,21 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 
 ## Header
 
-| Part | What it does |
-| --- | --- |
-| Focus mode | Hides the cards and controls until you want them back |
-| Wallpaper switcher | Your wallpapers, none, and add. You can drop an image on it |
-| Decisions | What you answered in this project's question cards and what you saved from a message, newest first, with a search and a link to each thread. Questions still open there come first |
-| Artifacts | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
-| Live activity | What the agent does to your files, [explained below](#live-activity) |
-| Loops | This project's scheduled tasks. On a page that belongs to no project, all of them |
-| Context | Every README, AGENTS.md, CLAUDE.md, GEMINI.md and similar guide in the project's folders, grouped by folder, with its links and notes |
-| Cache and tokens | How long the prompt cache stays warm, and what the thread and its subagents have used |
-| Mark | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
+The buttons stand in the order of the title beside them, the project first and then the thread. Each kind has its own look.
 
-The buttons shrink to icons when the thread's title needs the room. In a small window Artifacts, Loops and Context go first.
+| Part | Kind | What it does |
+| --- | --- | --- |
+| Decisions | Project, in the first capsule | What you answered in this project's question cards and what you saved from a message, newest first, with a search and a link to each thread. Questions still open there come first |
+| Context | Project | Every README, AGENTS.md, CLAUDE.md, GEMINI.md and similar guide in the project's folders, grouped by folder, with its links and notes. A guide opens as T3's own file view draws it, with its pictures and tables. A link to another document opens it in the same place, and Back returns |
+| Loops | Project | This project's scheduled tasks. On a page that belongs to no project, all of them |
+| Live activity | Thread, in the second capsule | What the agent does to your files, [explained below](#live-activity). The button stays pressed while the panel is open |
+| Artifacts | Thread | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
+| Cache and tokens | A number to read | How long the prompt cache stays warm, and what the thread and its subagents have used |
+| Mark | An action, tinted | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
+| Focus mode | Look, on Home | Hides the cards and controls until you want them back |
+| Wallpaper switcher | Look | Your wallpapers, none, and add. You can drop an image on it |
+
+The names go when the thread's title needs the room, and then the wallpapers. In a small window Context, Loops, Artifacts and the number move into a menu behind three dots, and in a very small one everything but Live activity does.
 
 ![A project's decisions in a thread](images/thread.jpg)
 

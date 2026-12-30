@@ -34,8 +34,12 @@ function Usage({ thread }: { readonly thread: FoyerThreadRef }) {
         <button
           type="button"
           data-slot="button"
-          className="fy-button fy-button-pill fy-header-pill"
+          // A number to read, so it has no button shape until the pointer is on it.
+          className="fy-button fy-header-pill fy-header-readout"
           data-cache={usage.working ? "none" : cache.state}
+          data-icon="clock"
+          data-label="Cache and tokens"
+          data-fits="icons"
           title="Cache and tokens"
           aria-label={`Cache and tokens: ${label}`}
           {...button}

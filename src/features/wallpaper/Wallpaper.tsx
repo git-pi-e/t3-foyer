@@ -7,6 +7,7 @@ import { reportFault } from "../../kernel/slot";
 import {
   AUTOMATIC_FALLBACK,
   copyOf,
+  keepCopy,
   useThemeBackground,
   useWallpapers,
   type Tone,
@@ -65,6 +66,10 @@ interface Shade {
 const ON_DARK: Rgb = [218, 221, 230];
 const ON_LIGHT: Rgb = [46, 48, 58];
 
+/** Each photo is read once. Reading it means decoding it a second time, and Home is opened all day. */
+const shades = new Map<string, Shade>();
+const FIRST_SHADE: Shade = { dark: 0.3, light: 0.4 };
+
 /** Reads the part of a photo behind the greeting, and how much shade that text needs on it. */
 function shadeOf(image: HTMLImageElement): Shade {
   const canvas = document.createElement("canvas");
@@ -95,7 +100,13 @@ function Photo({
       src={source}
       alt=""
       draggable={false}
-      onLoad={(event) => onShade?.(shadeOf(event.currentTarget))}
+      onLoad={(event) => {
+        keepCopy(url);
+        if (!onShade) return;
+        const shade = shades.get(url) ?? shadeOf(event.currentTarget);
+        shades.set(url, shade);
+        onShade(shade);
+      }}
       onError={() => {
         const copy = copyOf(url);
         if (copy && copy !== source) {
@@ -123,7 +134,7 @@ export function WallpaperArt({
 }
 
 function Layer({ wallpaper }: { readonly wallpaper: Wallpaper }) {
-  const [{ dark, light }, setShade] = useState<Shade>({ dark: 0.3, light: 0.4 });
+  const [{ dark, light }, setShade] = useState<Shade>(() => shades.get(wallpaper.url) ?? FIRST_SHADE);
   const style = { "--fy-shade-dark": `${dark * 100}%`, "--fy-shade-light": `${light * 100}%` } as CSSProperties;
   return (
     <div className="fy-wall" aria-hidden="true" style={style}>

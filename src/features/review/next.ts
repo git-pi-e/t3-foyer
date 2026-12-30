@@ -13,7 +13,8 @@ export function useNextWaiting(): { readonly thread: FoyerThread | null; readonl
   const { path, view } = useLocation();
   const navigation = useNavigation();
   const now = useNow();
-  const items = inbox(threads, home.days, now, useAsks(threads));
+  const asks = useAsks(threads);
+  const items = inbox(threads, home.days, now, asks);
   const [environmentId = "", id = ""] = path.split("/").filter(Boolean).map(decodeURIComponent);
   // A page of Foyer's lies over the thread that the address names.
   const current = view ? undefined : threads.find((thread) => thread.environmentId === environmentId && thread.id === id);

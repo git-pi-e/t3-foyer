@@ -1,3 +1,3 @@
-export function Markdown({ text }: { readonly text: string; readonly cwd: string }) {
-  return <pre className="foyer-plain">{text}</pre>;
-}
+import type { MarkdownComponent } from "../types";
+
+export const Markdown: MarkdownComponent = ({ text }) => <pre className="foyer-plain">{text}</pre>;

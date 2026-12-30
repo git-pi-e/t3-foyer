@@ -127,6 +127,7 @@ export function quickView(canvas: Canvas) {
     canvas.set(null);
     restore(peek);
     dialog.classList.remove("peeking", "dissolving");
+    delete document.documentElement.dataset.foyerPeek;
     for (const name of [".peek-frame", ".peek-bar", ".peek-scrim"]) {
       for (const animation of part(name).getAnimations()) animation.cancel();
     }
@@ -174,6 +175,8 @@ export function quickView(canvas: Canvas) {
       dialog.show();
       canvas.syncChats();
       dialog.classList.add("peeking");
+      // The stylesheet reads this mark. Asking the root whether it holds a peeking canvas would be asked again for every new element in the window.
+      document.documentElement.dataset.foyerPeek = "";
       part(".peek-scrim").hidden = frame.hidden = false;
     } else {
       Object.assign(canvas.get()!, { id: card.id, from, shown: false });
@@ -242,6 +245,7 @@ export function quickView(canvas: Canvas) {
     restore(peek);
     // From here on the chat has the whole window, so what the quick view hides in it comes back.
     dialog.classList.add("dissolving");
+    delete document.documentElement.dataset.foyerPeek;
     dialog.animate([{ opacity: 1 }, { opacity: 0 }], { duration: time(210), easing: "ease-in-out", fill: "forwards" })
       .finished.then((animation) => {
         end();

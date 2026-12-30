@@ -1,5 +1,5 @@
 // The button under a message that saves a decision made there. Question cards are recorded without it.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
 import { useConfig } from "../../core/config";
@@ -10,7 +10,7 @@ import type { FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { MessageProps, SelectionProps } from "../../slots/props";
 import { Button, Empty, Icon, placeBeside, toast } from "../../ui/kit";
-import { addSaved, removeSaved, useSaved } from "./saved-store";
+import { addSaved, onSaved, removeSaved, savedHas, useSaved } from "./saved-store";
 
 interface Target {
   readonly key: string;
@@ -32,16 +32,14 @@ function show(next: Target | null) {
   for (const listener of listeners) listener();
 }
 
-const useTarget = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => target,
-  );
+const onTarget = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+const useTarget = () => useSyncExternalStore(onTarget, () => target);
 
 /** Typed and not saved yet. A click elsewhere closes the box and must not cost the text. */
 const drafts = new Map<string, string>();
@@ -134,12 +132,13 @@ function SaveForm({ target: { key, thread, by, start, picked }, close }: { reado
 /** Keeps saved decisions with their threads when those move to another project. */
 function FollowMoves() {
   const { threads, projects } = useWorkspace();
-  const moved = movedAlong(useSaved(), threads, projects.map(({ project }) => project));
+  const saved = useSaved();
+  const moved = useMemo(() => movedAlong(saved, threads, projects.map(({ project }) => project)), [saved, threads, projects]);
   const failed = useRef(false);
   useEffect(() => {
     // A device without room would get the same message again and again.
     if (moved.length > 0 && !failed.current) failed.current = !addSaved(moved);
-  });
+  }, [moved]);
   return null;
 }
 
@@ -225,7 +224,7 @@ function selected(): { readonly id: string; readonly text: string; readonly node
 
 interface Opener {
   readonly id: string;
-  readonly isSaved: boolean;
+  readonly isSaved: () => boolean;
   readonly open: (picked: string, beside: DOMRect) => void;
 }
 
@@ -240,54 +239,64 @@ function openerFor(found: ReturnType<typeof selected>): Opener | null {
   return null;
 }
 
+/** The message each button on screen belongs to. T3 gives its button only the text, and the row around it names the message. */
+const messageOf = new WeakMap<object, string>();
+
 function SaveControl({ thread, text }: { readonly thread: FoyerThreadRef; readonly text: string }) {
-  const all = useSaved();
-  const place = useRef<HTMLSpanElement>(null);
-  const [id, setId] = useState<string | null>(null);
-  // T3 gives its button only the text. The row around it names the message.
-  // A thread in a window of its own has another document, where this box cannot open.
-  useLayoutEffect(() => {
-    setId(place.current?.ownerDocument === document ? (rowOf(place.current)?.dataset.messageId ?? null) : null);
-  });
-  const key = `${thread.environmentId}:${thread.id}:${id}`;
-  const isOpen = useTarget()?.key === key;
-  const isSaved = all.some((entry) => entry.key === key);
+  // Stands for this button while it is on screen. A long thread draws one for every message, so each is drawn once.
+  const [self] = useState(() => ({}));
+  const { environmentId, id: threadId } = thread;
+  const keyOf = (message = messageOf.get(self)) => (message === undefined ? null : `${environmentId}:${threadId}:${message}`);
+  // Each asks about itself only. Opening the box or saving a decision then draws one button again, and not every message.
+  const isOpen = useSyncExternalStore(onTarget, () => target !== null && target.key === keyOf());
+  const isSaved = useSyncExternalStore(onSaved, () => savedHas(keyOf() ?? ""));
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const open = (picked: string, beside: DOMRect) => {
+    const message = messageOf.get(self);
+    const key = keyOf(message);
+    if (message === undefined || key === null) return;
+    show({ key, thread, by: authorOf(thread, message), start: picked || draftFor(text), picked: picked !== "", beside });
+  };
+  const anchor = (element: HTMLSpanElement | null) => {
+    if (!element) return;
+    // A thread in a window of its own has another document, where this box cannot open.
+    const message = element.ownerDocument === document ? rowOf(element)?.dataset.messageId : undefined;
+    element.style.display = message === undefined ? "none" : "";
+    if (message === undefined) return;
+    const earlier = messageOf.get(self);
+    messageOf.set(self, message);
+    const key = keyOf(message) ?? "";
+    openers.set(element, { id: message, isSaved: () => savedHas(key), open });
+    // The row is only known now. A saved message is drawn again before the first paint, so it never shows the other icon.
+    // T3 can also hand a row on to another message, and then the button has to ask again.
+    if (earlier !== message && (earlier !== undefined || savedHas(key) || target?.key === key)) redraw();
+    return () => {
+      openers.delete(element);
+    };
+  };
   // Read before the click, because that can take the selection away and closes a box that is open.
   const before = useRef({ picked: "", isOpen: false });
   const prepare = () => {
     const found = selected();
-    before.current = { picked: found?.id === id ? found.text : "", isOpen };
+    before.current = { picked: found !== null && found.id === messageOf.get(self) ? found.text : "", isOpen };
   };
-  const open = (picked: string, beside: DOMRect) => {
-    if (id !== null) show({ key, thread, by: authorOf(thread, id), start: picked || draftFor(text), picked: picked !== "", beside });
-  };
-  useEffect(() => {
-    const element = place.current;
-    if (id === null || !element) return;
-    openers.set(element, { id, isSaved, open });
-    return () => {
-      openers.delete(element);
-    };
-  });
   return (
-    <span ref={place} className="fy-save-anchor">
-      {id === null ? null : (
-        <MessageButton
-          label={isSaved ? "Saved decision" : "Save as decision"}
-          data-saved={isSaved ? "" : undefined}
-          aria-haspopup="dialog"
-          aria-expanded={isOpen}
-          onPointerDown={prepare}
-          onKeyDown={prepare}
-          onClick={(event) => {
-            const { picked, isOpen: wasOpen } = before.current;
-            if (wasOpen) show(null);
-            else open(picked, event.currentTarget.getBoundingClientRect());
-          }}
-        >
-          <Icon name={isSaved ? "done" : "decisions"} size={12} />
-        </MessageButton>
-      )}
+    <span ref={anchor} className="fy-save-anchor">
+      <MessageButton
+        label={isSaved ? "Saved decision" : "Save as decision"}
+        data-saved={isSaved ? "" : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onPointerDown={prepare}
+        onKeyDown={prepare}
+        onClick={(event) => {
+          const { picked, isOpen: wasOpen } = before.current;
+          if (wasOpen) show(null);
+          else open(picked, event.currentTarget.getBoundingClientRect());
+        }}
+      >
+        <Icon name={isSaved ? "done" : "decisions"} size={12} />
+      </MessageButton>
     </span>
   );
 }
@@ -311,7 +320,7 @@ export function SaveSelection({ slotProps }: { readonly slotProps: Record<string
     const beside = mark.current?.previousElementSibling;
     const opener = isFrame ? null : openerFor(selected());
     setBar(beside instanceof HTMLElement && opener ? beside : null);
-    setSaved(opener?.isSaved === true);
+    setSaved(opener?.isSaved() === true);
   });
   // T3 measured and placed the bar before it had this button.
   useLayoutEffect(() => {

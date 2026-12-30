@@ -7,6 +7,8 @@ import {
   useQuietThreadVisibleTurnItems,
   useThreadCheckpointSummaries,
   useThreadHistory,
+  useThreadOutline,
+  useThreadStatus,
 } from "~/state/entities";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -96,6 +98,17 @@ export function useToolCalls(thread: FoyerThreadRef): FoyerToolCalls {
     );
     return { calls: found, folded, more: hasMoreHistory };
   }, [rows, hasMoreHistory]);
+}
+
+/**
+ * Whether T3 has a thread from its server and nothing runs in it. One look at such a thread is enough.
+ * Watching a thread keeps a connection to it open, so a caller that only needs one look lets go after this.
+ */
+export function useSettled(thread: FoyerThreadRef): boolean {
+  const ref = refOf(thread);
+  const status = useThreadStatus(ref);
+  const runs = useThreadOutline(ref)?.projection.runs;
+  return status === "live" && runs !== undefined && runs.every((run) => run.completedAt !== null);
 }
 
 /** Asks T3 for the steps of a folded turn, for a part it left out, or without either for the page before the oldest loaded turn. */

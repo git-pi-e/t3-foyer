@@ -1,5 +1,6 @@
 import { useProjects as useUpstreamProjects } from "~/state/entities";
 
+import { lastOf } from "../core/once";
 import type { FoyerProject, FoyerProjectMember } from "./types";
 
 type Upstream = ReturnType<typeof useUpstreamProjects>[number];
@@ -13,10 +14,10 @@ function keyOf(project: Upstream): string {
     : refOf(project);
 }
 
-/** Projects grouped across machines by repository. Archived ones stay out. */
-export function useProjects(): ReadonlyArray<FoyerProject> {
+// T3 hands out the same list until a project changes, so everyone who asks in between gets the same groups.
+const grouped = lastOf((upstream: ReadonlyArray<Upstream>): ReadonlyArray<FoyerProject> => {
   const groups = new Map<string, FoyerProject>();
-  for (const project of useUpstreamProjects()) {
+  for (const project of upstream) {
     if (project.archivedAt != null) continue;
     const key = keyOf(project);
     const pinned = project.pinnedAt != null;
@@ -44,4 +45,9 @@ export function useProjects(): ReadonlyArray<FoyerProject> {
     );
   }
   return [...groups.values()];
+});
+
+/** Projects grouped across machines by repository. Archived ones stay out. */
+export function useProjects(): ReadonlyArray<FoyerProject> {
+  return grouped(useUpstreamProjects());
 }
