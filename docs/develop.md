@@ -21,6 +21,8 @@ src/features/fleet/board/  Fleet's own code, written by the importer below
 - **The settings stay reachable.** They live beside T3's layout, and move to another place in the window if a release takes that one away.
 - **A bad build is never published.** The build has to start in a headless browser. If it does not, the version you already have stays. This needs Chrome, Chromium or the headless browser that T3 Code downloads for its previews. Without one, `update` says that it skipped the test, and publishes.
 
+T3's fast type checker comes as a separate package for each kind of computer. If your npm registry does not have it yet, the check runs with plain TypeScript and takes about a minute more.
+
 A large T3 redesign can still switch parts off until someone updates the matching file in `src/host` or `src/slots`.
 
 ## Icons

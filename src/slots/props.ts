@@ -35,8 +35,12 @@ export interface ComposerBarProps {
   readonly multipleModelSelections: ReadonlyArray<unknown> | null;
   readonly selectedModelSelection: unknown;
   readonly onMultipleModelSelectionsChange: (next: never) => void;
-  readonly modelPickerOpen: boolean;
-  readonly onModelPickerOpenChange: (open: boolean) => void;
+  /** Whether the list of models is open. T3 keeps it in a store, so the bar does not draw again for it. */
+  readonly modelPickerOpen: {
+    readonly getState: () => boolean;
+    readonly setState: (open: boolean) => void;
+    readonly subscribe: (listener: () => void) => () => void;
+  };
   readonly workspaceCwd: string | null;
   readonly routeThreadRef: { readonly environmentId: string; readonly threadId: string };
 }
@@ -80,6 +84,13 @@ export interface QuestionProps {
   readonly questionIndex: number;
   readonly onToggleOption: (questionId: string, optionValue: string) => boolean;
   readonly onAdvance: () => void;
+}
+
+/** T3's copy button, which stands under each message. */
+export interface MessageProps {
+  readonly text: string;
+  /** Only given when it copies something else than the message. */
+  readonly label?: string | undefined;
 }
 
 export interface DocumentProps {

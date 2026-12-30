@@ -473,11 +473,6 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
   color: var(--fy-muted);
 }
 
-.fy-decisions button {
-  align-items: start;
-  padding-block: 0.5rem;
-}
-
 .fy-decisions .fy-icon {
   margin-top: 0.15rem;
   color: var(--fy-good);
@@ -495,9 +490,110 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
   -webkit-line-clamp: 4;
 }
 
+/* The thread of a saved decision can be gone, and then this is the only place to read all of it. */
+.fy-decisions [data-saved] .fy-row-text > strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.fy-lost {
+  padding-block: 0.6rem;
+}
+
+.fy-lost li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem;
+}
+
+.fy-lost .fy-row-text > strong {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.fy-lost li > select {
+  flex: none;
+  width: 11rem !important;
+}
+
 .fy-decisions small {
   color: var(--fy-muted);
   font-size: 0.75rem;
+}
+
+.fy-decisions li {
+  display: flex;
+  align-items: start;
+}
+
+/* Two classes, because each row is also one of a list of files, whose rules come later. */
+.fy-files.fy-decisions li > button:first-child {
+  flex: 1;
+  align-items: start;
+  min-width: 0;
+  padding-block: 0.5rem;
+}
+
+.fy-files.fy-decisions li > .fy-button {
+  justify-content: center;
+  width: auto;
+  min-height: 2rem;
+  margin-top: 0.35rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+}
+
+.fy-files.fy-decisions li > .fy-button-icon {
+  width: 2rem;
+  padding: 0;
+  color: var(--fy-muted);
+}
+
+.fy-files.fy-decisions li > .fy-button-solid {
+  color: var(--fy-safe-on-primary, var(--primary-foreground, white));
+}
+
+.fy-decisions li > .fy-button .fy-icon {
+  margin-top: 0;
+  color: inherit;
+}
+
+.fy-save-anchor {
+  display: inline-flex;
+}
+
+.fy-save-anchor:empty {
+  display: none;
+}
+
+.fy-save-anchor [data-saved] {
+  color: var(--primary, currentColor);
+}
+
+.fy-save {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.fy-save > h2 {
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+
+.fy-save textarea {
+  width: 100%;
+  max-height: 14rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--fy-line);
+  border-radius: 0.6rem;
+  background: var(--fy-soft);
+  color: inherit;
+  font-size: 0.875rem;
+  resize: none;
+  field-sizing: content;
 }
 
 .fy-guides > summary {
@@ -649,11 +745,16 @@ html[data-foyer-tone] :is(.fy-popover, .fy-activity, .fy-dialog) [data-severity]
   position: fixed;
   z-index: 200;
   /* The bottom corner belongs to the send button. */
-  top: 3.75rem;
-  right: 1rem;
+  inset: 3.75rem 1rem auto auto;
   display: grid;
   gap: 0.5rem;
   max-width: 24rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
   pointer-events: none;
 }
 

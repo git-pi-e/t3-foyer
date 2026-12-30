@@ -183,9 +183,16 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "headerDecisions",
         label: "Decisions",
-        detail: "What you decided in this project’s question cards, and what is still open there",
+        detail: "What you decided in this project, and what is still open there",
         slots: ["header"],
         needs: ["threads", "navigation"],
+      },
+      {
+        id: "saveDecisions",
+        label: "Save as decision",
+        detail: "A button under your messages and the last reply of each turn, which adds what was decided there. Needs Decisions",
+        slots: ["message", "header"],
+        needs: ["messageTools", "threads", "navigation"],
       },
       {
         id: "headerArtifacts",

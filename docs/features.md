@@ -28,7 +28,7 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 | --- | --- |
 | Focus mode | Hides the cards and controls until you want them back |
 | Wallpaper switcher | Your wallpapers, none, and add. You can drop an image on it |
-| Decisions | What you answered in this project's question cards, newest first, with a search and a link to each thread. Questions still open there come first |
+| Decisions | What you answered in this project's question cards and what you saved from a message, newest first, with a search and a link to each thread. Questions still open there come first |
 | Artifacts | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
 | Live activity | What the agent does to your files, [explained below](#live-activity) |
 | Loops | This project's scheduled tasks. On a page that belongs to no project, all of them |
@@ -44,6 +44,7 @@ The buttons shrink to icons when the thread's title needs the room. In a small w
 
 | Part | What it does |
 | --- | --- |
+| Save as decision | The signpost button under your messages and under the last reply of each turn. It takes the words you selected, or a short message as it is, and you can change them before you save. Each message holds one decision, and the same button changes or removes it |
 | Note on an answer | **Add a note** on a question card. The note goes along with the answer you pick |
 | Written questions | Lists threads that ended with a question or a next step in plain text in the Inbox and in Open Loops. The cross in the Inbox puts one aside |
 | Mark a place | Press ⌘⌥X, drag a box, and say what should change. The cut-out, its position and your note go into the message you are writing. It works on an enlarged picture too |
@@ -54,7 +55,9 @@ What to know about them:
 
 - The cache time comes from the agent. Claude reports it and the others do not, so for them the panel only shows tokens.
 - T3 counts subagents and compaction as one number, so the panel does as well.
-- Decisions come from question cards only. What you decide in a normal message is not among them, because telling it apart would be a guess.
+- Answers to question cards are in Decisions by themselves. A decision in a normal message needs the button, because telling it apart would be a guess.
+- Saved decisions stay on this device, also when their thread is gone. **Customize → Backup** exports and imports them, apart from the settings, and lists any whose project T3 no longer has.
+- They follow a repository to another machine, and a thread to another project. A thread in a window of its own has no button.
 - T3 keeps the answers inside each thread, so the first look at a large project takes a while. Foyer reads one thread at a time while the panel is open, and remembers the answers on this device.
 - Written questions come from the last paragraph of a reply. Offers of more help do not count.
 - The same file warning watches the open thread and up to 24 of its subagents. It leaves out changes it can only guess from a shell command.

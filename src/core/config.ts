@@ -25,6 +25,7 @@ export type FeatureId =
   | "t3Icons"
   | "focusMode"
   | "headerDecisions"
+  | "saveDecisions"
   | "headerArtifacts"
   | "headerActivity"
   | "headerLoops"
@@ -161,6 +162,7 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "t3Icons",
   "focusMode",
   "headerDecisions",
+  "saveDecisions",
   "headerArtifacts",
   "headerActivity",
   "headerLoops",

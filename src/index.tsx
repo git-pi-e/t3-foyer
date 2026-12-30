@@ -6,6 +6,7 @@ import { VisitGate } from "./features/fleet/visits";
 import { DocumentChanges } from "./features/review/Changes";
 import { rememberTarget } from "./features/review/Mark";
 import { patchAnswering, patchQuestions, QuestionNote } from "./features/review/Note";
+import { SaveDecision } from "./features/review/Save";
 import { HeaderControls } from "./features/header/Header";
 import { Hero } from "./features/home/Hero";
 import { SidebarBottom, SidebarTop } from "./features/sidebar/Sidebar";
@@ -31,5 +32,6 @@ export function start() {
   contribute("visits", { replace: VisitGate });
   contribute("questions", { patch: patchQuestions, after: QuestionNote });
   contribute("document", { before: DocumentChanges });
+  contribute("message", { after: SaveDecision });
   (globalThis as { __foyer?: unknown }).__foyer = { started: true, build: __FOYER_BUILD__ };
 }

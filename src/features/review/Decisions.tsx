@@ -1,5 +1,5 @@
-// The decisions of one project: what agents asked in question cards, and what the answer was.
-// T3 keeps them inside each thread, so the threads are read one at a time while the panel is open, and the answers are kept.
+// The decisions of one project: what agents asked in question cards with the answer, and what the person saved from a message.
+// T3 keeps the answers inside each thread, so the threads are read one at a time while the panel is open, and the answers are kept.
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
 import { useConfig } from "../../core/config";
@@ -9,10 +9,12 @@ import { plural, when } from "../../core/format";
 import { inbox } from "../../core/model";
 import { useLoadEarlier } from "../../host/activity";
 import { knowsDecisions, useAnswers } from "../../host/decisions";
+import { asDecision, homeOf } from "../../core/saved";
 import { useNavigation } from "../../host/navigation";
 import type { FoyerProject, FoyerThread, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
-import { Button, Empty, Icon, useNow } from "../../ui/kit";
+import { Button, Empty, Icon, IconButton, useNow } from "../../ui/kit";
+import { removeSaved, useSaved } from "./saved-store";
 
 const KEY = "foyer:decisions:v2";
 /** The newest threads of a project are read, and more are remembered, or reading one would push out another. */
@@ -161,13 +163,15 @@ export function ProjectDecisions({
   readonly current: FoyerThreadRef | null;
   readonly onOpen: () => void;
 }) {
-  const { threads } = useWorkspace();
+  const { threads, projects } = useWorkspace();
+  const { features } = useConfig();
   const navigation = useNavigation();
   const now = useNow();
   const known = useRecords();
   const open = useOpenQuestions(project);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(FIRST);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [openedAt] = useState(Date.now);
   // The thread on screen, once it did not load, and how often it was tried.
   const [stuck, setStuck] = useState({ key: "", tries: 0 });
@@ -194,10 +198,24 @@ export function ProjectDecisions({
     const timer = setTimeout(() => setStuck(({ tries }) => ({ key: "", tries: tries + 1 })), PAUSE);
     return () => clearTimeout(timer);
   }, [isStuck]);
-  const all = own.flatMap((thread) => (known.get(thread.key)?.decisions ?? []).map((decision) => ({ ...decision, thread })));
+  const saved = useSaved();
+  const all = [
+    ...own.flatMap(({ key, title, environmentId, id }) =>
+      (known.get(key)?.decisions ?? []).map((decision) => ({ ...decision, title, environmentId, id, isSaved: false })),
+    ),
+    // The thread may be archived or gone by now. The decision stays, with the title it had.
+    ...saved.flatMap((entry) => {
+      const { environmentId, threadId: id } = entry;
+      const thread = threads.find((candidate) => candidate.environmentId === environmentId && candidate.id === id);
+      const home = homeOf(entry, thread?.projectRef, projects.map((candidate) => candidate.project));
+      return home?.key === project.key
+        ? [{ ...asDecision(entry), title: thread?.title ?? entry.thread, environmentId, id, isSaved: true }]
+        : [];
+    }),
+  ];
   const found = listed(all, query);
   const total = new Set(all.map(({ key }) => key)).size;
-  const go = (thread: FoyerThread) => {
+  const go = (thread: FoyerThreadRef) => {
     onOpen();
     navigation.openThread(thread.environmentId, thread.id);
   };
@@ -234,7 +252,7 @@ export function ProjectDecisions({
           ))}
         </ul>
       ) : null}
-      {total > 6 ? (
+      {total > 6 || query !== "" ? (
         <input
           type="search"
           className="fy-panel-search"
@@ -245,19 +263,27 @@ export function ProjectDecisions({
         />
       ) : null}
       <ul className="fy-files fy-decisions">
-        {found.slice(0, shown).map(({ key, topic, question, answer, at, thread }) => (
-          <li key={key}>
-            <button type="button" title={`Open ${thread.title}`} onClick={() => go(thread)}>
-              <Icon name="check" size={15} />
+        {found.slice(0, shown).map(({ key, topic, question, answer, at, title, isSaved, environmentId, id }) => (
+          <li key={key} data-saved={isSaved ? "" : undefined}>
+            <button type="button" title={`Open ${title}`} onClick={() => go({ environmentId, id })}>
+              <Icon name={isSaved ? "decisions" : "check"} size={15} />
               <span className="fy-row-text">
                 <span>{question || topic}</span>
                 <strong>{answer}</strong>
                 <small>
                   {at > 0 ? `${when(at, now)} · ` : ""}
-                  {thread.title}
+                  {title}
                 </small>
               </span>
             </button>
+            {!isSaved ? null : removing === key ? (
+              // Nothing else has a copy, so the first click only asks. This one lies under the same pointer, and a double click is not an answer.
+              <Button autoFocus look="solid" onBlur={() => setRemoving(null)} onClick={({ detail }) => (detail > 1 ? undefined : removeSaved(key))}>
+                Remove
+              </Button>
+            ) : (
+              <IconButton label="Remove this decision" icon="close" onClick={() => setRemoving(key)} />
+            )}
           </li>
         ))}
       </ul>
@@ -271,7 +297,10 @@ export function ProjectDecisions({
           Reading {plural(reading, "thread")} of this project…
         </p>
       ) : total === 0 ? (
-        <Empty>No decisions in {project.title} yet. The answers you give in question cards show up here.</Empty>
+        <Empty>
+          No decisions in {project.title} yet. The answers you give in question cards show up here
+          {features.saveDecisions ? ", and what you save with the signpost button under a message" : ""}.
+        </Empty>
       ) : found.length === 0 ? (
         <Empty>No decision has these words in it.</Empty>
       ) : null}

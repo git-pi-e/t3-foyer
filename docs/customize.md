@@ -11,7 +11,7 @@ Open **Customize Foyer**, the sliders button at the bottom of the sidebar. It st
 | Projects | Categories, and which project belongs to which |
 | Notes | The folder that Library, Ask my brain and next steps read |
 | Data and prompts | Your own numbers, and the text behind Swarm, New brief and Draft a plan |
-| Backup | Export, import, reset |
+| Backup | Export, import, reset. Decisions you saved from messages have a file of their own |
 | Health | What fits this T3 version and what does not |
 
 The settings are saved on this device. To set the defaults for a new device, export them, save the file as `foyer.config.json` in this folder, and run `node bin/foyer.mjs update`. With auto-update on, commit the file as well, because the background job builds the last commit.

@@ -19,7 +19,8 @@ export type SlotId =
   | "composer"
   | "visits"
   | "questions"
-  | "document";
+  | "document"
+  | "message";
 
 type Props = Record<string, unknown>;
 

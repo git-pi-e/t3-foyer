@@ -178,6 +178,19 @@ export function Dialog({
   );
 }
 
+/** Where a panel of this width goes: under the button, or above it where there is more room, and never off the window. */
+export function placeBeside(rect: DOMRect, width: number, align: "start" | "end"): CSSProperties {
+  const wanted = align === "end" ? rect.right - width : rect.left;
+  const below = window.innerHeight - rect.bottom - 16;
+  const above = rect.top - 16;
+  const upward = below < 260 && above > below;
+  return {
+    left: Math.max(8, Math.min(wanted, window.innerWidth - width - 8)),
+    maxHeight: Math.max(160, upward ? above : below),
+    ...(upward ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
+  };
+}
+
 /**
  * A button with a panel under it. The panel is in the top layer, so nothing clips it.
  * The browser pairs the two through `popoverTarget`, so a second click closes the panel.
@@ -215,16 +228,7 @@ export function Popover({
   useLayoutEffect(() => {
     const rect = anchor.current?.getBoundingClientRect();
     if (!open || !panel.current || !rect) return;
-    const width = panel.current.offsetWidth;
-    const wanted = align === "end" ? rect.right - width : rect.left;
-    const below = window.innerHeight - rect.bottom - 16;
-    const above = rect.top - 16;
-    const upward = below < 260 && above > below;
-    setPlace({
-      left: Math.max(8, Math.min(wanted, window.innerWidth - width - 8)),
-      maxHeight: Math.max(160, upward ? above : below),
-      ...(upward ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
-    });
+    setPlace(placeBeside(rect, panel.current.offsetWidth, align));
   }, [open, align]);
   return (
     <span ref={anchor} className="fy-popover-anchor">
@@ -281,9 +285,18 @@ export function Toasts() {
     },
     () => toasts,
   );
+  const box = useRef<HTMLDivElement>(null);
+  const newest = shown.at(-1)?.id;
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    // An open dialog lies over everything but the layer it is in. What is opened last there is on top.
+    if (element.matches(":popover-open")) element.hidePopover();
+    if (newest !== undefined) element.showPopover();
+  }, [newest]);
   // In the body, because Fleet's quick view cuts everything in T3's own window down to the chat.
   return createPortal(
-    <div className="fy-toasts" role="status">
+    <div ref={box} popover="manual" className="fy-toasts" role="status">
       {shown.map(({ id, text }) => (
         <p key={id}>{text}</p>
       ))}

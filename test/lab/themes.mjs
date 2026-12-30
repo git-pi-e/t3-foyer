@@ -113,6 +113,7 @@ const DECISIONS = {
   answer: ".fy-decisions .fy-row-text > strong",
   source: ".fy-decisions small",
 };
+const SAVE = { "save title": ".fy-save h2", "save button": ".fy-save .fy-button" };
 const NOTE = { "note button": ".fy-note .fy-button" };
 const BOX = { "box button": ".fy-mark-note .fy-button" };
 // Icons and large text need less contrast than small text.
@@ -299,6 +300,13 @@ const openDecisions = async (page) => {
   await page.locator('.fy-header-pill[title="Decisions"]').click();
   await page.locator(".fy-decisions li").first().waitFor();
 };
+const openSave = async (page) => {
+  await openThread(page, "Packing list");
+  const button = page.locator("[data-message-id] button[aria-label='Save as decision']").last();
+  await button.hover();
+  await button.click();
+  await page.locator(".fy-save textarea").fill("Pack the tent first");
+};
 const openBox = async (page) => {
   await openThread(page, "Packing list");
   await page.keyboard.press("ControlOrMeta+Alt+KeyX");
@@ -396,6 +404,7 @@ for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.in
     await measured("cache and tokens", USAGE, openUsage);
     await measured("question note", NOTE, openNote);
     await measured("decisions", DECISIONS, openDecisions);
+    await measured("save decision", SAVE, openSave);
     await measured("box note", BOX, openBox);
   }
   if (part === "work") continue;

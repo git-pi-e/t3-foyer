@@ -9,6 +9,7 @@ import { PageOutlet } from "./features/pages/Pages";
 import { AskReader } from "./features/review/asks";
 import { useNextWaiting } from "./features/review/next";
 import { MarkHost, startMark } from "./features/review/Mark";
+import { SaveHost } from "./features/review/Save";
 import { SettingsDialog } from "./features/settings/Settings";
 import { keepCopies, loadWallpapers, useThemeBackground } from "./features/wallpaper/store";
 import { useActiveWallpaper, useTone, WallpaperHost } from "./features/wallpaper/Wallpaper";
@@ -136,6 +137,9 @@ function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
       </Boundary>
       <Boundary name="mark a place">
         <MarkHost />
+      </Boundary>
+      <Boundary name="save as decision">
+        <SaveHost />
       </Boundary>
       <Toasts />
     </>

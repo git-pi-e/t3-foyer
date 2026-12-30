@@ -16,12 +16,15 @@ import {
 } from "../../core/config";
 import { useMetrics, useWorkspace } from "../../core/data";
 import { FEATURE_GROUPS, whyOff } from "../../core/features";
+import { plural } from "../../core/format";
+import { homeOf, readSaved } from "../../core/saved";
 import { setUi, useUi } from "../../core/ui-state";
 import { useThemes } from "../../host/themes";
 import { Boundary, useFaults } from "../../kernel/slot";
 import { ICONS } from "../../ui/icons";
 import { Button, Dialog, Empty, Icon, IconButton, Segmented, Switch, toast } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
+import { addSaved, useSaved } from "../review/saved-store";
 import { AddWallpaper, chooseWallpaper, WallpaperThumb } from "../wallpaper/Switcher";
 import { removeWallpaper, useThemeBackground, useWallpapers } from "../wallpaper/store";
 
@@ -582,22 +585,74 @@ function DataTab() {
   );
 }
 
+/** Saved decisions whose project T3 does not list, such as a folder that was removed and added again. Nothing else shows them. */
+function LostDecisions() {
+  const { projects, threads } = useWorkspace();
+  const all = projects.map(({ project }) => project);
+  const lost = useSaved().filter((entry) => {
+    const thread = threads.find(({ environmentId, id }) => environmentId === entry.environmentId && id === entry.threadId);
+    return homeOf(entry, thread?.projectRef, all) === null;
+  });
+  // While T3 is still loading its projects, every decision would look lost.
+  if (lost.length === 0 || all.length === 0) return null;
+  return (
+    <details className="fy-guides fy-lost">
+      <summary>
+        Without a project in T3 <small>{lost.length}</small>
+      </summary>
+      <ul>
+        {lost.map((entry) => (
+          <li key={entry.key}>
+            <span className="fy-row-text">
+              <strong>{entry.text}</strong>
+              <span>
+                {entry.projectTitle ?? "Unknown project"} · {entry.thread}
+              </span>
+            </span>
+            <select
+              aria-label="Move to a project"
+              value=""
+              onChange={(event) => {
+                const home = all.find(({ key }) => key === event.currentTarget.value);
+                if (home) addSaved([{ ...entry, projectRef: home.members[0]!.ref, project: home.key, projectTitle: home.title }]);
+              }}
+            >
+              <option value="">Move to…</option>
+              {all.map(({ key, title }) => (
+                <option key={key} value={key}>
+                  {title}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Whether a file holds Foyer's settings. Anything else would read as "all defaults" and wipe what is here. */
+const holdsSettings = (value: unknown) =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && ["features", "home", "nav", "wallpaper", "glass"].some((part) => part in value);
+
 function BackupTab() {
   const config = useConfig();
   const input = useRef<HTMLInputElement>(null);
+  const decisions = useRef<HTMLInputElement>(null);
+  const saved = useSaved();
   const [confirming, setConfirming] = useState(false);
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }));
+  const download = (value: unknown, name: string) => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "foyer.config.json";
+    link.download = name;
     link.click();
     URL.revokeObjectURL(url);
   };
   return (
     <>
-      <Row label="Save settings to a file" detail="Everything except your own wallpaper images">
-        <Button icon="download" onClick={download}>
+      <Row label="Save settings to a file" detail="Everything except your own wallpaper images and saved decisions">
+        <Button icon="download" onClick={() => download(config, "foyer.config.json")}>
           Export
         </Button>
       </Row>
@@ -615,7 +670,12 @@ function BackupTab() {
             event.currentTarget.value = "";
             void file?.text().then((source) => {
               try {
-                saveConfig(normalizeConfig(JSON.parse(source), defaultConfig()));
+                const value: unknown = JSON.parse(source);
+                if (!holdsSettings(value)) {
+                  toast("That file has no Foyer settings in it, so nothing changed.");
+                  return;
+                }
+                saveConfig(normalizeConfig(value, defaultConfig()));
                 toast("Settings loaded.");
               } catch {
                 toast("That file is not valid JSON, so nothing changed.");
@@ -624,7 +684,38 @@ function BackupTab() {
           }}
         />
       </Row>
-      <Row label="Reset" detail="Goes back to the defaults. Your images stay">
+      <Row
+        label="Decisions you saved from messages"
+        detail={`${saved.length} on this device. Export keeps a copy, and Import adds to what is here`}
+      >
+        <span className="fy-actions">
+          <Button icon="download" disabled={saved.length === 0} onClick={() => download(saved, "foyer.decisions.json")}>
+            Export
+          </Button>
+          <Button icon="upload" onClick={() => decisions.current?.click()}>
+            Import
+          </Button>
+        </span>
+        <input
+          ref={decisions}
+          type="file"
+          accept="application/json"
+          hidden
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            void file?.text().then((source) => {
+              const found = readSaved(source)?.entries ?? [];
+              if (found.length === 0) toast("That file has no saved decisions in it, so nothing changed.");
+              else if (addSaved(found)) toast(`Read ${plural(found.length, "decision")}.`);
+            });
+          }}
+        />
+      </Row>
+      <Boundary name="decisions without a project">
+        <LostDecisions />
+      </Boundary>
+      <Row label="Reset" detail="Goes back to the defaults. Your images and decisions stay">
         {confirming ? (
           <span className="fy-actions">
             <Button

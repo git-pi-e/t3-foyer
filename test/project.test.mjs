@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { answerText, decisionsFrom, listed, merged, needsOlder } from "../src/core/decisions.ts";
 import { guidesIn, leftOut } from "../src/core/guides.ts";
 import { nextWaiting } from "../src/core/model.ts";
+import { asDecision, draftFor, homeOf, movedAlong, readSaved, withSaved } from "../src/core/saved.ts";
 
 const decision = (key, at, answer = "Yes") => ({ key, topic: "", question: `Question ${key}`, answer, asked: at - 1, at });
 
@@ -51,6 +52,52 @@ test("decisions are listed once, newest first, and found by any of their words",
   assert.deepEqual(keys(""), ["b", "a"]);
   assert.deepEqual(keys("PAPER question"), ["a"]);
   assert.deepEqual(keys("cotton"), []);
+});
+
+test("a saved decision starts from a message only when that is short", () => {
+  assert.equal(draftFor(" Use oak. "), "Use oak.");
+  assert.equal(draftFor("Use oak. ".repeat(100)), "");
+});
+
+test("a saved decision follows its thread and its repository, and is lost with neither", () => {
+  const entry = { projectRef: "e:old", project: "repo:github.com/a/b" };
+  const projects = [
+    { key: "repo:github.com/a/b", members: [{ ref: "e:new" }, { ref: "f:b" }] },
+    { key: "e:notes", members: [{ ref: "e:notes" }] },
+  ];
+  const home = (saved, current) => homeOf(saved, current, projects)?.key ?? null;
+  // Removed and added again, or on another machine.
+  assert.equal(home(entry), "repo:github.com/a/b");
+  // The thread was moved, and the decision goes along.
+  assert.equal(home(entry, "e:notes"), "e:notes");
+  assert.equal(home({ projectRef: "e:notes", project: "e:notes" }), "e:notes");
+  // A plain folder has no name that lasts.
+  assert.equal(home({ projectRef: "e:gone", project: "e:gone" }), null);
+  assert.equal(home({ projectRef: "e:gone" }), null);
+});
+
+test("a saved decision takes over the new project of its thread, before the thread is gone", () => {
+  const entry = { key: "a", environmentId: "e", threadId: "t", projectRef: "e:old", project: "e:old", projectTitle: "Old", at: 5 };
+  const projects = [{ key: "e:new", title: "New", members: [{ ref: "e:new" }] }];
+  const thread = (projectRef) => [{ environmentId: "e", id: "t", projectRef }];
+  assert.deepEqual(movedAlong([entry], thread("e:new"), projects), [{ ...entry, projectRef: "e:new", project: "e:new", projectTitle: "New" }]);
+  assert.deepEqual(movedAlong([entry], thread("e:old"), projects), []);
+  // Not while T3 has not loaded the project, and not without the thread.
+  assert.deepEqual(movedAlong([entry], thread("e:other"), projects), []);
+  assert.deepEqual(movedAlong([entry], [], projects), []);
+});
+
+test("saved decisions are never dropped by a second save, an import or a damaged entry", () => {
+  const entry = (key, at, text = "Oak") => ({ key, projectRef: "e:p", environmentId: "e", threadId: "t", thread: "Frames", text, by: "you", at });
+  const known = [entry("a", 1), entry("b", 2)];
+  assert.deepEqual(withSaved(known, [entry("b", 5, "Pine"), entry("c", 3)]).map(({ key, text }) => key + text), ["aOak", "bPine", "cOak"]);
+  // An old backup must not undo a newer change.
+  assert.deepEqual(withSaved(known, [entry("b", 1, "Old")]).map(({ text }) => text), ["Oak", "Oak"]);
+  // What this version does not know is kept apart, so that it can be written back.
+  assert.deepEqual(readSaved(JSON.stringify([entry("a", 1), null, { key: "b" }, 7])), { entries: [entry("a", 1)], others: [null, { key: "b" }, 7] });
+  assert.equal(readSaved('{"version":1}'), null);
+  assert.equal(readSaved("{"), null);
+  assert.deepEqual([asDecision(known[0]).answer, asDecision(known[0]).question], ["Oak", "Saved from your message"]);
 });
 
 test("guides are found in every folder of a project, and not in installed packages", () => {

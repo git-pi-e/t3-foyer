@@ -136,6 +136,13 @@ async function runCase(name, faults, index) {
       await page.locator("[data-thread-item]").first().click();
       await page.waitForTimeout(900);
     }
+    const save = page.locator("[data-message-id] button[aria-label='Save as decision']");
+    // Only a finished reply has T3's copy button, and with it Foyer's.
+    const copies = page.locator("[data-message-id] button[aria-label='Copy message']");
+    if ((await copies.count()) > 0 && (await save.count()) === 0) {
+      assert.ok(["message", "messageTools"].some((id) => id in faults) || !rooted, "save button went away, and it does not use what is missing");
+      lost.push("save button");
+    }
     const activity = page.locator(".fy-header-pill[title=Activity]");
     if ((await activity.count()) > 0) {
       await activity.click();

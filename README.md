@@ -6,53 +6,86 @@ A front page, sidebar, project panels, themes and a canvas of all your threads f
 
 ## Install it
 
-Pick one. Both take about 4 minutes the first time, and 3 of those are a download.
+Pick a column. Both take about 4 minutes the first time, and 3 of those are a download.
 
-### Your agent does it
+You need a Mac with the T3 Code app, plus Git, pnpm and Node 26. You also need access to this repository, with an SSH key on your GitHub account. With Google Chrome, each build is started once before it replaces the last one.
 
-Paste this into any T3 Code thread:
+<table>
+<tr>
+<th width="50%">You do it</th>
+<th width="50%">Your agent does it</th>
+</tr>
+<tr>
+<td valign="top">
 
-```text
-Install Foyer for me: git@github.com:git-pi-e/t3.pi-frontend.git
+**1. Get it**
 
-Follow "For agents" in its README. Tell me in a few lines what it does
-before you run anything. When it is done, give me the path it printed
-and the clicks that are left.
+```sh
+git clone \
+  git@github.com:git-pi-e/t3.pi-frontend.git
+cd t3.pi-frontend
 ```
 
-### You do it
+</td>
+<td valign="top">
 
-You need:
+**1. Paste this into any T3 Code thread**
 
-- a Mac with the T3 Code app
-- Git, pnpm and Node 26
-- access to this repository, with an SSH key on your GitHub account
-- Google Chrome, if you want each build started once before it replaces the last one
+```text
+Install Foyer for me:
+git@github.com:git-pi-e/t3.pi-frontend.git
 
-1. Get it and build it:
+Follow "For agents" in its README. Tell me
+in a few lines what it does before you run
+anything. When it is done, give me the path
+it printed and the clicks that are left.
+```
 
-   ```sh
-   git clone git@github.com:git-pi-e/t3.pi-frontend.git
-   cd t3.pi-frontend
-   node bin/foyer.mjs update
-   node bin/foyer.mjs themes install
-   ```
+</td>
+</tr>
+<tr>
+<td valign="top">
 
-2. In T3 Code, send or save any unsent text. Then choose **View → Use Custom Frontend…**
-3. Paste `~/.t3/frontends/t3-foyer` and choose **Trust and Use**.
-4. Open **Customize Foyer → Look** and pick a look.
+**2. Build it and add the themes**
+
+```sh
+node bin/foyer.mjs update
+node bin/foyer.mjs themes install
+```
+
+</td>
+<td valign="top">
+
+**2. Read its summary and say go**
+
+It builds Foyer, adds the themes, and gives you the path for step 4.
+
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+**The rest is yours either way.** An agent cannot click these for you.
+
+3. Send or save any unsent text in T3 Code. Then choose **View → Use Custom Frontend…**
+4. Paste `~/.t3/frontends/t3-foyer` and choose **Trust and Use**.
+5. Open **Customize Foyer → Look** and pick a look.
+
+</td>
+</tr>
+</table>
 
 **Read the code before you trust it.** A custom frontend runs with the desktop app's permissions: it can read your conversations and run commands.
 
 ## Every other job, both ways
 
-| Job | Say to your agent | Do it yourself |
+| Job | You do it | Your agent does it when you say |
 | --- | --- | --- |
-| Go back to plain T3 Code | (only you can) | **View → Restore Bundled Frontend** |
-| Match a T3 Code update, 1 to 2 minutes | "Update Foyer" | `node bin/foyer.mjs update` |
-| Let macOS do that | "Turn on Foyer's auto-update" | `node bin/foyer.mjs auto-update on` |
-| Undo a build | "Roll Foyer back" | `node bin/foyer.mjs rollback` |
-| Switch a part on or off | (only you can) | **Customize Foyer → Features** |
+| Match a T3 Code update, 1 to 2 minutes | `node bin/foyer.mjs update` | "Update Foyer" |
+| Let macOS do that | `node bin/foyer.mjs auto-update on` | "Turn on Foyer's auto-update" |
+| Undo a build | `node bin/foyer.mjs rollback` | "Roll Foyer back" |
+| Go back to plain T3 Code | **View → Restore Bundled Frontend** | Only you can |
+| Switch a part on or off | **Customize Foyer → Features** | Only you can |
 
 Your threads and T3 settings stay as they are in all of these.
 
@@ -67,7 +100,7 @@ Run everything from the root of this repository.
 | 1. Look | `node bin/foyer.mjs status` | It names the installed T3 Code version |
 | 2. Build and publish | `node bin/foyer.mjs update` | It ends with `Published to` and a path |
 | 3. Add the themes | `node bin/foyer.mjs themes install` | It lists four themes |
-| 4. Hand over | Give the person the path, and steps 2 to 4 of [You do it](#you-do-it) | They see the new sidebar |
+| 4. Hand over | Give the person the path, and steps 3 to 5 of [Install it](#install-it) | They see the new sidebar |
 
 Rules:
 

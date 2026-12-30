@@ -1,0 +1,264 @@
+// The button under a message that saves a decision made there. Question cards are recorded without it.
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+
+import { useConfig } from "../../core/config";
+import { useWorkspace } from "../../core/data";
+import { draftFor, LONGEST_SAVED, movedAlong, type MessageAuthor, type SavedDecision } from "../../core/saved";
+import { authorOf, MessageButton, shownText, useMessageThread, useThreadPlace } from "../../host/messageTools";
+import type { FoyerThreadRef } from "../../host/types";
+import { Boundary } from "../../kernel/slot";
+import type { MessageProps } from "../../slots/props";
+import { Button, Empty, Icon, placeBeside, toast } from "../../ui/kit";
+import { addSaved, removeSaved, useSaved } from "./saved-store";
+
+interface Target {
+  readonly key: string;
+  readonly thread: FoyerThreadRef;
+  readonly by: MessageAuthor;
+  /** What the box starts with, and whether the person selected it. */
+  readonly start: string;
+  readonly picked: boolean;
+  readonly beside: DOMRect;
+}
+
+// One box for the whole window. T3 takes a message off the page when it scrolls away.
+// A box inside it would go too, and the rest of the typing would land in the composer.
+let target: Target | null = null;
+const listeners = new Set<() => void>();
+
+function show(next: Target | null) {
+  target = next;
+  for (const listener of listeners) listener();
+}
+
+const useTarget = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    () => target,
+  );
+
+/** Typed and not saved yet. A click elsewhere closes the box and must not cost the text. */
+const drafts = new Map<string, string>();
+
+function SaveForm({ target: { key, thread, by, start, picked }, close }: { readonly target: Target; readonly close: () => void }) {
+  const place = useThreadPlace(thread);
+  const { projects } = useWorkspace();
+  const known = useSaved().find((entry) => entry.key === key);
+  const [text, setText] = useState(() => (picked && !known ? start : (drafts.get(key) ?? known?.text ?? start)));
+  if (!place) return <Empty>T3 does not know this thread any more, so there is no project to save this in.</Empty>;
+  const type = (next: string) => {
+    // An empty box is no draft, or it would hide what the next selection brings.
+    if (next.trim() === "") drafts.delete(key);
+    else drafts.set(key, next);
+    setText(next);
+  };
+  const done = (worked: boolean, said: string) => {
+    if (!worked) return;
+    drafts.delete(key);
+    toast(said);
+    close();
+  };
+  const ready = text.trim() !== "" && text.trim() !== known?.text;
+  const save = () => {
+    if (!ready) return;
+    const project = projects.find((entry) => entry.project.members.some(({ ref }) => ref === place.projectRef))?.project;
+    const entry: SavedDecision = {
+      key,
+      projectRef: place.projectRef,
+      project: project?.key,
+      projectTitle: project?.title,
+      environmentId: thread.environmentId,
+      threadId: thread.id,
+      thread: place.title,
+      text: text.trim(),
+      by,
+      // An imported entry can come from a clock that is ahead, and this one still has to win.
+      at: Math.max(Date.now(), (known?.at ?? 0) + 1),
+    };
+    done(addSaved([entry]), "Saved. Decisions in the header lists it.");
+  };
+  return (
+    <form
+      className="fy-save"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <h2>{known ? "Saved decision" : "Save as decision"}</h2>
+      <textarea
+        autoFocus
+        rows={3}
+        aria-label="What was decided?"
+        placeholder="What was decided?"
+        maxLength={LONGEST_SAVED}
+        value={text}
+        onChange={(event) => type(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          // Enter also ends the choice of a word in Japanese, Chinese and others.
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          save();
+        }}
+      />
+      {text === "" && !known ? (
+        <p className="fy-faint">Select words in the message before you open this, and they show up here.</p>
+      ) : text.length >= LONGEST_SAVED ? (
+        <p className="fy-faint">Only the first {LONGEST_SAVED.toLocaleString()} characters fit.</p>
+      ) : null}
+      <div className="fy-actions">
+        <Button type="submit" look="solid" disabled={!ready}>
+          Save
+        </Button>
+        {known ? (
+          <Button look="quiet" onClick={() => done(removeSaved(key), "Removed from the decisions.")}>
+            Remove
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/** Keeps saved decisions with their threads when those move to another project. */
+function FollowMoves() {
+  const { threads, projects } = useWorkspace();
+  const moved = movedAlong(useSaved(), threads, projects.map(({ project }) => project));
+  const failed = useRef(false);
+  useEffect(() => {
+    // A device without room would get the same message again and again.
+    if (moved.length > 0 && !failed.current) failed.current = !addSaved(moved);
+  });
+  return null;
+}
+
+/** Draws the box. Foyer's root holds it, so it outlives the message it belongs to. */
+export function SaveHost() {
+  const current = useTarget();
+  const hasSaved = useSaved().length > 0;
+  const panel = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  useEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    // The browser reports a closing late. By then the box can be open again, for another message.
+    const onToggle = () => {
+      if (!element.matches(":popover-open")) show(null);
+    };
+    element.addEventListener("toggle", onToggle);
+    return () => element.removeEventListener("toggle", onToggle);
+  }, []);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    if (!current) {
+      // From the keyboard, the button can take the focus back and be pressed again while the box is open.
+      if (element.matches(":popover-open")) element.hidePopover();
+      setPlace(null);
+      return;
+    }
+    if (!element.matches(":popover-open")) element.showPopover();
+    // T3 puts agents' messages on the left and the others on the right.
+    setPlace(placeBeside(current.beside, element.offsetWidth, current.by === "agent" ? "start" : "end"));
+    element.querySelector("textarea")?.focus();
+  }, [current]);
+  const box = (
+    <div
+      ref={panel}
+      popover="auto"
+      data-slot="popover-popup"
+      className="fy-popover fy-panel"
+      // Clear until it has a place. Hiding it outright would block focus inside it.
+      style={place ?? { opacity: 0 }}
+    >
+      {current ? (
+        <Boundary key={current.key} name="save as decision" fallback={<Empty>This part stopped working. Customize, Health says why.</Empty>}>
+          <SaveForm target={current} close={() => panel.current?.hidePopover()} />
+        </Boundary>
+      ) : null}
+    </div>
+  );
+  return (
+    <>
+      {hasSaved ? (
+        <Boundary name="saved decisions of moved threads">
+          <FollowMoves />
+        </Boundary>
+      ) : null}
+      {createPortal(box, document.body)}
+    </>
+  );
+}
+
+const rowOf = (node: Node | null | undefined) =>
+  (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>("[data-message-id]") ?? null;
+
+/** What is selected inside one message. T3 can draw its buttons in a row of their own, so the id decides and not the row. */
+function selectionIn(id: string): string {
+  const selection = window.getSelection();
+  const isHere = [selection?.anchorNode, selection?.focusNode].every((node) => rowOf(node)?.dataset.messageId === id);
+  return isHere ? String(selection).trim().slice(0, LONGEST_SAVED) : "";
+}
+
+function SaveControl({ thread, text }: { readonly thread: FoyerThreadRef; readonly text: string }) {
+  const all = useSaved();
+  const place = useRef<HTMLSpanElement>(null);
+  const [id, setId] = useState<string | null>(null);
+  // T3 gives its button only the text. The row around it names the message.
+  // A thread in a window of its own has another document, where this box cannot open.
+  useLayoutEffect(() => {
+    setId(place.current?.ownerDocument === document ? (rowOf(place.current)?.dataset.messageId ?? null) : null);
+  });
+  const key = `${thread.environmentId}:${thread.id}:${id}`;
+  const isOpen = useTarget()?.key === key;
+  const isSaved = all.some((entry) => entry.key === key);
+  // Read before the click, because that can take the selection away and closes a box that is open.
+  const before = useRef({ picked: "", isOpen: false });
+  const prepare = () => {
+    before.current = { picked: id === null ? "" : selectionIn(id), isOpen };
+  };
+  return (
+    <span ref={place} className="fy-save-anchor">
+      {id === null ? null : (
+        <MessageButton
+          label={isSaved ? "Saved decision" : "Save as decision"}
+          data-saved={isSaved ? "" : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          onPointerDown={prepare}
+          onKeyDown={prepare}
+          onClick={(event) => {
+            const { picked, isOpen: wasOpen } = before.current;
+            if (wasOpen) return show(null);
+            const beside = event.currentTarget.getBoundingClientRect();
+            show({ key, thread, by: authorOf(thread, id), start: picked || draftFor(text), picked: picked !== "", beside });
+          }}
+        >
+          <Icon name={isSaved ? "done" : "decisions"} size={12} />
+        </MessageButton>
+      )}
+    </span>
+  );
+}
+
+function WithThread({ text }: { readonly text: string }) {
+  const thread = useMessageThread();
+  const shown = shownText(text);
+  // A message can be nothing but pictures and files.
+  return thread && shown !== "" ? <SaveControl thread={thread} text={shown} /> : null;
+}
+
+/** Beside T3's copy button, under your messages and under replies. */
+export function SaveDecision({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
+  const { features } = useConfig();
+  const { text, label } = slotProps as unknown as MessageProps;
+  // A label means a copy button for something else, such as the link of a prompt.
+  if (!features.saveDecisions || !features.headerDecisions || label !== undefined) return null;
+  return <WithThread text={text} />;
+}

@@ -52,11 +52,12 @@ export function ComposerModes({ slotProps }: { readonly slotProps: Props }) {
   // From the click on Compare until the list of models closes.
   const [choosing, setChoosing] = useState(false);
   const comparing = choosing || picked > 0;
-  useAddingClicks(features.composerModes && comparing && props.modelPickerOpen);
+  const listOpen = useSyncExternalStore(props.modelPickerOpen.subscribe, props.modelPickerOpen.getState);
+  useAddingClicks(features.composerModes && comparing && listOpen);
   const wasOpen = useRef(false);
   useEffect(() => {
-    const closed = wasOpen.current && !props.modelPickerOpen;
-    wasOpen.current = props.modelPickerOpen;
+    const closed = wasOpen.current && !listOpen;
+    wasOpen.current = listOpen;
     if (!closed || !choosing) return;
     setChoosing(false);
     if (picked > 1) return;
@@ -84,7 +85,7 @@ export function ComposerModes({ slotProps }: { readonly slotProps: Props }) {
         toast("Click every model you want to compare. Click one again to leave it out.");
       }
       setChoosing(true);
-      props.onModelPickerOpenChange(true);
+      props.modelPickerOpen.setState(true);
     } else if (comparing) {
       setChoosing(false);
       selectModels(null);

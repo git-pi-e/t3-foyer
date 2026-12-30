@@ -187,16 +187,16 @@ function typecheck() {
       include: ["src/__foyer", "src/vite-env.d.ts"],
     }),
   );
-  // The fast compiler comes first. The other one is the fallback if a release drops it.
+  // The fast compiler comes first. The next one is the fallback if a release drops it.
+  // Both need a program for this kind of computer, which a package mirror can be days late with. Plain TypeScript needs none.
+  const packages = Path.join(upstream, "node_modules/.pnpm");
+  const plain = FS.globSync("typescript@*/node_modules/typescript/bin/tsc", { cwd: packages }).sort().at(-1);
+  const fast = Path.join(upstream, "node_modules/.bin/effect-tsgo");
+  const compilers = [[fast, "tsrs"], [fast, "tsc"], ...(plain ? [[process.execPath, Path.join(packages, plain)]] : [])];
   let output = "";
-  for (const compiler of ["tsrs", "tsc"]) {
-    const result = run(Path.join(upstream, "node_modules/.bin/effect-tsgo"), [
-      compiler,
-      "--pretty",
-      "false",
-      "-p",
-      project,
-    ]);
+  for (const [command, ...first] of compilers) {
+    if (command === process.execPath) say("  T3's fast type checker did not start, so plain TypeScript does it. That takes about a minute more.");
+    const result = run(command, [...first, "--pretty", "false", "-p", project]);
     output = result.out;
     if (result.code === 0 || /error TS\d+/.test(output)) {
       return [...output.matchAll(/^(.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$/gm)].map(

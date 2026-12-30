@@ -507,6 +507,124 @@ await check("decisions are what was answered in this project, and nothing of ano
   assert.equal(await panel.count(), 0);
 });
 
+await check("a decision can be saved from a message, and stays until it is removed", {}, async (page) => {
+  startThread("gallery-guide", "Frame the prints", "Look at the frames");
+  await openThread(page, "Frame the prints");
+  // T3 folds a message from the command line as an agent's, so this one is typed.
+  await send(page, "We frame every print in oak.");
+  await page.keyboard.press("Enter");
+  await waitForPrompt((prompt) => prompt.includes("every print in oak"));
+  await page.waitForTimeout(2_500);
+  const panel = page.locator(".fy-popover:popover-open");
+  const mine = page.locator('[data-message-role="user"]').last();
+  const reply = page.locator('[data-message-id]:not([data-message-role="user"])', { has: page.getByRole("button", { name: "Copy message" }) }).last();
+  await reply.waitFor({ state: "attached", timeout: 20_000 });
+
+  // A short message of your own is taken as it is.
+  await mine.hover();
+  await mine.getByRole("button", { name: "Save as decision" }).click();
+  const text = panel.getByLabel("What was decided?");
+  assert.equal(await text.inputValue(), "We frame every print in oak.");
+  await shoot(page, "save-decision");
+  await text.press("Enter");
+  await panel.waitFor({ state: "detached" }).catch(() => {});
+  assert.equal(await panel.count(), 0);
+  const again = mine.getByRole("button", { name: "Saved decision" });
+  await again.waitFor({ state: "attached" });
+  // A second press closes it, by mouse and by keyboard, and leaves nothing open that would take the next Escape.
+  await again.click();
+  await text.waitFor();
+  await again.click();
+  await text.waitFor({ state: "detached" });
+  await again.press("Enter");
+  await text.waitFor();
+  await again.focus();
+  await page.keyboard.press("Enter");
+  await text.waitFor({ state: "detached" });
+  assert.equal(await panel.count(), 0);
+
+  // From a reply, the selected words count. Typing survives a click elsewhere.
+  await reply.evaluate((row) => {
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.textContent.includes("checked the project")) node = walker.nextNode();
+    const range = document.createRange();
+    const from = node.textContent.indexOf("checked the project");
+    range.setStart(node, from);
+    range.setEnd(node, from + "checked the project".length);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  });
+  await reply.hover();
+  await reply.getByRole("button", { name: "Save as decision" }).click();
+  assert.equal(await text.inputValue(), "checked the project");
+  await text.fill("The project is checked before each print");
+  await page.mouse.click(700, 700);
+  await reply.hover();
+  await reply.getByRole("button", { name: "Save as decision" }).click();
+  assert.equal(await text.inputValue(), "The project is checked before each print");
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+
+  // Both are in the panel, also after a reload and in no other project.
+  await page.reload();
+  await page.waitForTimeout(1_500);
+  await page.locator('.fy-header-pill[title="Decisions"]').click();
+  const rows = panel.locator(".fy-decisions li");
+  const oak = rows.filter({ hasText: "oak" });
+  await oak.filter({ hasText: "Saved from your message" }).waitFor();
+  await rows.filter({ hasText: "checked before each print" }).filter({ hasText: "Saved from an agent’s message" }).waitFor();
+  await page.waitForTimeout(800);
+  await shoot(page, "saved-decisions");
+  const wide = await oak.evaluate((row) => row.firstElementChild.clientWidth / row.clientWidth);
+  assert.ok(wide > 0.8, `The text only gets ${Math.round(wide * 100)}% of its row`);
+  await oak.getByRole("button", { name: "Remove this decision" }).dblclick();
+  await page.waitForTimeout(200);
+  assert.equal(await oak.count(), 1, "A double click must not remove it");
+  await shoot(page, "remove-decision");
+  await oak.getByRole("button", { name: "Remove", exact: true }).click();
+  await oak.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await openThread(page, "Packing list");
+  await page.locator('.fy-header-pill[title="Decisions"]').click();
+  await page.waitForTimeout(500);
+  assert.equal(await rows.filter({ hasText: "each print" }).count(), 0);
+  await page.keyboard.press("Escape");
+
+  // Its own backup, apart from the settings.
+  await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+  await page.getByRole("tab", { name: "Backup" }).click();
+  const row = page.locator(".fy-setting, .fy-settings-panel > *", { hasText: "Decisions you saved from messages" }).first();
+  const [file] = await Promise.all([page.waitForEvent("download"), row.getByRole("button", { name: "Export" }).click()]);
+  const kept = JSON.parse(FS.readFileSync(await file.path(), "utf8"));
+  assert.deepEqual(kept.map(({ text: words, by }) => [words, by]), [["The project is checked before each print", "agent"]]);
+  // The wrong one of the two imports must not reset the settings.
+  await page.getByRole("tabpanel").locator('input[type="file"]').first().setInputFiles({ name: "d.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(kept)) });
+  await page.locator(".fy-toasts", { hasText: "no Foyer settings in it" }).waitFor();
+  const layer = await page.locator(".fy-toasts").evaluate((node) => node.matches(":popover-open"));
+  assert.ok(layer, "The message lies behind the dialog");
+  // A decision whose project is gone is still listed here, and can go to another one.
+  await page.evaluate(() => {
+    const [entry] = JSON.parse(localStorage.getItem("foyer:decisions:saved:v1"));
+    const lost = { ...entry, key: "x:y:z", projectRef: "x:gone", project: "x:gone", projectTitle: "Old shop", environmentId: "x", threadId: "y", text: "Close on Mondays" };
+    localStorage.setItem("foyer:decisions:saved:v1", JSON.stringify([entry, lost, { from: "a later version" }]));
+    dispatchEvent(new StorageEvent("storage", { key: "foyer:decisions:saved:v1" }));
+  });
+  const lost = page.locator(".fy-lost");
+  await lost.locator("summary").click();
+  await lost.getByText("Close on Mondays").waitFor();
+  await shoot(page, "lost-decision");
+  await lost.locator("select").selectOption({ label: "Paper Shop" });
+  await lost.waitFor({ state: "detached" });
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("foyer:decisions:saved:v1")).map(({ projectTitle, from }) => projectTitle ?? from)), ["Gallery Guide", "Paper Shop", "a later version"]);
+  await page.evaluate(() => localStorage.removeItem("foyer:decisions:saved:v1"));
+  await page.reload();
+  await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+  await page.getByRole("tab", { name: "Backup" }).click();
+  await row.locator('input[type="file"]').setInputFiles({ name: "d.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(kept)) });
+  await page.locator(".fy-toasts", { hasText: "Read 1 decision" }).waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("foyer:decisions:saved:v1")).length), 1);
+});
+
 await check("context finds the guides in every folder of the project", {}, async (page) => {
   const root = `${labFolder}/paper-shop`;
   const files = ["web/README.md", "web/AGENTS.md", "api/docs/README.md", "api/CLAUDE.md", "GEMINI.md", "web/node_modules/left-pad/README.md", "web/src/readme-parser.ts"];

@@ -1,6 +1,6 @@
 // Foyer's own view of T3's data.
 // Features use these types and never see an upstream one.
-import type { ComponentType } from "react";
+import type { ButtonHTMLAttributes, ComponentType } from "react";
 
 import type { ToolCall } from "../core/activity";
 import type { Decision } from "../core/decisions";
@@ -136,6 +136,11 @@ export interface FoyerThreadRef {
   readonly id: string;
 }
 
+export interface FoyerThreadPlace {
+  readonly projectRef: string;
+  readonly title: string;
+}
+
 export interface FoyerToolCalls {
   readonly calls: ReadonlyArray<ToolCall>;
   /** Finished turns whose steps T3 has not sent yet, oldest first. */
@@ -258,6 +263,10 @@ export interface Location {
   readonly view: FoyerView | null;
   readonly path: string;
 }
+
+export type MessageButtonComponent = ComponentType<
+  ButtonHTMLAttributes<HTMLButtonElement> & { readonly label: string; readonly "data-saved"?: string | undefined }
+>;
 
 export type ProjectIconComponent = ComponentType<{
   readonly project: FoyerProject;
