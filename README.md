@@ -23,7 +23,7 @@ You need a Mac with the T3 Code app and Git. Everything else comes along and sta
 **1. Run this in Terminal**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3.pi-frontend/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3-foyer/main/install.sh | bash
 ```
 
 </td>
@@ -33,7 +33,7 @@ curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3.pi-frontend/main/instal
 
 ```text
 Install Foyer for me:
-https://github.com/git-pi-e/t3.pi-frontend
+https://github.com/git-pi-e/t3-foyer
 
 Follow "For agents" in its README. Tell me
 in a few lines what it does before you run
@@ -97,7 +97,7 @@ Read [install.sh](install.sh) before you run it. It is short, and it says at the
 
 | Step | Command | It worked when |
 | --- | --- | --- |
-| 1. Install | `curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3.pi-frontend/main/install.sh \| bash` | It ends with `Foyer is ready` |
+| 1. Install | `curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3-foyer/main/install.sh \| bash` | It ends with `Foyer is ready` |
 | 2. Look | `~/.local/bin/foyer status` | `Foyer built for` and `T3 Code installed` name the same version |
 | 3. Hand over | Give the person the path, and steps 3 to 5 of [Install it](#install-it) | They see the new sidebar |
 
@@ -168,8 +168,6 @@ Home, Foyer's pages and your chats can each have another wallpaper, or an image 
 
 - The canvas is [Fleet](https://github.com/Lxvi101/t3-grid) 1.6.0 by Levi B, under the [MIT license](src/features/fleet/board/LICENSE).
 - Fleet includes [Rough.js](https://roughjs.com) by Preet Shihn and [perfect-freehand](https://github.com/steveruizok/perfect-freehand) by Stephen Ruiz, both MIT, and the [Shantell Sans](https://shantellsans.com) font under the [Open Font License](src/features/fleet/board/fonts/OFL.txt).
-- The icons are [Phosphor](https://phosphoricons.com), MIT. Fleet's drawing tools also keep a set from [Lucide](https://lucide.dev), ISC.
-- The rules behind live activity come from [Traceleaf](https://github.com/git-pi-e/traceleaf), a private project by the same author.
 
 **Ideas from other T3 Code projects**
 

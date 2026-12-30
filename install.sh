@@ -1,12 +1,12 @@
 #!/bin/bash
 # Installs Foyer for the T3 Code desktop app on a Mac:
-#   curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3.pi-frontend/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3-foyer/main/install.sh | bash
 #
 # It writes to three places: ~/.foyer, the link ~/.local/bin/foyer, and the frontends and themes folders in ~/.t3.
 # It never opens or restarts T3 Code, and it never switches the frontend. `foyer uninstall` takes all of it out again.
 set -euo pipefail
 
-REPOSITORY=${FOYER_REPOSITORY:-https://github.com/git-pi-e/t3.pi-frontend.git}
+REPOSITORY=${FOYER_REPOSITORY:-https://github.com/git-pi-e/t3-foyer.git}
 FOLDER=${FOYER_HOME:-$HOME/.foyer}
 LINK=$HOME/.local/bin/foyer
 

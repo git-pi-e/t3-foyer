@@ -1,5 +1,5 @@
 {
-  "name": "t3.pi-frontend",
+  "name": "t3-foyer",
   "version": "1.0.0",
   "description": "Foyer, a configurable front page and sidebar for T3 Code, built as an overlay.",
   "private": true,
