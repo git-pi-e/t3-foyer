@@ -104,11 +104,14 @@ export function useToolCalls(thread: FoyerThreadRef): FoyerToolCalls {
  * Whether T3 has a thread from its server and nothing runs in it. One look at such a thread is enough.
  * Watching a thread keeps a connection to it open, so a caller that only needs one look lets go after this.
  */
-export function useSettled(thread: FoyerThreadRef): boolean {
+export function useSettled(thread: FoyerThreadRef, endedAt = 0): boolean {
   const ref = refOf(thread);
   const status = useThreadStatus(ref);
   const runs = useThreadOutline(ref)?.projection.runs;
-  return status === "live" && runs !== undefined && runs.every((run) => run.completedAt !== null);
+  if (status !== "live" || runs === undefined || runs.some((run) => run.completedAt === null)) return false;
+  // T3 first shows the copy it kept from an earlier look, and calls that live as well. It has not seen a later run end.
+  // The thread that started an agent notes its end a moment after the agent's own run, so a few seconds are allowed.
+  return endedAt === 0 || runs.some((run) => run.completedAt !== null && DateTime.toEpochMillis(run.completedAt) >= endedAt - 5_000);
 }
 
 /** Asks T3 for the steps of a folded turn, for a part it left out, or without either for the page before the oldest loaded turn. */

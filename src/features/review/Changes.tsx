@@ -12,7 +12,7 @@ import type { FoyerEdit, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { DocumentProps } from "../../slots/props";
 import { Button, IconButton, toast, useNow } from "../../ui/kit";
-import { PATIENCE, SETTLE, useOneLook } from "./one-look";
+import { useLookEnd, useOneLook, type Look } from "./one-look";
 
 const KEY = "foyer:kept:v1";
 const MOST_EDITS = 24;
@@ -52,21 +52,18 @@ const useKept = () =>
 function EditProbe({
   agent,
   onEdits,
-  onRead,
+  endedAt = 0,
+  look,
 }: {
   readonly agent: FoyerThreadRef;
   readonly onEdits: (id: string, edits: ReadonlyArray<FoyerEdit>) => void;
-  /** For an agent that has ended: called once all of it is seen, so that the connection can go. */
-  readonly onRead: ((id: string) => void) | null;
+  readonly endedAt?: number;
+  /** For an agent that has ended, so that the connection can go once all of it is seen. */
+  readonly look: Look | null;
 }) {
   const edits = useEdits(agent);
   useEffect(() => onEdits(agent.id, edits), [agent.id, edits, onEdits]);
-  const settled = useSettled(agent);
-  useEffect(() => {
-    if (onRead === null) return;
-    const timer = setTimeout(() => onRead(agent.id), settled ? SETTLE : PATIENCE);
-    return () => clearTimeout(timer);
-  }, [onRead, settled, agent.id]);
+  useLookEnd(agent.id, useSettled(agent, endedAt), look);
   return null;
 }
 
@@ -114,7 +111,7 @@ function Changes({ text, cwd, relativePath, threadRef }: DocumentProps) {
   const [undone, setUndone] = useState<ReadonlyMap<string, { readonly made: string; readonly undone: string }>>(new Map());
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
-  const { watched, onRead } = useOneLook(subagents.slice(0, MOST_AGENTS));
+  const { watched, look } = useOneLook(subagents.slice(0, MOST_AGENTS));
   const done = useKept();
   const now = useNow();
   const replace = useReplaceText();
@@ -191,10 +188,10 @@ function Changes({ text, cwd, relativePath, threadRef }: DocumentProps) {
   const step = (by: number) => setIndex((Math.min(index, count - 1) + by + count) % count);
   return (
     <>
-      <EditProbe agent={thread} onEdits={onEdits} onRead={null} />
+      <EditProbe agent={thread} onEdits={onEdits} look={null} />
       {watched.map((agent) => (
         <Boundary key={agent.id} name="document changes: agent">
-          <EditProbe agent={agent} onEdits={onEdits} onRead={agent.endedAt === null ? null : onRead} />
+          <EditProbe agent={agent} onEdits={onEdits} endedAt={agent.endedAt ?? 0} look={agent.endedAt === null ? null : look} />
         </Boundary>
       ))}
       {edits.map((edit) => (

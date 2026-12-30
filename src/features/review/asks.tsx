@@ -168,17 +168,26 @@ export function AskReader() {
   const { features } = useConfig();
   const isQuiet = useQuietTime();
   // Until then nothing is counted either. The list of threads changes with every run that starts or ends.
-  return features.writtenQuestions && readsReplies() && isQuiet ? <Reader /> : null;
+  // Both outlive the reader, which goes whenever the window is hidden. It would otherwise wait for the same dead thread on every return.
+  // A machine that is offline never sends its threads, and must not hold up the others.
+  const paused = useState<ReadonlyMap<string, number>>(new Map());
+  // Those that took too long, the one that waited longest first.
+  const late = useState<ReadonlyArray<string>>([]);
+  return features.writtenQuestions && readsReplies() && isQuiet ? <Reader paused={paused} late={late} /> : null;
 }
 
-function Reader() {
+type Kept<T> = readonly [T, (next: (before: T) => T) => void];
+
+function Reader({
+  paused: [paused, setPaused],
+  late: [late, setLate],
+}: {
+  readonly paused: Kept<ReadonlyMap<string, number>>;
+  readonly late: Kept<ReadonlyArray<string>>;
+}) {
   const { home } = useConfig();
   const threads = useThreads();
   const known = useSyncExternalStore(subscribe, () => found);
-  // A machine that is offline never sends its threads, and must not hold up the others.
-  const [paused, setPaused] = useState<ReadonlyMap<string, number>>(new Map());
-  // Those that took too long, the one that waited longest first.
-  const [late, setLate] = useState<ReadonlyArray<string>>([]);
   useEffect(() => {
     if (paused.size === 0) return;
     const now = Date.now();

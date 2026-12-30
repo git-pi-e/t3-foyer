@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 
 import { useConfig } from "../../core/config";
@@ -57,8 +57,8 @@ export function Hero({
   const row = features.askBar || features.insight;
   const below = useBelowComposer(root, focus ? null : cardColumns(config).length > 0 ? "cards" : row ? "row" : null);
   useReportHome();
-  // T3's details card hides on Home, and the stylesheet finds Home by this mark.
-  useEffect(() => {
+  // T3's details card hides on Home, and the stylesheet finds Home by this mark. Set before the first paint, or the card would flash.
+  useLayoutEffect(() => {
     const main = root.current?.closest<HTMLElement>("main");
     if (!main) return;
     main.dataset.foyerHero = "";

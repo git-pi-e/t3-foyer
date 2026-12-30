@@ -262,7 +262,8 @@ function useRoom(root: React.RefObject<HTMLElement | null>, onHome: boolean) {
     });
     const parts = new MutationObserver(settle);
     size.observe(header);
-    parts.observe(controls, { childList: true, subtree: true });
+    // The number of tokens becomes "Cache 4 min" when a turn ends, which is a change of text and five times as wide.
+    parts.observe(controls, { childList: true, subtree: true, characterData: true });
     return () => {
       size.disconnect();
       parts.disconnect();
@@ -438,7 +439,8 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
         </Boundary>
       ) : null}
       {/* Beside T3's own buttons for the layout of the window, because it is about how the page looks. */}
-      {!tight && (onHome || wallpaper.show === "everywhere") ? (
+      {/* Focus mode keeps the button that ends it, however narrow the window is. */}
+      {(!tight || bare) && (onHome || wallpaper.show === "everywhere") ? (
         <Group kind="look" label="Look">
           {onHome ? <FocusButton /> : null}
           {bare ? null : (

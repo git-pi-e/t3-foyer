@@ -61,7 +61,8 @@ export function FilePreview({
           onOpen={(next) => {
             // Other files open the way T3 opens them, since only text can be shown here.
             if (!DOCUMENT.test(next)) return false;
-            setTrail([...trail, next]);
+            // A link to a heading of this same file is no step that Back could undo.
+            if (next !== shown) setTrail([...trail, next]);
             return true;
           }}
         />

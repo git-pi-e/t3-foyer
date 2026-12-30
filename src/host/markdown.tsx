@@ -40,8 +40,8 @@ const WAITING = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAA
 /** No picture at all, so T3 says in words that it is missing. */
 const MISSING = "data:,";
 
-/** The path of a link, without the line or the heading it points to. */
-const fileOf = (href: string) => href.replace(/[#?].*$/, "").replace(/(?::\d+){1,2}$/, "");
+/** The path of a link, without the line it points to. T3 has taken the heading off already, and a name can hold a question mark. */
+const fileOf = (href: string) => href.replace(/(?::\d+){1,2}$/, "");
 
 function Rendered({ text, environmentId, root, path, onOpen }: Props) {
   const { ChatMarkdown, HostImageUrlContext, PortalContainerContext } = parts;
@@ -103,13 +103,25 @@ function Rendered({ text, environmentId, root, path, onOpen }: Props) {
   };
 
   const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
-    if (!onOpen || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const href = (event.target as Element).closest?.("a[href]")?.getAttribute("href") ?? "";
-    // T3 writes a link to a file as its whole path. Anything else is a web address or a heading.
-    if (!href.startsWith(`${root}/`)) return;
-    if (!onOpen(fileOf(href).slice(root.length + 1))) return;
-    event.preventDefault();
-    event.stopPropagation();
+    const taken = () => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    if (href.startsWith("#")) {
+      // T3 looks for a heading in the whole window, and the chat behind this can have one of the same name.
+      const id = CSS.escape(decodeURIComponent(href.slice(1)));
+      const heading = id === "" ? null : event.currentTarget.querySelector(`[id="${id}"], [id="user-content-${id}"], a[name="${id}"]`);
+      if (!heading) return;
+      heading.scrollIntoView({ block: "start" });
+      taken();
+      return;
+    }
+    // T3 writes a link to a file as its whole path. Anything else is a web address.
+    const folder = `${root.replace(/\/+$/, "")}/`;
+    if (!onOpen || !href.startsWith(folder)) return;
+    if (onOpen(fileOf(href).slice(folder.length))) taken();
   };
 
   return (

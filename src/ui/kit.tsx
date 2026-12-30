@@ -238,6 +238,8 @@ export function Popover({
     const own = anchor.current.getBoundingClientRect();
     // A button that a narrow row keeps in its menu for more opens its panel where that menu's button is.
     const menu = own.width === 0 ? anchor.current?.closest("[data-overflow]")?.querySelector("[data-overflow-button]") : null;
+    // The browser sends Tab into a panel after its button. A button that is not on screen cannot hand it over.
+    if (own.width === 0) panel.current.focus({ preventScroll: true });
     setPlace(placeBeside(menu?.getBoundingClientRect() ?? own, panel.current.offsetWidth, align));
   }, [open, align]);
   return (
@@ -249,6 +251,7 @@ export function Popover({
           ref={panel}
           id={id}
           popover="auto"
+          tabIndex={-1}
           data-slot="popover-popup"
           className={`fy-popover ${className}`}
           // Clear and a little small until it has a place. Hiding it outright would block focus inside it.

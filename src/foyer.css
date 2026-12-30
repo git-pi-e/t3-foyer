@@ -1158,6 +1158,12 @@ html .fy-header-controls .fy-header-action:not(:hover) {
   display: flex;
 }
 
+/* With every list switched off there is nothing to put in the menu. */
+.fy-header-controls[data-room="none"]:not(:has(.fy-header-pill[data-fits])) .fy-header-more,
+.fy-header-controls[data-room="few"]:not(:has(.fy-header-pill[data-fits="icons"])) .fy-header-more {
+  display: none;
+}
+
 .fy-header-pill em {
   min-width: 1.15rem;
   padding: 0 0.3rem;

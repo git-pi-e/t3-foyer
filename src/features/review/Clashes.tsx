@@ -10,7 +10,7 @@ import { useSubagents } from "../../host/family";
 import type { FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import { Icon, Popover, toast, useNow } from "../../ui/kit";
-import { PATIENCE, SETTLE, useOneLook } from "./one-look";
+import { useLookEnd, useOneLook, type Look } from "./one-look";
 
 /** Each one is a live connection to its thread, so the oldest are left out. */
 const MOST_AGENTS = 24;
@@ -21,24 +21,21 @@ function Probe({
   name,
   root,
   onActs,
-  onRead,
+  endedAt = 0,
+  look,
 }: {
   readonly agent: FoyerThreadRef;
   readonly name: string;
   readonly root: string;
   readonly onActs: (id: string, name: string, acts: ReadonlyArray<FileAct>) => void;
-  /** For an agent that has ended: called once all of it is seen, so that the connection can go. */
-  readonly onRead: ((id: string) => void) | null;
+  readonly endedAt?: number;
+  /** For an agent that has ended, so that the connection can go once all of it is seen. */
+  readonly look: Look | null;
 }) {
   const { calls } = useToolCalls(agent);
   const acts = useMemo(() => allActs(calls, root), [calls, root]);
   useEffect(() => onActs(agent.id, name, acts), [agent.id, name, acts, onActs]);
-  const settled = useSettled(agent);
-  useEffect(() => {
-    if (onRead === null) return;
-    const timer = setTimeout(() => onRead(agent.id), settled ? SETTLE : PATIENCE);
-    return () => clearTimeout(timer);
-  }, [onRead, settled, agent.id]);
+  useLookEnd(agent.id, useSettled(agent, endedAt), look);
   return null;
 }
 
@@ -66,7 +63,7 @@ function Watch({ thread, root }: { readonly thread: FoyerThreadRef; readonly roo
     .filter(({ endedAt }) => endedAt === null || now - endedAt < RECENT)
     .slice(0, MOST_AGENTS);
   // What an agent did is kept in `seen`, so one that has ended needs only one look.
-  const { watched, onRead } = useOneLook(recent);
+  const { watched, look } = useOneLook(recent);
   const found = useMemo(() => clashes([...seen.values()], now), [seen, now]);
 
   const told = useRef(new Set<string>());
@@ -82,10 +79,10 @@ function Watch({ thread, root }: { readonly thread: FoyerThreadRef; readonly roo
     <>
       {/* Without a second agent there is nothing to compare, so the thread itself is not read either. */}
       {/* T3 has this thread loaded for the chat, so reading it opens no connection of its own. */}
-      {recent.length > 0 ? <Probe agent={thread} name="The main agent" root={root} onActs={onActs} onRead={null} /> : null}
+      {recent.length > 0 ? <Probe agent={thread} name="The main agent" root={root} onActs={onActs} look={null} /> : null}
       {watched.map((agent) => (
         <Boundary key={agent.id} name="same file watch">
-          <Probe agent={agent} name={agent.name} root={root} onActs={onActs} onRead={agent.endedAt === null ? null : onRead} />
+          <Probe agent={agent} name={agent.name} root={root} onActs={onActs} endedAt={agent.endedAt ?? 0} look={agent.endedAt === null ? null : look} />
         </Boundary>
       ))}
       {found.length > 0 ? (
