@@ -1,5 +1,6 @@
 // Takes the screenshots for the documentation, from demo data only.
-// node test/lab/run.mjs <build folder> pictures --labs 1
+// The library page shows the lab's folder, so give it a short one:
+// TMPDIR=/tmp node test/lab/run.mjs <build folder> pictures --labs 1
 import * as OS from "node:os";
 import * as Path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +9,16 @@ import { labFolder, openLab, openThread } from "./browser.mjs";
 import { startThread } from "./cli.mjs";
 
 const folder = Path.join(Path.dirname(fileURLToPath(import.meta.url)), "../../docs/images");
-const config = { name: "Ada", vault: { path: `${labFolder}/vault` } };
+const config = {
+  name: "Ada",
+  vault: { path: `${labFolder}/vault` },
+  categories: [
+    { id: "work", label: "Work", icon: "briefcase", colour: "amber" },
+    { id: "studio", label: "Studio", icon: "palette", colour: "pink" },
+    { id: "trips", label: "Trips", icon: "compass", colour: "teal" },
+    { id: "ideas", label: "Ideas", icon: "idea", colour: "violet" },
+  ],
+};
 const machine = OS.hostname().replace(/\.local$/, "");
 
 /** T3 shows the name of the computer in many places, and that is nobody's business. */

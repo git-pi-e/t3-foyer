@@ -8,6 +8,8 @@ import { FleetHost, openFleet } from "./features/fleet/Fleet";
 import { PageOutlet } from "./features/pages/Pages";
 import { AskReader } from "./features/review/asks";
 import { useNextWaiting } from "./features/review/next";
+import { stepCategory } from "./features/sidebar/category";
+import { AddingWatch, KeepNotes } from "./features/sidebar/CategoryEdit";
 import { MarkHost, startMark } from "./features/review/Mark";
 import { SaveHost } from "./features/review/Save";
 import { SettingsDialog } from "./features/settings/Settings";
@@ -64,6 +66,14 @@ function Shortcuts() {
   const navigation = useNavigation();
   const next = useRef(() => {});
   next.current = useNextWaiting().go;
+  // A Japanese keyboard has its brackets one key further on, and only the browser knows.
+  const brackets = useRef(["BracketLeft", "BracketRight"]);
+  useEffect(() => {
+    const { keyboard } = navigator as { keyboard?: { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> } };
+    void keyboard?.getLayoutMap?.().then((keys) => {
+      if (keys.get("BracketRight") === "[") brackets.current = ["BracketRight", "Backslash"];
+    }, () => {});
+  }, []);
   useEffect(() => {
     if (!features.shortcuts) return;
     const actions: Record<string, () => void> = {
@@ -81,7 +91,8 @@ function Shortcuts() {
       const command = /Mac|iP/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
       // AltGr types characters on many keyboards and reads as Ctrl with Alt.
       if (!command || !event.altKey || event.shiftKey || event.getModifierState("AltGraph")) return;
-      const action = actions[event.code];
+      const bracket = brackets.current.indexOf(event.code);
+      const action = bracket < 0 ? actions[event.code] : () => stepCategory(bracket === 0 ? -1 : 1);
       if (!action) return;
       event.preventDefault();
       action();
@@ -137,6 +148,12 @@ function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
       </Boundary>
       <Boundary name="mark a place">
         <MarkHost />
+      </Boundary>
+      <Boundary name="project settings">
+        <KeepNotes />
+      </Boundary>
+      <Boundary name="new project in a category">
+        <AddingWatch />
       </Boundary>
       <Boundary name="save as decision">
         <SaveHost />

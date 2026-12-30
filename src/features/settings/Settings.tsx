@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 
 import {
   defaultConfig,
+  MOST_CATEGORIES,
   normalizeConfig,
   PRESETS,
   saveConfig,
@@ -15,6 +16,7 @@ import {
   type NavTarget,
 } from "../../core/config";
 import { useMetrics, useWorkspace } from "../../core/data";
+import { projectNamed } from "../../core/model";
 import { FEATURE_GROUPS, whyOff } from "../../core/features";
 import { plural } from "../../core/format";
 import { homeOf, readSaved } from "../../core/saved";
@@ -25,6 +27,7 @@ import { ICONS } from "../../ui/icons";
 import { Button, Dialog, Empty, Icon, IconButton, Segmented, Switch, toast } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { addSaved, useSaved } from "../review/saved-store";
+import { placeCategory } from "../sidebar/CategoryEdit";
 import { AddWallpaper, chooseWallpaper, WallpaperThumb } from "../wallpaper/Switcher";
 import { removeWallpaper, useThemeBackground, useWallpapers } from "../wallpaper/store";
 
@@ -262,7 +265,7 @@ function Looks() {
   if (looks.length === 0) {
     return (
       <Empty>
-        Foyer’s themes are not installed. Run <code>node {__FOYER_BUILD__.folder}/bin/foyer.mjs themes install</code>.
+        Foyer’s themes are not installed. Run <code>foyer themes install</code>.
       </Empty>
     );
   }
@@ -434,7 +437,7 @@ function NavEditor() {
             ))}
           </select>
           {item.target === "project" ? (
-            <select aria-label="Project" value={item.value} onChange={(event) => edit(index, { value: event.currentTarget.value })}>
+            <select aria-label="Project" value={projectNamed(projects, item.value)?.project.key ?? item.value} onChange={(event) => edit(index, { value: event.currentTarget.value })}>
               <option value="">Choose…</option>
               {projects.map(({ project }) => (
                 <option key={project.key} value={project.key}>
@@ -492,10 +495,12 @@ function ProjectsTab() {
               saveCategories(categories.map((entry, at) => (at === index ? { ...entry, label } : entry)));
             }}
           />
+          <IconButton label={`Move ${category.label} up`} icon="up" disabled={index === 0} onClick={() => placeCategory(category.id, index - 1)} />
+          <IconButton label={`Move ${category.label} down`} icon="down" disabled={index === categories.length - 1} onClick={() => placeCategory(category.id, index + 1)} />
           <IconButton label={`Remove ${category.label}`} icon="trash" onClick={() => saveCategories(categories.filter(({ id }) => id !== category.id))} />
         </div>
       ))}
-      <Button icon="plus" disabled={categories.length >= 12} onClick={() => saveCategories([...categories, { id: crypto.randomUUID(), label: "New" }])}>
+      <Button icon="plus" disabled={categories.length >= MOST_CATEGORIES} onClick={() => saveCategories([...categories, { id: crypto.randomUUID(), label: "New" }])}>
         Add a category
       </Button>
       <h3>Projects</h3>
@@ -532,7 +537,7 @@ function VaultTab() {
       <TextRow label="Folder for new notes" value={vault.inboxFolder} onSave={(inboxFolder) => save({ inboxFolder: inboxFolder.trim() })} />
       <TextRow label="Folder with one folder per project" detail="Foyer reads the next step from status.md in each one. Gallery Guide’s folder is gallery-guide" value={vault.projectsFolder} onSave={(projectsFolder) => save({ projectsFolder: projectsFolder.trim() })} />
       <Row label="Ask in this project" detail="Where Ask my brain starts its threads">
-        <select aria-label="Ask in this project" value={vault.askProject} onChange={(event) => save({ askProject: event.currentTarget.value })}>
+        <select aria-label="Ask in this project" value={projectNamed(projects, vault.askProject)?.project.key ?? vault.askProject} onChange={(event) => save({ askProject: event.currentTarget.value })}>
           <option value="">Automatic</option>
           {projects.map(({ project }) => (
             <option key={project.key} value={project.key}>
@@ -766,7 +771,7 @@ function HealthTab() {
       <h3>If something looks wrong</h3>
       <p>
         Choose View, then Restore Bundled Frontend, to go back to stock T3 Code. To undo the last Foyer
-        build, run <code>node {__FOYER_BUILD__.folder}/bin/foyer.mjs rollback</code>.
+        build, run <code>foyer rollback</code>.
       </p>
     </>
   );

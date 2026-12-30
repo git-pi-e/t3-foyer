@@ -1679,6 +1679,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 }
 
 .fy-sidebar-bottom {
+  grid-template-columns: minmax(0, 1fr);
   padding: 0.35rem var(--sidebar-content-inset, 0.5rem) 0;
   border-top: 1px solid var(--fy-line);
 }
@@ -1729,16 +1730,47 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foyer-ribbon-1, var(--fy-primary)) 34%, transparent);
 }
 
-.fy-categories {
+.fy-categories-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.fy-category-new {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  color: var(--fy-fg);
+  cursor: pointer;
+}
+
+.fy-category-new:hover {
+  background: var(--fy-hover);
+}
+
+.fy-categories {
+  display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 0.2rem;
   border-radius: 0.65rem;
   background: var(--fy-soft);
 }
 
+/* Each is as wide as its name, so an icon never costs a name its last letters. */
 .fy-categories button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  /* One alone in the last row would otherwise fill all of it. A longer name still gets the room it needs. */
+  min-width: fit-content;
+  max-width: calc(50% - 1px);
+  padding-inline: 0.45rem;
   min-height: 1.75rem;
   overflow: hidden;
   border-radius: 0.5rem;
@@ -1752,6 +1784,97 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-categories button:hover {
   color: var(--fy-fg);
+}
+
+.fy-categories button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fy-categories [data-dragged] {
+  opacity: 0.45;
+}
+
+/* The same eight in every theme. Only icons and dots wear them, so no text has to be read on one. */
+[data-colour] {
+  --fy-dye: var(--fy-muted);
+}
+[data-colour="blue"] { --fy-dye: oklch(0.62 0.17 255); }
+[data-colour="teal"] { --fy-dye: oklch(0.65 0.12 195); }
+[data-colour="green"] { --fy-dye: oklch(0.65 0.16 150); }
+[data-colour="amber"] { --fy-dye: oklch(0.72 0.15 80); }
+[data-colour="orange"] { --fy-dye: oklch(0.67 0.17 50); }
+[data-colour="red"] { --fy-dye: oklch(0.62 0.2 25); }
+[data-colour="pink"] { --fy-dye: oklch(0.67 0.18 350); }
+[data-colour="violet"] { --fy-dye: oklch(0.62 0.18 295); }
+
+.fy-categories [data-colour] .fy-icon {
+  color: var(--fy-dye);
+}
+
+.fy-categories [data-colour][aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 var(--fy-dye), 0 1px 3px rgb(0 0 0 / 16%);
+}
+
+.fy-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2rem, 1fr));
+  gap: 2px;
+}
+
+.fy-pictures button {
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: var(--fy-muted);
+  cursor: pointer;
+}
+
+.fy-pictures button:hover {
+  background: var(--fy-soft);
+}
+
+.fy-pictures [aria-pressed="true"] {
+  background: var(--fy-soft);
+  color: var(--fy-fg);
+  box-shadow: inset 0 0 0 1px var(--fy-line);
+}
+
+.fy-colours {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.fy-colours button {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  background: var(--fy-dye);
+  cursor: pointer;
+}
+
+.fy-colours [aria-pressed="true"] {
+  outline: 2px solid var(--fy-fg);
+  outline-offset: 2px;
+}
+
+/* The list follows two fingers sideways, and comes back unless the next category takes its place. */
+:is([data-foyer-swiping], [data-foyer-sliding]) {
+  overflow-x: clip;
+}
+
+[data-foyer-swiping] :is([data-slot="sidebar-content"], .fy-category, .fy-routed):not([data-foyer-copy]) {
+  translate: var(--fy-swipe, 0);
+}
+
+/* T3 fades old rows out in the place of the new ones. The copy that slides out has them already. */
+[data-foyer-sliding] [data-slot="sidebar-content"] [aria-hidden="true"][inert] {
+  visibility: hidden;
+}
+
+[data-foyer-sliding="waiting"] :is([data-slot="sidebar-content"], .fy-category, .fy-routed):not([data-foyer-copy]) {
+  opacity: 0;
 }
 
 .fy-category-projects {
@@ -1776,7 +1899,70 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-category {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
   gap: 2px;
+}
+
+.fy-category > :is(.fy-outside, .fy-category-alone) {
+  grid-column: 1 / -1;
+}
+
+.fy-category > .fy-category-alone {
+  min-height: 0;
+}
+
+.fy-category .fy-button-icon {
+  width: 1.75rem;
+  min-height: 1.75rem;
+}
+
+.fy-category .fy-button-pill {
+  margin: 0.25rem 0.55rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.fy-picks {
+  display: grid;
+  gap: 2px;
+  max-height: 20rem;
+  margin-block: 0.5rem 0.75rem;
+  overflow-y: auto;
+}
+
+.fy-picks label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.125rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.fy-picks label:hover {
+  background: var(--fy-soft);
+}
+
+.fy-picks label > span:not(.foyer-project-icon) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-picks small {
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+}
+
+.fy-picks input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--fy-primary);
 }
 
 .fy-outside {
@@ -1817,7 +2003,8 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 /* A category without projects has no threads, and T3's list would show all of them. */
 /* T3's settings menu has the same slot name, so the rule only reaches the sidebar that holds the projects. */
 /* The rows keep their place, because T3 waits for the row of a thread that was just opened. */
-[data-slot="sidebar-inner"]:has(.fy-category-alone) [data-slot="sidebar-content"] {
+/* In a narrow window T3 draws its sidebar in a sheet, under another name. */
+:is([data-slot="sidebar-inner"], [data-slot="sidebar"][data-mobile]):has(.fy-category:not([data-foyer-copy]) > .fy-category-alone) [data-slot="sidebar-content"]:not([data-foyer-copy]) {
   visibility: hidden;
 }
 
@@ -1862,20 +2049,23 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   gap: 0.1rem;
 }
 
+/* In a narrow sidebar the second count wraps out of sight, so the buttons beside it always stay in the window. */
 .fy-status > :first-child {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   min-width: 0;
-  min-height: 1.875rem;
+  height: 1.875rem;
   padding-inline: 0.55rem 0.3rem;
+  overflow: hidden;
+  line-height: 1.875rem;
   border-radius: 0.5rem;
   font-size: 0.75rem;
   font-weight: 560;
   white-space: nowrap;
 }
 
-/* T3's sidebar can get narrow, and both counts have to stay on one line. */
 .fy-status .fy-button-icon {
   width: 1.75rem;
   min-height: 1.75rem;

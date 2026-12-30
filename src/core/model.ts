@@ -387,6 +387,76 @@ export function inCategory(
   );
 }
 
+/**
+ * The checkout that T3's dialog has just added, or null while there is none.
+ * T3 goes to the project it added. Others that turn up meanwhile, from an agent or another machine, are none of ours.
+ */
+export function addedProject({
+  known,
+  now,
+  shown,
+  hasLanded,
+}: {
+  readonly known: ReadonlySet<string>;
+  readonly now: ReadonlyArray<string>;
+  /** The project of the page T3 shows. */
+  readonly shown: string | null;
+  /** Whether T3 went there from the dialog, which it also does for a folder that was a project before. */
+  readonly hasLanded: boolean;
+}): string | null {
+  if (shown === null || !now.includes(shown)) return null;
+  return hasLanded || !known.has(shown) ? shown : null;
+}
+
+/** A project under the name it has now, or under the id it went by before Git named its repository. */
+export const projectNamed = (projects: ReadonlyArray<ProjectActivity>, name: string): ProjectActivity | undefined =>
+  projects.find(({ project }) => project.key === name) ?? projects.find(({ project }) => project.members.some(({ ref }) => ref === name));
+
+/** A list with one entry at another place. */
+export function movedTo<T>(list: ReadonlyArray<T>, entry: T, index: number): ReadonlyArray<T> {
+  if (!list.includes(entry)) return list;
+  const rest = list.filter((other) => other !== entry);
+  const at = Math.max(0, Math.min(index, rest.length));
+  return [...rest.slice(0, at), entry, ...rest.slice(at)];
+}
+
+/**
+ * Project settings under the name a project has now, or null when nothing changed.
+ * A new project goes by its id until Git says which repository it is. What was set in between would stay behind.
+ */
+export function movedNotes(
+  projects: ReadonlyArray<{ readonly key: string; readonly members: ReadonlyArray<{ readonly ref: string }> }>,
+  notes: FoyerConfig["projects"],
+  /** The categories there are. A project can still name one that was removed. */
+  categories: ReadonlyArray<string>,
+): {
+  readonly notes: FoyerConfig["projects"];
+  /** Checkouts of a repository that has a category already. That one wins, and the person should hear of it. */
+  readonly copies: ReadonlyArray<{ readonly key: string; readonly category: string }>;
+} | null {
+  const next = { ...notes };
+  const copies: Array<{ readonly key: string; readonly category: string }> = [];
+  for (const { key, members } of projects) {
+    for (const { ref } of members) {
+      const before = next[ref];
+      if (ref === key || before === undefined) continue;
+      const known = next[key];
+      const kept = known && categories.includes(known.category) ? known.category : "";
+      if (kept && before.category && kept !== before.category) copies.push({ key, category: kept });
+      next[key] = known
+        ? {
+            category: kept || before.category,
+            tags: known.tags.length > 0 ? known.tags : before.tags,
+            link: known.link || before.link,
+            ...(known.nextStep === "" ? { nextStep: before.nextStep, nextStepAt: before.nextStepAt } : { nextStep: known.nextStep, nextStepAt: known.nextStepAt }),
+          }
+        : before;
+      delete next[ref];
+    }
+  }
+  return Object.keys(next).length === Object.keys(notes).length && Object.keys(next).every((key) => next[key] === notes[key]) ? null : { notes: next, copies };
+}
+
 interface FilterGroup {
   readonly key: string;
   readonly refs: ReadonlyArray<string>;

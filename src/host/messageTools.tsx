@@ -43,9 +43,17 @@ export function shownText(text: string): string {
     : replaceComposerContextReferences(text, ({ label }) => label);
 }
 
-/** T3's own button, as it stands under each message. */
-export const MessageButton: MessageButtonComponent = ({ label, children, ...rest }) => (
-  <Button type="button" size="xs" variant="ghost-muted" aria-label={label} title={label} {...rest}>
+/** T3's own button, as it stands under each message, or with words as in its bar for selected text. */
+export const MessageButton: MessageButtonComponent = ({ label, inWords = false, children, ...rest }) => (
+  <Button
+    type="button"
+    size={inWords ? "sm" : "xs"}
+    variant={inWords ? "ghost" : "ghost-muted"}
+    aria-label={label}
+    title={inWords ? undefined : label}
+    {...rest}
+  >
     {children}
+    {inWords ? label : null}
   </Button>
 );

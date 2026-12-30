@@ -34,6 +34,13 @@ test("settings survive a round trip", () => {
   assert.deepEqual(normalizeConfig(JSON.parse(JSON.stringify(changed))), changed);
 });
 
+test("every category has an id of its own", () => {
+  const ids = (...given) => normalizeConfig({ categories: given.map((id) => ({ id, label: "Work" })) }).categories.map(({ id }) => id);
+  assert.deepEqual(ids("a", "b"), ["a", "b"]);
+  assert.deepEqual(ids("a", "a", "", undefined), ["a", "category-1", "category-2", "category-3"]);
+  assert.equal(new Set(ids("category-1", "category-1", "category-0", "x", "x", "category-4")).size, 6);
+});
+
 test("a sidebar saved before Fleet existed gets it once, and removing it lasts", () => {
   const item = (target, more) => ({ id: target, label: target, icon: "circle", target, value: "", more });
   const old = { features: { greeting: true }, nav: [item("home", false), item("usage", true)] };

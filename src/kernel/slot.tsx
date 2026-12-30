@@ -20,7 +20,8 @@ export type SlotId =
   | "visits"
   | "questions"
   | "document"
-  | "message";
+  | "message"
+  | "selection";
 
 type Props = Record<string, unknown>;
 

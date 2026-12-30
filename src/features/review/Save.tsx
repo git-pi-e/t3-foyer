@@ -8,7 +8,7 @@ import { draftFor, LONGEST_SAVED, movedAlong, type MessageAuthor, type SavedDeci
 import { authorOf, MessageButton, shownText, useMessageThread, useThreadPlace } from "../../host/messageTools";
 import type { FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
-import type { MessageProps } from "../../slots/props";
+import type { MessageProps, SelectionProps } from "../../slots/props";
 import { Button, Empty, Icon, placeBeside, toast } from "../../ui/kit";
 import { addSaved, removeSaved, useSaved } from "./saved-store";
 
@@ -116,6 +116,11 @@ function SaveForm({ target: { key, thread, by, start, picked }, close }: { reado
         <Button type="submit" look="solid" disabled={!ready}>
           Save
         </Button>
+        {known && picked && text !== start ? (
+          <Button look="quiet" onClick={() => type(start)}>
+            Use the selected words
+          </Button>
+        ) : null}
         {known ? (
           <Button look="quiet" onClick={() => done(removeSaved(key), "Removed from the decisions.")}>
             Remove
@@ -199,11 +204,40 @@ export function SaveHost() {
 const rowOf = (node: Node | null | undefined) =>
   (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>("[data-message-id]") ?? null;
 
-/** What is selected inside one message. T3 can draw its buttons in a row of their own, so the id decides and not the row. */
-function selectionIn(id: string): string {
-  const selection = window.getSelection();
-  const isHere = [selection?.anchorNode, selection?.focusNode].every((node) => rowOf(node)?.dataset.messageId === id);
-  return isHere ? String(selection).trim().slice(0, LONGEST_SAVED) : "";
+/** The message with the selection, and the words. T3 can draw its buttons in a row of their own, so the id decides and not the row. */
+function selected(): { readonly id: string; readonly text: string; readonly node: Node } | null {
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  const node = range.startContainer;
+  const row = rowOf(node);
+  const id = row?.dataset.messageId;
+  if (!row || !id) return null;
+  if (rowOf(range.endContainer)?.dataset.messageId !== id) {
+    // Three clicks on a last paragraph end at the start of whatever comes next, with no word of it.
+    const inside = range.cloneRange();
+    inside.setEnd(row, row.childNodes.length);
+    if (inside.toString().trim() !== range.toString().trim()) return null;
+  }
+  const text = String(selection).trim().slice(0, LONGEST_SAVED);
+  return text === "" ? null : { id, text, node };
+}
+
+interface Opener {
+  readonly id: string;
+  readonly isSaved: boolean;
+  readonly open: (picked: string, beside: DOMRect) => void;
+}
+
+/** The buttons on screen. A message can be there twice, in the thread and in a card on the Fleet canvas. */
+const openers = new Map<Element, Opener>();
+
+const chatOf = (node: Node | null) => (node instanceof Element ? node : node?.parentElement)?.closest("[data-assistant-citation-viewport]") ?? null;
+
+function openerFor(found: ReturnType<typeof selected>): Opener | null {
+  if (!found) return null;
+  for (const [element, opener] of openers) if (opener.id === found.id && chatOf(element) === chatOf(found.node)) return opener;
+  return null;
 }
 
 function SaveControl({ thread, text }: { readonly thread: FoyerThreadRef; readonly text: string }) {
@@ -221,8 +255,20 @@ function SaveControl({ thread, text }: { readonly thread: FoyerThreadRef; readon
   // Read before the click, because that can take the selection away and closes a box that is open.
   const before = useRef({ picked: "", isOpen: false });
   const prepare = () => {
-    before.current = { picked: id === null ? "" : selectionIn(id), isOpen };
+    const found = selected();
+    before.current = { picked: found?.id === id ? found.text : "", isOpen };
   };
+  const open = (picked: string, beside: DOMRect) => {
+    if (id !== null) show({ key, thread, by: authorOf(thread, id), start: picked || draftFor(text), picked: picked !== "", beside });
+  };
+  useEffect(() => {
+    const element = place.current;
+    if (id === null || !element) return;
+    openers.set(element, { id, isSaved, open });
+    return () => {
+      openers.delete(element);
+    };
+  });
   return (
     <span ref={place} className="fy-save-anchor">
       {id === null ? null : (
@@ -235,9 +281,8 @@ function SaveControl({ thread, text }: { readonly thread: FoyerThreadRef; readon
           onKeyDown={prepare}
           onClick={(event) => {
             const { picked, isOpen: wasOpen } = before.current;
-            if (wasOpen) return show(null);
-            const beside = event.currentTarget.getBoundingClientRect();
-            show({ key, thread, by: authorOf(thread, id), start: picked || draftFor(text), picked: picked !== "", beside });
+            if (wasOpen) show(null);
+            else open(picked, event.currentTarget.getBoundingClientRect());
           }}
         >
           <Icon name={isSaved ? "done" : "decisions"} size={12} />
@@ -252,6 +297,56 @@ function WithThread({ text }: { readonly text: string }) {
   const shown = shownText(text);
   // A message can be nothing but pictures and files.
   return thread && shown !== "" ? <SaveControl thread={thread} text={shown} /> : null;
+}
+
+/** T3's bar for selected words lies over the buttons of the message when its last line is selected, so the bar can save as well. */
+export function SaveSelection({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
+  const { dismiss, className } = slotProps as unknown as SelectionProps;
+  const isFrame = className !== undefined;
+  const mark = useRef<HTMLSpanElement>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const [isSaved, setSaved] = useState(false);
+  // T3 keeps the bar while the selection moves on, also to a message without the button.
+  useLayoutEffect(() => {
+    const beside = mark.current?.previousElementSibling;
+    const opener = isFrame ? null : openerFor(selected());
+    setBar(beside instanceof HTMLElement && opener ? beside : null);
+    setSaved(opener?.isSaved === true);
+  });
+  // T3 measured and placed the bar before it had this button.
+  useLayoutEffect(() => {
+    if (!bar) return;
+    bar.style.width = "max-content";
+    const end = Math.min(window.innerWidth, chatOf(selected()?.node ?? null)?.getBoundingClientRect().right ?? window.innerWidth) - 8;
+    const over = bar.getBoundingClientRect().right - end;
+    if (over > 0) bar.style.left = `${Math.max(8, bar.offsetLeft - over)}px`;
+    // Above the words it grows upwards, or a second row would lie on them.
+    const words = document.getSelection()?.getRangeAt(0).getBoundingClientRect();
+    const lowest = words && bar.offsetTop < words.top ? words.top : window.innerHeight - 8;
+    bar.style.top = `${bar.offsetTop - Math.max(0, bar.offsetTop + bar.offsetHeight - lowest)}px`;
+  });
+  const save = () => {
+    const found = selected();
+    const opener = openerFor(found);
+    const beside = bar?.getBoundingClientRect();
+    if (!found || !opener || !beside) return;
+    document.getSelection()?.removeAllRanges();
+    dismiss();
+    opener.open(found.text, beside);
+  };
+  return (
+    <>
+      <span ref={mark} hidden />
+      {bar
+        ? createPortal(
+            <MessageButton label={isSaved ? "Saved decision" : "Save as decision"} inWords onClick={save}>
+              <Icon name={isSaved ? "done" : "decisions"} size={14} />
+            </MessageButton>,
+            bar,
+          )
+        : null}
+    </>
+  );
 }
 
 /** Beside T3's copy button, under your messages and under replies. */

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useConfig, type NavItem } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { age, DAY, plural, webLink } from "../../core/format";
-import { inbox, inCategory, running } from "../../core/model";
+import { inbox, inCategory, movedTo, running } from "../../core/model";
 import { openSettings, useUi } from "../../core/ui-state";
 import { useAppearance } from "../../host/appearance";
 import { useLocation, useNavigation } from "../../host/navigation";
@@ -12,13 +12,15 @@ import { useSchedules } from "../../host/schedules";
 import type { FoyerView } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { SidebarTopProps } from "../../slots/props";
-import { Empty, Icon, IconButton, useNow } from "../../ui/kit";
+import { Empty, Icon, IconButton, isIcon, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { fleetFits, openFleet } from "../fleet/Fleet";
 import { useAsks } from "../review/asks";
 import { useNextWaiting } from "../review/next";
 import { useOnHome } from "../wallpaper/Wallpaper";
-import { useCategory, useCategorySync } from "./category";
+import { useCategory, useCategorySteps, useCategorySync, useStepper } from "./category";
+import { AddCategory, AddProjects, EditCategory, placeCategory } from "./CategoryEdit";
+import { useSwipe } from "./swipe";
 
 function isCurrent(item: NavItem, view: FoyerView | null, onHome: boolean, path: string): boolean {
   switch (item.target) {
@@ -120,43 +122,95 @@ function Nav() {
 
 function Categories() {
   const { features } = useConfig();
-  const { category, categories, filter, keysOf, choose } = useCategory();
+  const { category, categories, filter, keysOf, pick } = useCategory();
   useCategorySync();
+  // Kept here, because each category draws its part anew.
+  const [isFoldOpen, setFoldOpen] = useState(false);
   // T3 lists every thread when it knows none of the projects in its filter, so the category then shows no list at all.
   const filtered = filter === null || category === "" ? [] : filter.groups.filter(({ key, listed }) => listed && filter.keys.includes(key));
   const isFiltered = filtered.length > 0;
   const own = keysOf(category);
   const isExact = isFiltered && own.length === filter?.keys.length && own.every((key) => filter.keys.includes(key));
-  const label = categories.find(({ id }) => id === category)?.label ?? "";
+  const current = categories.find(({ id }) => id === category);
+  const label = current?.label ?? "";
+  const root = useRef<HTMLDivElement>(null);
+  const { has, step } = useCategorySteps();
+  useStepper(useSwipe(root, features.categorySwipe, has, step));
+  // While one is dragged, the others make room for it. Nothing is saved before it is dropped.
+  const [drag, setDrag] = useState<{ readonly id: string; readonly order: ReadonlyArray<string> } | null>(null);
+  // Another window can take the dragged one away, and then nothing is dragged any more.
+  const row = drag && categories.some(({ id }) => id === drag.id) ? drag.order.flatMap((key) => categories.find(({ id }) => id === key) ?? []) : categories;
+  const hasFold = isFiltered && features.sidebarProjects;
   return (
     <>
-      <div role="group" aria-label="Project category" className="fy-categories">
-        {[{ id: "", label: "All" }, ...categories].map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            // T3's own filter can hold other projects, and then neither All nor a category is right.
-            aria-pressed={category === id && (id !== "" || !filter?.keys.length)}
-            onClick={() => choose(id)}
-          >
-            {label}
+      <div ref={root} className="fy-categories-row">
+        <div role="group" aria-label="Project category" className="fy-categories">
+          {/* T3's own filter can hold other projects, and then neither All nor a category is right. */}
+          <button type="button" aria-pressed={category === "" && !filter?.keys.length} onClick={() => pick("")}>
+            All
           </button>
-        ))}
+          {row.map(({ id, label, icon = "", colour }, index) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={category === id}
+              title={`${label}. Drag it, or press ⌥ and an arrow key, to move it`}
+              data-colour={colour || undefined}
+              data-dragged={drag?.id === id ? "" : undefined}
+              draggable
+              onClick={() => pick(id)}
+              onKeyDown={(event) => {
+                const by = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+                if (!event.altKey || by === 0) return;
+                event.preventDefault();
+                placeCategory(id, Math.max(0, index + by));
+              }}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                // A type of its own, so that no text field takes it for text.
+                event.dataTransfer.setData("application/x-foyer-category", id);
+                setDrag({ id, order: categories.map((entry) => entry.id) });
+              }}
+              onDragOver={(event) => {
+                if (!drag) return;
+                event.preventDefault();
+                // Names differ in width. Before the middle of a wide one, the two would swap back and forth under a still pointer.
+                const { left, width } = event.currentTarget.getBoundingClientRect();
+                const isPast = event.clientX > left + width / 2;
+                const own = drag.order.indexOf(drag.id);
+                if (own < index ? isPast : own > index && !isPast) setDrag({ ...drag, order: movedTo(drag.order, drag.id, index) });
+              }}
+              onDrop={(event) => {
+                if (!drag) return;
+                event.preventDefault();
+                placeCategory(drag.id, drag.order.indexOf(drag.id));
+              }}
+              onDragEnd={() => setDrag(null)}
+            >
+              {isIcon(icon) ? <Icon name={icon} size={13} /> : null}
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <AddCategory onAdded={pick} />
       </div>
       {category === "" ? null : (
-        <div className="fy-category" data-exact={isExact ? "" : undefined}>
+        <div key={category} className="fy-category" data-exact={isExact ? "" : undefined}>
           <WaitingOutside
             category={category}
             label={label}
             listed={isFiltered ? filtered.flatMap(({ refs }) => refs) : null}
             hidden={filter?.hidden ?? []}
-            onShowAll={() => choose("")}
+            onShowAll={() => pick("")}
           />
           {!isFiltered ? (
             <CategoryProjects category={category} alone isLoading={filter !== null && !filter.ready && filter.keys.length > 0} />
-          ) : features.sidebarProjects ? (
-            <CategoryProjects category={category} />
+          ) : hasFold ? (
+            <CategoryProjects category={category} isOpen={isFoldOpen} onToggle={setFoldOpen} />
           ) : null}
+          {/* One place for both looks, so the open list stays when the first project turns one into the other. */}
+          <AddProjects category={category} label={label} inWords={!hasFold} />
+          {current ? <EditCategory category={current} onRemoved={() => pick("")} /> : null}
         </div>
       )}
     </>
@@ -201,8 +255,12 @@ function CategoryProjects({
   category,
   alone = false,
   isLoading = false,
+  isOpen = false,
+  onToggle,
 }: {
   readonly category: string;
+  readonly isOpen?: boolean;
+  readonly onToggle?: (isOpen: boolean) => void;
   readonly alone?: boolean;
   readonly isLoading?: boolean;
 }) {
@@ -229,19 +287,14 @@ function CategoryProjects({
       {shown.length === 0 && isLoading ? (
         <Empty>T3 has not loaded these projects yet. Their machine may be offline.</Empty>
       ) : shown.length === 0 ? (
-        <Empty>
-          No projects here yet.{" "}
-          <button type="button" className="fy-link" onClick={() => openSettings("projects")}>
-            Sort your projects
-          </button>
-        </Empty>
+        <Empty>No projects here yet.</Empty>
       ) : null}
     </div>
   );
   return alone ? (
     list
   ) : (
-    <details className="fy-disclosure">
+    <details className="fy-disclosure" open={isOpen} onToggle={(event) => onToggle?.(event.currentTarget.open)}>
       <summary>{plural(shown.length, "project")}</summary>
       {list}
     </details>
@@ -265,7 +318,7 @@ function Routed() {
     .sort((a, b) => b.createdAt - a.createdAt);
   if (routed.length === 0) return null;
   return (
-    <details className="fy-disclosure">
+    <details className="fy-disclosure fy-routed">
       <summary>Routed · {plural(routed.length, "delivery", "deliveries")}</summary>
       {routed.slice(0, 12).map((thread) => (
         <button

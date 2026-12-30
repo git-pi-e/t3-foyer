@@ -3,7 +3,7 @@ import { useLayoutEffect, useState, type ReactNode } from "react";
 import { saveProjectNotes, updateConfig, useConfig, EMPTY_NOTES } from "../../core/config";
 import { useStartThread, useWorkspace } from "../../core/data";
 import { duration, foldersFirst, plural, when } from "../../core/format";
-import { fill, inbox, nextStep, readyToReview, running, type ProjectActivity } from "../../core/model";
+import { fill, inbox, nextStep, projectNamed, readyToReview, running, type ProjectActivity } from "../../core/model";
 import { useFolder, useLocalEnvironment } from "../../host/files";
 import { useLocation, useNavigation } from "../../host/navigation";
 import type { FoyerEntry, FoyerThread, FoyerView } from "../../host/types";
@@ -179,7 +179,7 @@ function ProjectPage({ projectKey }: { readonly projectKey: string }) {
   const { projects } = useWorkspace();
   const now = useNow();
   const [editing, setEditing] = useState(false);
-  const entry = projects.find(({ project }) => project.key === projectKey);
+  const entry = projectNamed(projects, projectKey);
   if (!entry) {
     return (
       <PageFrame crumbs={["Projects"]}>

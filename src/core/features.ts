@@ -282,6 +282,13 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         needs: ["projects", "navigation"],
       },
       {
+        id: "categorySwipe",
+        label: "Swipe between categories",
+        detail: "Two fingers sideways on the sidebar go from one category to the next, like workspaces",
+        slots: ["sidebarTop"],
+        needs: ["projects", "projectFilter"],
+      },
+      {
         id: "sidebarRouted",
         label: "Routed",
         detail: "Threads that an agent or a schedule started",
@@ -385,7 +392,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "shortcuts",
         label: "Keyboard shortcuts",
-        detail: "⌘⌥G Home, ⌘⌥O Open Loops, ⌘⌥L Library, ⌘⌥K Fleet, ⌘⌥Y activity, ⌘⌥X mark a place, ⌘⌥F focus, ⌘⌥, settings",
+        detail: "⌘⌥G Home, ⌘⌥O Open Loops, ⌘⌥L Library, ⌘⌥K Fleet, ⌘⌥Y activity, ⌘⌥X mark a place, ⌘⌥[ and ⌘⌥] categories, ⌘⌥F focus, ⌘⌥, settings",
         slots: ["layout"],
         needs: ["navigation"],
       },

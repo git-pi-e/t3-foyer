@@ -44,7 +44,7 @@ The buttons shrink to icons when the thread's title needs the room. In a small w
 
 | Part | What it does |
 | --- | --- |
-| Save as decision | The signpost button under your messages and under the last reply of each turn. It takes the words you selected, or a short message as it is, and you can change them before you save. Each message holds one decision, and the same button changes or removes it |
+| Save as decision | The signpost button under your messages and under the last reply of each turn. It takes the words you selected, or a short message as it is, and you can change them before you save. T3's bar beside selected words has the button too. Each message holds one decision, and the same button changes or removes it |
 | Note on an answer | **Add a note** on a question card. The note goes along with the answer you pick |
 | Written questions | Lists threads that ended with a question or a next step in plain text in the Inbox and in Open Loops. The cross in the Inbox puts one aside |
 | Mark a place | Press ⌘⌥X, drag a box, and say what should change. The cut-out, its position and your note go into the message you are writing. It works on an enlarged picture too |
@@ -94,7 +94,9 @@ What to know about it:
 | --- | --- |
 | Navigation | Links to pages, projects, notes folders or web addresses |
 | More tools | Items marked **In More** under **Customize → Sidebar items**. No switch |
-| Categories | Group your projects, and see the threads of one group at a time. A fold leads to each project's page |
+| Categories | Group your projects, and see the threads of one group at a time. A fold leads to each project's page. The plus beside the categories makes a new one, with an icon and a colour if you like. Drag one to another place, or press ⌥ and an arrow key on it. The dots in a category rename, move or remove it |
+| Swipe between categories | Two fingers sideways on the sidebar go to the next category, like workspaces in a browser. ⌘⌥[ and ⌘⌥] do the same |
+| Add projects | The plus in a category lists all your projects, to tick in or out. **New project** opens T3's own dialog for a folder, a new folder or a Git address, and the project then joins the category. Part of Categories, no switch |
 | Routed | Threads that an agent or a schedule started |
 | Agents & Functions | Your agents and active scheduled tasks |
 | Next waiting thread | The button beside the status line, and ⌘⌥J, go to the next thread that waits for your answer |
@@ -151,7 +153,7 @@ What is different from Fleet's own frontend:
 
 ## Themes
 
-`node bin/foyer.mjs themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme and its wallpaper together. They are ordinary T3 themes, so they also work without Foyer.
+`foyer themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme and its wallpaper together. They are ordinary T3 themes, so they also work without Foyer.
 
 | Theme | Wallpaper |
 | --- | --- |

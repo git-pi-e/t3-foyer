@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { answerText, decisionsFrom, listed, merged, needsOlder } from "../src/core/decisions.ts";
 import { guidesIn, leftOut } from "../src/core/guides.ts";
-import { categoryStep, filterKeys, nextWaiting } from "../src/core/model.ts";
+import { addedProject, categoryStep, filterKeys, movedNotes, movedTo, nextWaiting, projectNamed } from "../src/core/model.ts";
 import { asDecision, draftFor, homeOf, movedAlong, readSaved, withSaved } from "../src/core/saved.ts";
 
 const decision = (key, at, answer = "Yes") => ({ key, topic: "", question: `Question ${key}`, answer, asked: at - 1, at });
@@ -135,6 +135,44 @@ test("a search counts as cut only when guides were still coming at its end", () 
   assert.equal(leftOut(["a/.cursorrules"]), true);
   // Neither source files with such a name nor guides that are never listed.
   assert.equal(leftOut(["src/AgentsTool.ts", "src/ClaudeSkills.ts", ".repos/effect/README.md"]), false);
+});
+
+test("the project that T3's dialog added is told apart from others", () => {
+  const added = (now, shown, hasLanded = false) => addedProject({ known: new Set(["a", "b"]), now, shown, hasLanded });
+  assert.equal(added(["a", "b", "new"], "new"), "new");
+  // T3 shows it before the list has it.
+  assert.equal(added(["a", "b"], "new", true), null);
+  // An agent or another machine brings one, and nobody asked for that.
+  assert.equal(added(["a", "b", "x"], null), null);
+  assert.equal(added(["a", "b", "x"], "a"), null);
+  assert.equal(added(["a", "b", "x", "new"], "new"), "new");
+  // The folder was a project already. Without the dialog having gone there, it is only a page the person opened.
+  assert.equal(added(["a", "b"], "b", true), "b");
+  assert.equal(added(["a", "b"], "b", false), null);
+});
+
+test("an entry moves to another place and nothing else changes", () => {
+  assert.deepEqual(movedTo(["a", "b", "c"], "a", 1), ["b", "a", "c"]);
+  assert.deepEqual(movedTo(["a", "b", "c"], "c", 0), ["c", "a", "b"]);
+  assert.deepEqual(movedTo(["a", "b", "c"], "a", 9), ["b", "c", "a"]);
+  assert.deepEqual(movedTo(["a", "b"], "x", 0), ["a", "b"]);
+});
+
+test("project settings follow a project when Git names it", () => {
+  const notes = (category, more = {}) => ({ category, tags: [], link: "", nextStep: "", nextStepAt: 0, ...more });
+  const repo = { key: "repo:x", members: [{ ref: "mac:1" }, { ref: "server:2" }] };
+  assert.deepEqual(movedNotes([repo], { "mac:1": notes("work"), other: notes("fun") }, ["work", "fun"]), { notes: { "repo:x": notes("work"), other: notes("fun") }, copies: [] });
+  // What is known under the lasting name wins, and gaps are filled.
+  assert.deepEqual(movedNotes([repo], { "mac:1": notes("work", { link: "l" }), "repo:x": notes("fun") }, ["work", "fun"]), { notes: { "repo:x": notes("fun", { link: "l" }) }, copies: [{ key: "repo:x", category: "fun" }] });
+  assert.deepEqual(movedNotes([repo], { "mac:1": notes("work"), "repo:x": notes("") }, ["work", "fun"]), { notes: { "repo:x": notes("work") }, copies: [] });
+  // A category that was removed does not count, and the one that was just chosen does.
+  assert.deepEqual(movedNotes([repo], { "mac:1": notes("work"), "repo:x": notes("gone") }, ["work", "fun"]), { notes: { "repo:x": notes("work") }, copies: [] });
+  // What was stored under the old name still finds the project.
+  assert.equal(projectNamed([{ project: repo }], "mac:1")?.project, repo);
+  assert.equal(projectNamed([{ project: repo }], "mac:9"), undefined);
+  assert.equal(movedNotes([repo], { "repo:x": notes("fun") }, ["work", "fun"]), null);
+  // A plain folder keeps its id as its name.
+  assert.equal(movedNotes([{ key: "mac:3", members: [{ ref: "mac:3" }] }], { "mac:3": notes("work") }, ["work", "fun"]), null);
 });
 
 test("a category filters by every group of T3's that holds one of its projects and is in its list", () => {

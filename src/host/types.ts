@@ -136,6 +136,16 @@ export interface FoyerThreadRef {
   readonly id: string;
 }
 
+export interface FoyerAddProject {
+  /** Whether T3's dialog is on screen. */
+  readonly isOpen: boolean;
+  /** Whether T3 went to a page while its dialog was open, which it does for the project it added or found. */
+  readonly hasLanded: boolean;
+  /** The project of the page T3 shows. */
+  readonly shown: string | null;
+  readonly open: () => void;
+}
+
 export interface FoyerProjectFilter {
   /** The projects T3's thread list is limited to. Empty means all. */
   readonly keys: ReadonlyArray<string>;
@@ -277,7 +287,11 @@ export interface Location {
 }
 
 export type MessageButtonComponent = ComponentType<
-  ButtonHTMLAttributes<HTMLButtonElement> & { readonly label: string; readonly "data-saved"?: string | undefined }
+  ButtonHTMLAttributes<HTMLButtonElement> & {
+    readonly label: string;
+    readonly inWords?: boolean | undefined;
+    readonly "data-saved"?: string | undefined;
+  }
 >;
 
 export type ProjectIconComponent = ComponentType<{

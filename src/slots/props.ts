@@ -93,6 +93,13 @@ export interface MessageProps {
   readonly label?: string | undefined;
 }
 
+/** T3's bar beside words that are selected in a reply. */
+export interface SelectionProps {
+  readonly dismiss: () => void;
+  /** Only given for a page inside a frame, where the chat's own selection means nothing. */
+  readonly className?: string | undefined;
+}
+
 export interface DocumentProps {
   readonly text: string;
   readonly loading?: boolean | undefined;

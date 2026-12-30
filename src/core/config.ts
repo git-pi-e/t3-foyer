@@ -37,6 +37,7 @@ export type FeatureId =
   | "sidebarNav"
   | "sidebarCategories"
   | "sidebarProjects"
+  | "categorySwipe"
   | "sidebarRouted"
   | "sidebarAgents"
   | "sidebarStatus"
@@ -78,9 +79,15 @@ export interface NavItem {
   readonly more: boolean;
 }
 
+export const CATEGORY_COLOURS = ["blue", "teal", "green", "amber", "orange", "red", "pink", "violet"] as const;
+export const MOST_CATEGORIES = 12;
+
 export interface Category {
   readonly id: string;
   readonly label: string;
+  /** One of Foyer's icons, and one of the colours above. Both can be empty. */
+  readonly icon?: string | undefined;
+  readonly colour?: string | undefined;
 }
 
 export interface ProjectNotes {
@@ -174,6 +181,7 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "sidebarNav",
   "sidebarCategories",
   "sidebarProjects",
+  "categorySwipe",
   "sidebarRouted",
   "sidebarAgents",
   "sidebarStatus",
@@ -423,6 +431,15 @@ function newSwitches(saved: Json, base: FoyerConfig["features"]): FoyerConfig["f
 }
 
 /** Reads any saved or imported value. Wrong or missing parts take the defaults. */
+/** A file edited by hand can leave an id out or use one twice. Moving one of the two would then lose the other. */
+function withOwnId(entry: Category, index: number, all: ReadonlyArray<Category>): Category {
+  if (entry.id !== "" && all.findIndex(({ id }) => id === entry.id) === index) return entry;
+  // The same each time, because the settings are read again in every window.
+  let id = `category-${index}`;
+  while (all.some((other) => other.id === id)) id += "+";
+  return { ...entry, id };
+}
+
 export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONFIG): FoyerConfig {
   if (!isObject(value)) return base;
   const part = (key: string): Json => (isObject(value[key]) ? (value[key] as Json) : {});
@@ -465,11 +482,14 @@ export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONF
     categories: Array.isArray(value.categories)
       ? value.categories
           .filter(isObject)
-          .slice(0, 12)
-          .map((entry, index) => ({
-            id: text(entry.id, `category-${index}`, 80),
+          .slice(0, MOST_CATEGORIES)
+          .map((entry) => ({
+            id: text(entry.id, "", 80),
             label: text(entry.label, "Untitled", 24),
+            ...(text(entry.icon, "", 40) === "" ? {} : { icon: text(entry.icon, "", 40) }),
+            ...(CATEGORY_COLOURS.some((name) => name === entry.colour) ? { colour: String(entry.colour) } : {}),
           }))
+          .map(withOwnId)
       : base.categories,
     projects: isObject(value.projects) ? readProjects(value.projects) : base.projects,
     vault: {

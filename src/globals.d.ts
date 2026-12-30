@@ -8,8 +8,6 @@ declare const __FOYER_BUILD__: {
   readonly foyer: string;
   readonly t3: string;
   readonly builtAt: string;
-  /** Where the source lives on the machine that built it. */
-  readonly folder: string;
   readonly offSlots: ReadonlyArray<FoyerOffPart>;
   readonly offCapabilities: ReadonlyArray<FoyerOffPart>;
 };

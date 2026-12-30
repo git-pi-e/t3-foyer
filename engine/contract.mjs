@@ -77,6 +77,12 @@ export const SLOTS = [
     export: "MessageCopyButton",
     label: "Buttons under a message",
   },
+  {
+    id: "selection",
+    module: "components/chat/AssistantSelectionMenu",
+    export: "AssistantSelectionMenu",
+    label: "Bar for selected words",
+  },
 ];
 
 /**
@@ -100,6 +106,7 @@ export const CAPABILITIES = [
   { id: "usage", label: "Cache and tokens" },
   { id: "replies", label: "Text of the last reply" },
   { id: "decisions", label: "Answers to question cards" },
+  { id: "addProject", label: "Adding a project" },
   { id: "projectFilter", label: "Project filter of the thread list" },
   { id: "messageTools", label: "Thread of a message" },
   { id: "family", label: "Subagents of a thread" },
@@ -131,4 +138,5 @@ export const DOM_HOOKS = [
   'data-slot="sidebar-wrapper"',
   'data-slot="sidebar-inner"',
   'data-slot="sidebar-content"',
+  "data-server-browser-surface",
 ];

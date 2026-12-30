@@ -12,8 +12,7 @@ import {
   parseMetrics,
   writableFolder,
   type Metrics,
-  type ProjectActivity,
-} from "./model";
+  type ProjectActivity, projectNamed } from "./model";
 
 export function useWorkspace(): {
   readonly threads: ReadonlyArray<FoyerThread>;
@@ -69,7 +68,7 @@ export function useAskVault() {
   return async (question: string) => {
     const home = writableFolder(projects, local, vault.path)?.project.key;
     const target =
-      projects.find(({ project }) => project.key === vault.askProject) ??
+      projectNamed(projects, vault.askProject) ??
       projects.find(({ project }) => project.key === home) ??
       projects.find(({ project }) => project.scratch) ??
       projects[0];

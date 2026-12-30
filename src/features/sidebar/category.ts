@@ -56,7 +56,37 @@ export function useCategory() {
     setUi({ category: id });
     filter?.set(keys);
   };
-  return { category, categories: config.categories, filter, keysOf, choose };
+  /** For a person's own choice. T3 starts another list at its top as well. */
+  const pick = (id: string) => {
+    choose(id);
+    for (let node = document.querySelector('[data-slot="sidebar-content"]'); node; node = node.parentElement) if (node.scrollTop > 0) node.scrollTop = 0;
+  };
+  return { category, categories: config.categories, filter, keysOf, choose, pick };
+}
+
+let stepper: ((direction: 1 | -1) => void) | null = null;
+/** For the keyboard, which has no place in the sidebar. Does nothing while the categories are off. */
+export const stepCategory = (direction: 1 | -1) => stepper?.(direction);
+
+export function useStepper(step: (direction: 1 | -1) => void) {
+  useEffect(() => {
+    stepper = step;
+    return () => {
+      if (stepper === step) stepper = null;
+    };
+  });
+}
+
+/** The category before or after the one that is on, with All as the first. */
+export function useCategorySteps() {
+  const { category, categories, pick } = useCategory();
+  const row = ["", ...categories.map(({ id }) => id)];
+  const after = (direction: 1 | -1) => row[row.indexOf(category) + direction];
+  const step = (direction: 1 | -1) => {
+    const next = after(direction);
+    if (next !== undefined) pick(next);
+  };
+  return { has: (direction: 1 | -1) => after(direction) !== undefined, step };
 }
 
 /** Follows changes from either side: a project that joins the category, and a filter chosen in T3. */
