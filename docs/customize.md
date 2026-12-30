@@ -22,7 +22,7 @@ The settings are saved on this device. To set the defaults for a new device, exp
 
 Foyer follows every other theme as well. It measures the theme's colours while it runs, moves text that would be too faint to read, and thins its own tints where they would get in the way.
 
-The wallpaper starts on **Automatic**. A theme with its own picture keeps it, and other themes get Harbor. Each photo is shaded just enough for the greeting to read on it.
+**Look → Wallpaper** has a choice of its own for Home, for Foyer's pages and for your chats. Home starts on **Automatic**: a theme with its own picture keeps it, each of Foyer's themes gets the wallpaper it was drawn for, and every other theme gets Harbor. Pages start on **Same as Home**, and chats on **None**. Each photo is shaded just enough for the greeting to read on it, and in a chat the theme's own background covers most of it.
 
 ## Icons
 

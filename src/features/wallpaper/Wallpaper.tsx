@@ -4,15 +4,7 @@ import { createPortal } from "react-dom";
 import { useConfig } from "../../core/config";
 import { BLACK, shadeFor, WHITE, type Rgb } from "../../core/readable";
 import { reportFault } from "../../kernel/slot";
-import {
-  AUTOMATIC_FALLBACK,
-  copyOf,
-  keepCopy,
-  useThemeBackground,
-  useWallpapers,
-  type Tone,
-  type Wallpaper,
-} from "./store";
+import { copyOf, keepCopy, useAutomatic, useWallpapers, type Tone, type Wallpaper } from "./store";
 
 // Hills and lines are drawn in the theme's own colours, so they change with it.
 const RIDGES = [
@@ -144,48 +136,60 @@ function Layer({ wallpaper }: { readonly wallpaper: Wallpaper }) {
   );
 }
 
-// Whether the new thread page is on screen. The headline reports it when it mounts.
-let homeCount = 0;
-const homeListeners = new Set<() => void>();
-const setHome = (change: number) => {
-  homeCount += change;
-  for (const listener of homeListeners) listener();
+export type Place = "home" | "pages" | "chats";
+
+// What is on screen. The headline of Home and each of Foyer's pages say so themselves while they are there.
+const shown = { home: 0, pages: 0 };
+const placeListeners = new Set<() => void>();
+const report = (place: "home" | "pages", change: number) => {
+  shown[place] += change;
+  for (const listener of placeListeners) listener();
+};
+const followPlace = (listener: () => void) => {
+  placeListeners.add(listener);
+  return () => {
+    placeListeners.delete(listener);
+  };
 };
 
-export function useReportHome() {
+export function useReportPlace(place: "home" | "pages") {
   useEffect(() => {
-    setHome(1);
-    return () => setHome(-1);
-  }, []);
+    report(place, 1);
+    return () => report(place, -1);
+  }, [place]);
 }
 
-export function useOnHome(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      homeListeners.add(listener);
-      return () => {
-        homeListeners.delete(listener);
-      };
-    },
-    () => homeCount > 0,
-  );
+/** Whether T3's own area shows Home. One of Foyer's pages can lie in front of it. */
+export const useOnHome = (): boolean => useSyncExternalStore(followPlace, () => shown.home > 0);
+
+/** What is in front. */
+export const usePlace = (): Place => useSyncExternalStore(followPlace, () => (shown.pages > 0 ? "pages" : shown.home > 0 ? "home" : "chats"));
+
+/** The choice for a place, after it has followed Home where it should. */
+function useChoice(place: Place): string {
+  const { wallpaper } = useConfig();
+  return wallpaper[place] === "same" ? wallpaper.home : wallpaper[place];
 }
 
-/** The wallpaper in use. Automatic means the theme's own picture, when it has one. */
-export function useActiveWallpaper(): Wallpaper | null {
-  const { features, wallpaper } = useConfig();
+/** The wallpaper of a place, or null where there is none. */
+export function useWallpaperOf(place: Place): Wallpaper | null {
+  const { features } = useConfig();
+  const choice = useChoice(place);
+  const automatic = useAutomatic();
   const wallpapers = useWallpapers();
-  const themed = useThemeBackground();
   if (!features.wallpaper) return null;
-  const automatic = themed ? "theme" : AUTOMATIC_FALLBACK;
-  const wanted = wallpaper.active === "auto" ? automatic : wallpaper.active;
-  const found = wallpapers.find(({ id }) => id === wanted) ?? null;
-  return found?.kind === "theme" && !themed ? null : found;
+  const wanted = choice === "auto" ? automatic : choice;
+  return wallpapers.find(({ id }) => id === wanted) ?? null;
 }
 
-export function useTone(wallpaper: Wallpaper | null): Tone {
+/** Light or dark glass, for Home and for Foyer's pages. */
+export function useTone(): Tone {
   const { tone } = useConfig().glass;
-  return tone === "auto" ? (wallpaper?.tone ?? "theme") : tone;
+  const isPage = usePlace() === "pages";
+  const pages = useWallpaperOf("pages");
+  const home = useWallpaperOf("home");
+  // A chat has no glass, so it keeps the tone of Home. Another one would make the browser style the whole window again on the way there.
+  return tone === "auto" ? (((isPage && pages) || home)?.tone ?? "theme") : tone;
 }
 
 /** T3's main area. It is replaced when the route changes, so this follows it. */
@@ -206,27 +210,23 @@ function useMainElement(): HTMLElement | null {
 
 /** Puts the wallpaper behind T3's own pages. */
 export function WallpaperHost() {
-  const config = useConfig();
   const onHome = useOnHome();
-  const wallpaper = useActiveWallpaper();
+  const wallpaper = useWallpaperOf(onHome ? "home" : "chats");
   const main = useMainElement();
-  // A theme with a picture already places it on T3's pages, so Automatic leaves that to the theme.
-  const byTheme = config.wallpaper.active === "auto" && wallpaper?.kind === "theme";
-  const shown =
-    wallpaper !== null && !byTheme && (onHome || config.wallpaper.show === "everywhere");
+  // A theme with a picture already places it on T3's pages.
+  const isShown = wallpaper !== null && wallpaper.kind !== "theme";
   useEffect(() => {
-    if (!shown || !main) return;
+    if (!isShown || !main) return;
     main.dataset.foyerWall = onHome ? "home" : "chat";
     return () => {
       delete main.dataset.foyerWall;
     };
-  }, [shown, main, onHome]);
-  return shown && main ? createPortal(<Layer wallpaper={wallpaper} />, main) : null;
+  }, [isShown, main, onHome]);
+  return isShown && main ? createPortal(<Layer wallpaper={wallpaper} />, main) : null;
 }
 
 /** Puts the wallpaper behind one of Foyer's pages. */
 export function PageWallpaper() {
-  const { show } = useConfig().wallpaper;
-  const wallpaper = useActiveWallpaper();
-  return wallpaper && show !== "home" ? <Layer wallpaper={wallpaper} /> : null;
+  const wallpaper = useWallpaperOf("pages");
+  return wallpaper ? <Layer wallpaper={wallpaper} /> : null;
 }

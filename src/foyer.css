@@ -209,7 +209,7 @@
   box-shadow: inset 0 0 0 1px var(--fy-line);
 }
 
-:is(.fy-segmented, .fy-categories) button[aria-pressed="true"] {
+.fy-segmented button[aria-pressed="true"] {
   background: var(--fy-safe-selected, var(--popover, white)) !important;
   color: var(--fy-safe-selected-fg, var(--foreground, inherit));
   box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
@@ -1064,9 +1064,9 @@ main[data-foyer-wall] :has(> [data-chat-column]) {
 }
 
 /*
- * Four kinds stand in the header, and each looks like what it does.
- * A capsule holds the lists of one thing: first the project's, then the thread's, in the order of the title beside them.
- * The switch for the activity panel stays pressed. Cache and tokens is a number to read. Mark is an action, and stands alone.
+ * Each kind of button looks like what a press does.
+ * A number to read is plain text. What drops a list has an arrow, and all of those share one tray.
+ * What starts something is outlined. The switch for a panel is a bare icon, as T3's own beside it.
  */
 html .fy-header-controls :is(.fy-header-pill, .fy-button, .fy-header-group) {
   border-color: var(--fy-line) !important;
@@ -1075,7 +1075,7 @@ html .fy-header-controls :is(.fy-header-pill, .fy-button, .fy-header-group) {
 }
 
 .fy-header-controls :is(.fy-header-pill, .fy-button) {
-  min-height: 2.125rem;
+  min-height: 2rem;
   transition:
     background-color 120ms ease-out,
     scale 100ms ease-out;
@@ -1094,46 +1094,57 @@ html .fy-header-controls :is(.fy-header-pill, .fy-button):is(:hover, [aria-expan
   display: flex;
   flex: none;
   align-items: center;
-  height: 2.125rem;
+  gap: 1px;
+  height: 2rem;
   padding: 0.125rem;
   border: 1px solid;
-  border-radius: 999px;
+  border-radius: 0.625rem;
 }
 
-/* A capsule whose buttons are all switched off, or all in the menu for more, would be an empty ring. */
+/* A tray whose buttons are all switched off would be an empty box. */
 .fy-header-group:not(:has(button)),
-.fy-header-controls:is([data-room="lean"], [data-room="few"]) .fy-header-group:not(:has(button:not(.fy-switcher *))),
-.fy-header-controls[data-room="few"] .fy-header-group:not(:has(button:not([data-fits="icons"]))),
-.fy-header-controls[data-room="none"] .fy-header-group:not(:has(button:not([data-fits]))) {
+.fy-header-controls:is([data-room="few"], [data-room="none"]) .fy-header-group[data-kind="look"]:not(:has(button:not([data-fits]))) {
   display: none;
 }
 
 html .fy-header-controls .fy-header-group :is(.fy-header-pill, .fy-button) {
-  min-height: 1.75rem;
-  padding-inline: 0.6rem;
+  min-height: 1.625rem;
+  padding-inline: 0.625rem 0.5rem;
+  gap: 0.35rem;
   border-color: transparent !important;
+  border-radius: 0.5rem;
 }
 
 html .fy-header-controls .fy-header-group :is(.fy-header-pill, .fy-button):not(:hover, [aria-expanded="true"], [aria-pressed="true"]) {
   background: none;
 }
 
-/* A switch that is on keeps a ring, which an open list does not have. */
-html .fy-header-controls :is(.fy-header-pill, .fy-header-group .fy-button)[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, currentcolor 62%, transparent);
+/* On the tray's own ground, a hover needs its own step, and an open list one more. */
+html .fy-header-controls .fy-header-group :is(.fy-header-pill, .fy-button):hover {
+  background: color-mix(in oklab, currentcolor 11%, transparent);
 }
 
-.fy-header-cap {
-  display: flex;
-  flex: none;
-  margin-inline: 0.3rem 0.1rem;
-  pointer-events: none;
+html .fy-header-controls .fy-header-group :is(.fy-header-pill, .fy-button):is([aria-expanded="true"], [aria-pressed="true"]) {
+  background: color-mix(in oklab, currentcolor 18%, transparent);
+}
+
+/* The arrow says that a list drops from here. While there is room for the names, they need no icons. */
+.fy-header-group .fy-header-pill > .fy-icon:last-child {
+  opacity: 0.6;
+}
+
+.fy-header-group .fy-header-pill:is(:hover, [aria-expanded="true"]) > .fy-icon:last-child {
+  opacity: 1;
+}
+
+.fy-header-controls[data-room="full"] .fy-header-group .fy-header-pill > .fy-icon:first-child {
+  display: none;
 }
 
 html .fy-header-controls .fy-header-readout {
-  gap: 0.3rem;
   padding-inline: 0.45rem;
   border-color: transparent !important;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -1142,16 +1153,43 @@ html .fy-header-controls .fy-header-readout:not(:hover, [aria-expanded="true"]) 
   background: none;
 }
 
+.fy-header-readout small {
+  margin-inline-start: 0.4rem;
+  font-size: inherit;
+  font-weight: 620;
+}
+
+.fy-header-readout[data-cache="soon"] small {
+  color: color-mix(in oklab, var(--fy-warn) 55%, currentcolor);
+}
+
 html .fy-header-controls .fy-header-action {
-  border-color: color-mix(in oklab, var(--fy-primary) 55%, var(--fy-line)) !important;
+  border-color: color-mix(in oklab, currentcolor 30%, transparent) !important;
+  border-radius: 0.625rem;
 }
 
 html .fy-header-controls .fy-header-action:not(:hover) {
-  background: color-mix(in oklab, var(--fy-primary) 14%, var(--fy-head-bg));
+  background: none;
 }
 
-.fy-header-action .fy-icon {
-  color: color-mix(in oklab, var(--fy-primary) 70%, currentcolor);
+/* It closes the gap that T3 leaves before its own three. In a narrow window those are wider, and there is no gap. */
+@media (min-width: 40rem) {
+  html .fy-header-controls .fy-header-panel {
+    margin-inline-end: -1.25rem;
+  }
+}
+
+html .fy-header-controls .fy-header-panel {
+  justify-content: center;
+  width: 2rem;
+  min-width: 2rem;
+  padding: 0;
+  border-color: transparent !important;
+  border-radius: 0.5rem;
+}
+
+html .fy-header-controls .fy-header-panel:not(:hover, [aria-pressed="true"]) {
+  background: none;
 }
 
 .fy-header-more {
@@ -1160,7 +1198,9 @@ html .fy-header-controls .fy-header-action:not(:hover) {
 
 /* With every list switched off there is nothing to put in the menu. */
 .fy-header-controls[data-room="none"]:not(:has(.fy-header-pill[data-fits])) .fy-header-more,
-.fy-header-controls[data-room="few"]:not(:has(.fy-header-pill[data-fits="icons"])) .fy-header-more {
+.fy-header-controls[data-room="few"]:not(:has(.fy-header-pill[data-fits="icons"])) .fy-header-more,
+.fy-header-controls[data-room="none"]:not(:has(.fy-header-pill[data-fits])) .fy-header-group[data-kind="lists"],
+.fy-header-controls[data-room="few"]:not(:has(.fy-header-pill[data-fits])) .fy-header-group[data-kind="lists"] {
   display: none;
 }
 
@@ -1175,17 +1215,23 @@ html .fy-header-controls .fy-header-action:not(:hover) {
   text-align: center;
 }
 
+/* How many there are is only told. How many wait for an answer is marked. */
+.fy-header-pill em[data-quiet] {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  font-size: 0.75rem;
+}
+
 /* The names go first. A number that is the whole point of its button stays. */
-.fy-header-controls:not([data-room="full"]) .fy-header-pill:not(.fy-header-readout) > span,
-.fy-header-controls:is([data-room="few"], [data-room="none"]) .fy-header-cap,
-.fy-header-controls:is([data-room="lean"], [data-room="few"]) .fy-switcher,
+.fy-header-controls:not([data-room="full"]) :is(.fy-header-pill:not(.fy-header-readout) > span:not(.fy-thumb), .fy-header-unit),
 .fy-header-controls[data-room="few"] .fy-header-pill[data-fits="icons"],
 .fy-header-controls[data-room="none"] .fy-header-pill[data-fits] {
   display: none;
 }
 
-.fy-header-controls:not([data-room="full"]) .fy-header-pill:not(.fy-header-readout) {
-  min-width: 2.125rem;
+.fy-header-controls:not([data-room="full"]) .fy-header-pill:not(.fy-header-readout, .fy-header-panel) {
+  min-width: 2rem;
   padding-inline: 0.5rem;
 }
 
@@ -1194,9 +1240,10 @@ html .fy-header-controls .fy-header-action:not(:hover) {
   gap: 0.375rem;
 }
 
-.fy-header-controls:not([data-room="full"]) .fy-header-group .fy-header-pill {
+html .fy-header-controls:not([data-room="full"]) .fy-header-group .fy-header-pill {
   min-width: 1.75rem;
-  padding-inline: 0.45rem;
+  gap: 0.25rem;
+  padding-inline: 0.45rem 0.35rem;
 }
 
 /* The menu for what a narrow header has no room for. */
@@ -1237,49 +1284,52 @@ html .fy-header-controls .fy-header-action:not(:hover) {
   font-variant-numeric: tabular-nums;
 }
 
-.fy-switcher {
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  height: 2.25rem;
-  padding-inline: 0.3rem;
+.fy-wall-button > .fy-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 999px;
+  box-shadow: 0 0 0 1px color-mix(in oklab, currentcolor 45%, transparent);
+}
+
+.fy-thumb-none {
+  display: grid;
+  place-items: center;
   background: var(--fy-soft);
 }
 
-/* In the header the capsule around it is the outline. */
-.fy-header-group .fy-switcher {
-  height: auto;
-  padding-inline: 0.2rem;
-  background: none;
+.fy-wall-button .fy-thumb-none > .fy-icon {
+  width: 0.75rem;
+  height: 0.75rem;
 }
 
-html .fy-header-controls .fy-header-group .fy-switcher .fy-button {
-  min-height: 1.625rem;
-  padding-inline: 0;
+.fy-wall-panel {
+  width: min(27rem, calc(100vw - 1rem));
 }
 
-.fy-switcher > button:not(.fy-button) {
-  width: 1.5rem;
-  height: 1.5rem;
+.fy-wall-picker {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-block: 0.5rem 0.75rem;
+}
+
+/* It fills the panel to its edges, so an image can be dropped anywhere on it. */
+.fy-popover.fy-wall-panel {
   padding: 0;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: transform 140ms ease-out;
 }
 
-.fy-switcher > button:not(.fy-button):hover {
-  transform: scale(1.1);
+.fy-wall-panel .fy-wall-picker {
+  margin: 0;
+  padding: 0.9rem;
 }
 
-.fy-switcher > button:not(.fy-button)[aria-pressed="true"] {
-  outline: 2px solid currentcolor;
-  outline-offset: 1px;
+.fy-wall-picker > h2 {
+  font-size: 0.9375rem;
+  font-weight: 620;
 }
 
-.fy-switcher .fy-button {
-  width: 1.625rem;
-  min-height: 1.625rem;
+.fy-wall-panel .fy-wall-grid {
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
 }
 
 /* Home */
@@ -1847,7 +1897,9 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   color: var(--fy-fg);
 }
 
+/* One column that never gets wider than the sidebar, or a long name would push the rest out. */
 .fy-sidebar-top {
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 0.35rem;
 }
 
@@ -1907,69 +1959,274 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foyer-ribbon-1, var(--fy-primary)) 34%, transparent);
 }
 
-.fy-categories-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px;
+/* The category is the title of all that follows, so its name starts where the names of the threads do. */
+.fy-categories {
+  padding-block: 0.5rem 0.125rem;
 }
 
-.fy-category-new {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+/* In front of the dots, whose room for the pointer reaches up under it. */
+.fy-category-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 1.875rem;
+}
+
+.fy-category-head > .fy-popover-anchor {
+  min-width: 0;
+}
+
+.fy-category-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  height: 1.875rem;
+  padding-inline: 0.55rem;
   border-radius: 0.5rem;
   color: var(--fy-fg);
+  font-size: 1rem;
+  font-weight: 680;
+  letter-spacing: -0.012em;
   cursor: pointer;
 }
 
-.fy-category-new:hover {
+.fy-category-title[data-long] {
+  font-size: 0.875rem;
+}
+
+.fy-category-title > span:not(.fy-category-sign) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fy-category-title > .fy-icon {
+  flex: none;
+  margin-inline-start: -0.25rem;
+  opacity: 0.7;
+}
+
+.fy-category-title:is(:hover, [aria-expanded="true"]) {
   background: var(--fy-hover);
 }
 
-.fy-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 0.2rem;
-  border-radius: 0.65rem;
-  background: var(--fy-soft);
+.fy-category-title:is(:hover, [aria-expanded="true"]) > .fy-icon {
+  opacity: 1;
 }
 
-/* Each is as wide as its name, so an icon never costs a name its last letters. */
-.fy-categories button {
+/* The name of the dot under the pointer. It is not the one that is on. */
+.fy-category-head[data-peek] .fy-category-title > span {
+  opacity: 0.72;
+}
+
+.fy-category-head[data-peek] .fy-category-title > .fy-icon {
+  visibility: hidden;
+}
+
+.fy-category-sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+}
+
+.fy-category-sign[data-colour] {
+  color: var(--fy-dye);
+}
+
+.fy-category-swatch::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.1875rem;
+  background: var(--fy-dye);
+  content: "";
+}
+
+/* The name takes the room it needs, and this gets what is left. */
+.fy-category-waiting {
   display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  /* One alone in the last row would otherwise fill all of it. A longer name still gets the room it needs. */
-  min-width: fit-content;
-  max-width: calc(50% - 1px);
-  padding-inline: 0.45rem;
-  min-height: 1.75rem;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 1.75rem;
+}
+
+/* In the colour that T3 gives a thread that waits. With too little room, the words wrap to a second line that is out of sight, and the number stays. */
+.fy-outside {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-end;
+  column-gap: 0.25rem;
+  min-width: 0;
+  height: 1.75rem;
+  padding-inline: 0.55rem;
   overflow: hidden;
   border-radius: 0.5rem;
-  color: var(--fy-fg);
+  color: color-mix(in oklab, var(--fy-warn) 45%, var(--fy-fg));
   font-size: 0.75rem;
-  font-weight: 560;
-  text-overflow: ellipsis;
+  font-weight: 600;
+  line-height: 1.75rem;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.fy-categories button:hover {
-  color: var(--fy-fg);
+.fy-outside > strong {
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
 }
 
-.fy-categories button > span {
+.fy-outside:hover {
+  background: var(--fy-hover);
+}
+
+/* One for each category, in their order, with All as the ring at the start. */
+.fy-category-dots {
+  display: flex;
+  height: 1.25rem;
+  padding-inline: 0.125rem;
+}
+
+.fy-category-dots button {
+  display: grid;
+  flex: 0 1 1.5rem;
+  place-items: center;
+  min-width: 0;
+  height: 1.625rem;
+  margin-top: -0.25rem;
+  color: var(--fy-fg);
+  cursor: pointer;
+}
+
+.fy-category-dots button::before {
+  box-sizing: border-box;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: currentcolor;
+  opacity: 0.55;
+  content: "";
+  transition:
+    scale 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.fy-category-dots button:first-child:not([aria-pressed="true"])::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid;
+  background: none;
+  opacity: 0.7;
+}
+
+.fy-category-dots button:hover::before {
+  opacity: 0.85;
+  scale: 1.25;
+}
+
+.fy-category-dots button[data-waiting]::before {
+  background: var(--fy-warn);
+  opacity: 1;
+  scale: 1.2;
+}
+
+.fy-category-dots button[aria-pressed="true"]::before {
+  opacity: 1;
+  scale: 1.45;
+}
+
+/* The menu lies over them, and the half of a dot above its edge would look like a fault. */
+.fy-category-head:has([aria-expanded="true"]) + .fy-category-dots {
+  visibility: hidden;
+}
+
+.fy-category-panel {
+  width: 16rem;
+}
+
+/* The names in the menu stand right below the name in the title. */
+.fy-category-panel:has(> .fy-category-menu) {
+  margin-inline-start: -0.3125rem;
+  padding: 0.3125rem;
+}
+
+.fy-category-names {
+  display: grid;
+}
+
+.fy-category-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 1.875rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fy-category-menu button > span:not(.fy-category-sign, .fy-category-grip) {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.fy-categories [data-dragged] {
-  opacity: 0.45;
+.fy-category-menu:not([data-dragging], [data-keys]) button:hover,
+.fy-category-menu[data-keys] button:focus-visible {
+  background: var(--fy-hover);
+}
+
+.fy-category-menu button[aria-checked="true"] {
+  font-weight: 680;
+}
+
+.fy-category-menu button > .fy-icon {
+  flex: none;
+}
+
+.fy-category-menu small {
+  flex: none;
+  color: color-mix(in oklab, var(--fy-warn) 45%, var(--fy-fg));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* At the end of the row, while the pointer is on it. */
+.fy-category-grip {
+  display: none;
+  flex: none;
+  color: var(--fy-muted);
+}
+
+.fy-category-menu:not([data-keys]) [data-category]:hover > .fy-category-grip,
+.fy-category-menu [data-dragged] > .fy-category-grip {
+  display: grid;
+}
+
+.fy-category-menu [data-dragged] {
+  background: var(--fy-soft);
+  opacity: 0.55;
+}
+
+.fy-category-names + .fy-category-add {
+  position: relative;
+  margin-top: 0.6875rem;
+  color: var(--fy-muted);
+}
+
+.fy-category-add::before {
+  position: absolute;
+  inset: -0.375rem 0.5rem auto;
+  border-top: 1px solid var(--fy-line);
+  content: "";
 }
 
 /* The same eight in every theme. Only icons and dots wear them, so no text has to be read on one. */
@@ -1984,14 +2241,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 [data-colour="red"] { --fy-dye: oklch(0.62 0.2 25); }
 [data-colour="pink"] { --fy-dye: oklch(0.67 0.18 350); }
 [data-colour="violet"] { --fy-dye: oklch(0.62 0.18 295); }
-
-.fy-categories [data-colour] .fy-icon {
-  color: var(--fy-dye);
-}
-
-.fy-categories [data-colour][aria-pressed="true"] {
-  box-shadow: inset 0 -2px 0 var(--fy-dye), 0 1px 3px rgb(0 0 0 / 16%);
-}
 
 .fy-pictures {
   display: grid;
@@ -2042,7 +2291,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 }
 
 /* Only for as long as the fingers move it. */
-[data-foyer-swiping] :is([data-slot="sidebar-content"], .fy-category, .fy-routed):not([data-foyer-copy]) {
+[data-foyer-swiping] :is([data-slot="sidebar-content"], .fy-category-head, .fy-category, .fy-routed):not([data-foyer-copy]) {
   will-change: translate;
 }
 
@@ -2051,7 +2300,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   visibility: hidden;
 }
 
-[data-foyer-sliding="waiting"] :is([data-slot="sidebar-content"], .fy-category, .fy-routed):not([data-foyer-copy]) {
+[data-foyer-sliding="waiting"] :is([data-slot="sidebar-content"], .fy-category-head, .fy-category, .fy-routed):not([data-foyer-copy]) {
   opacity: 0;
 }
 
@@ -2082,7 +2331,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   gap: 2px;
 }
 
-.fy-category > :is(.fy-outside, .fy-category-alone) {
+.fy-category > .fy-category-alone {
   grid-column: 1 / -1;
 }
 
@@ -2141,31 +2390,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   width: 1rem;
   height: 1rem;
   accent-color: var(--fy-primary);
-}
-
-.fy-outside {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  width: 100%;
-  padding: 0.35rem 0.55rem;
-  border-radius: 0.5rem;
-  color: inherit;
-  font-size: 0.75rem;
-  font-weight: 560;
-  text-align: start;
-  cursor: pointer;
-}
-
-.fy-outside > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fy-outside:hover {
-  background: var(--fy-hover);
 }
 
 .fy-disclosure > .fy-category-projects {
@@ -2574,14 +2798,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 .fy-note .fy-button-quiet {
   color: var(--fy-fg);
   font-size: 0.8125rem;
-}
-
-.fy-header-pill[data-cache="soon"] .fy-icon {
-  color: var(--fy-warn);
-}
-
-.fy-header-pill[data-cache="cold"] .fy-icon {
-  opacity: 0.55;
 }
 
 .fy-header-pill.fy-clash .fy-icon {
@@ -3193,9 +3409,15 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-wall-grid {
   display: grid;
+  width: 100%;
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: 0.6rem;
-  margin-bottom: 0.75rem;
+  gap: 0.75rem 0.6rem;
+}
+
+.fy-wall-grid small {
+  display: block;
+  color: var(--fy-muted);
+  font-size: 0.6875rem;
 }
 
 .fy-wall-grid > div {
@@ -3229,20 +3451,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   width: 1.625rem;
   min-height: 1.625rem;
   background: var(--fy-base);
-}
-
-.fy-wall-grid .fy-button + .fy-button {
-  right: 2.25rem;
-}
-
-/* A filled star says "in the header" without a second ring next to the chosen picture's own. */
-.fy-wall-grid .fy-button[aria-pressed="true"] {
-  background: var(--fy-base);
-  box-shadow: none;
-}
-
-.fy-wall-grid .fy-button[aria-pressed="true"] svg {
-  fill: currentcolor;
 }
 
 .fy-nav-edit {
@@ -3291,11 +3499,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   display: none;
 }
 
-/* Without its switch, the thread's capsule can be left with nothing in it. */
-:root[data-foyer-peek] .fy-header-group:not(:has(button:not([title="Activity"]))) {
-  display: none;
-}
-
 /* Where the theme shows a picture behind the chat, Foyer's panels go as clear as T3's own. */
 :root[data-foyer-themed] :is(.fy-activity, .fy-popover) {
   background: color-mix(in oklab, var(--fy-base) 74%, transparent);
@@ -3317,7 +3520,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   .fy-button,
   .fy-switch,
   .fy-switch > span,
-  .fy-switcher button,
   .fy-popover {
     animation: none !important;
     transition: none !important;
@@ -3330,7 +3532,8 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   /* Everything else of Foyer's that fades, turns or slides by a stylesheet rule. */
   :is([class^="fy-"], [class*=" fy-"]),
   :is([class^="fy-"], [class*=" fy-"])::before,
-  :is([class^="fy-"], [class*=" fy-"])::after {
+  :is([class^="fy-"], [class*=" fy-"])::after,
+  .fy-category-dots button::before {
     animation: none !important;
     transition: none !important;
   }

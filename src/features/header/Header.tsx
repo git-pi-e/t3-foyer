@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
 import { useConfig } from "../../core/config";
 import { useWorkspace } from "../../core/data";
@@ -11,14 +11,13 @@ import type { FoyerArtifact, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { HeaderProps } from "../../slots/props";
 import { Button, Empty, Icon, IconButton, Popover } from "../../ui/kit";
-import { ProjectIcon } from "../../ui/project-icon";
 import { ActivityControl } from "../activity/Activity";
 import { ScheduleRows } from "../home/Dashboard";
 import { ClashWatch } from "../review/Clashes";
 import { ProjectDecisions, useOpenQuestions } from "../review/Decisions";
 import { MarkButton } from "../review/Mark";
 import { UsageButton } from "../review/Usage";
-import { WallpaperSwitcher } from "../wallpaper/Switcher";
+import { WallpaperButton } from "../wallpaper/Picker";
 import { useOnHome } from "../wallpaper/Wallpaper";
 import { ArtifactRows, EarlierArtifacts, ProjectContext, useThreadArtifacts } from "./panels";
 
@@ -30,14 +29,17 @@ function PanelButton({
   label,
   detail = "",
   count = 0,
+  quiet = false,
   fits = "icons",
   children,
 }: {
   readonly icon: string;
   readonly label: string;
-  /** What the panel is about, beside its title. */
+  /** The project or thread that the list belongs to, beside its title. */
   readonly detail?: string | undefined;
   readonly count?: number;
+  /** A count of what is there, where the others count what waits for the person. */
+  readonly quiet?: boolean;
   readonly fits?: Fits;
   readonly children: (close: () => void) => ReactNode;
 }) {
@@ -50,13 +52,15 @@ function PanelButton({
           data-slot="button"
           className="fy-button fy-button-pill fy-header-pill"
           title={label}
+          aria-label={count > 0 ? `${label}, ${count}` : label}
           data-icon={icon}
           data-fits={fits}
           {...button}
         >
           <Icon name={icon} size={15} />
           <span>{label}</span>
-          {count > 0 ? <em>{count}</em> : null}
+          {count > 0 ? <em data-quiet={quiet ? "" : undefined}>{count}</em> : null}
+          <Icon name="down" size={10} />
         </button>
       )}
     >
@@ -138,13 +142,34 @@ export function FocusButton() {
   );
 }
 
+/** A click this soon after the pointer has opened a list was meant to open it, and must not close it. */
+const SETTLED = 400;
+
 /**
- * One capsule for the buttons that act on the same thing, as in a toolbar on the Mac.
- * The stylesheet takes it away while none of its buttons shows.
+ * One tray for buttons that work the same way.
+ * With one list open, the pointer opens the others as it moves along, as in the menu bar of a Mac.
+ * The stylesheet takes the tray away while none of its buttons shows.
  */
-export function Group({ kind, label, children }: { readonly kind: "project" | "thread" | "look"; readonly label: string; readonly children: ReactNode }) {
+export function Group({ kind, label, children }: { readonly kind: "lists" | "look"; readonly label: string; readonly children: ReactNode }) {
+  const switchedAt = useRef(Number.NEGATIVE_INFINITY);
+  const follow = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || event.buttons !== 0) return;
+    const next = (event.target as Element).closest<HTMLElement>("button[popovertarget]");
+    const open = event.currentTarget.querySelector<HTMLElement>('button[popovertarget][aria-expanded="true"]');
+    if (!next || !open || next === open) return;
+    // What is being typed in the open list would be lost.
+    const panel = open.ownerDocument.getElementById(open.getAttribute("popovertarget") ?? "");
+    if (panel?.querySelector(":is(input, textarea):focus")) return;
+    switchedAt.current = event.timeStamp;
+    next.click();
+  };
+  const keep = (event: MouseEvent<HTMLDivElement>) => {
+    // React also sends the clicks inside an open list through here, and those are not for its button.
+    if (!event.currentTarget.contains(event.target as Element)) return;
+    if (event.nativeEvent.isTrusted && event.timeStamp - switchedAt.current < SETTLED) event.preventDefault();
+  };
   return (
-    <div role="group" aria-label={label} className="fy-header-group" data-kind={kind}>
+    <div role="group" aria-label={label} className="fy-header-group" data-kind={kind} onPointerOver={kind === "lists" ? follow : undefined} onClick={kind === "lists" ? keep : undefined}>
       {children}
     </div>
   );
@@ -167,7 +192,7 @@ function spilled(controls: Element | null | undefined): ReadonlyArray<Spilled> {
         button,
         icon: button.dataset.icon ?? "circle",
         label: button.dataset.label ?? text,
-        value: button.querySelector("em")?.textContent ?? (button.dataset.label ? text : ""),
+        value: button.dataset.value ?? button.querySelector("em")?.textContent ?? "",
       };
     });
 }
@@ -217,29 +242,27 @@ function MoreButton() {
   );
 }
 
-type Room = "full" | "icons" | "lean" | "few" | "none";
+type Room = "full" | "icons" | "few" | "none";
 
 /** T3's own buttons, and a title that can still be read. Home has only its project there. */
 const TAKEN = { home: 300, thread: 460 };
 
 /**
- * How much fits beside the breadcrumb. The names go first, then the wallpapers, which the settings have as well.
+ * How much fits beside the breadcrumb. The names go first.
  * After that the lists that matter less move into the menu for more, and at last everything but the activity button does.
  * It goes by what is there, hidden or not, so a button that comes and goes cannot make the others flicker.
  */
 function roomFor(width: number, controls: HTMLElement, onHome: boolean): Room {
   if (width < 660) return "none";
-  const pills = [...controls.querySelectorAll(".fy-header-pill, .fy-header-soon")];
-  // An icon and the ends, and then about seven pixels for each letter.
-  const labels = pills.reduce((sum, pill) => sum + 40 + 6.8 * (pill.textContent?.length || 4), 0);
-  // The number of a readout stays when the labels go.
-  const icons = pills.reduce((sum, pill) => sum + (pill.matches(".fy-header-readout, .fy-header-soon") ? 40 + 6.8 * (pill.textContent?.length || 4) : 36), 0);
-  const others = controls.querySelectorAll(".fy-button:not(.fy-header-pill, .fy-switcher *, .fy-popover *, .fy-header-more *)").length;
-  // The ends of each capsule, the gaps between them, and the project's icon.
-  const frames = controls.querySelectorAll(".fy-header-group").length * 16 + (controls.querySelector(".fy-header-cap") ? 26 : 0);
-  const left = width - TAKEN[onHome ? "home" : "thread"] - others * 36 - frames;
-  const wallpapers = controls.querySelector(".fy-switcher") ? 190 : 0;
-  return left - wallpapers >= labels ? "full" : left - wallpapers >= icons ? "icons" : left >= icons ? "lean" : "few";
+  const pills = [...controls.querySelectorAll(".fy-header-pill:not(.fy-header-panel, .fy-wall-button), .fy-header-soon")];
+  // The ends and the arrow, and then about seven pixels for each letter.
+  const labels = pills.reduce((sum, pill) => sum + 38 + 6.8 * (pill.textContent?.length || 10), 0);
+  // The number of a readout stays when the names go.
+  const icons = pills.reduce((sum, pill) => sum + 44 + 6.8 * (pill.matches(".fy-header-readout") ? (pill.textContent?.length ?? 0) - " tokens".length : (pill.querySelector("em")?.textContent?.length ?? 0)), 0);
+  const others = controls.querySelectorAll(".fy-header-panel, .fy-wall-button, .fy-button:not(.fy-header-pill, .fy-header-more *)").length;
+  // The ends of each tray and the gaps between them.
+  const left = width - TAKEN[onHome ? "home" : "thread"] - others * 36 - controls.querySelectorAll(".fy-header-group").length * 16;
+  return left >= labels ? "full" : left >= icons ? "icons" : "few";
 }
 
 function useRoom(root: React.RefObject<HTMLElement | null>, onHome: boolean) {
@@ -285,11 +308,12 @@ function ArtifactsButton({ chat }: { readonly chat: HeaderProps }) {
     ? { environmentId: chat.activeThreadEnvironmentId, id: chat.activeThreadId }
     : null;
   const artifacts = useThreadArtifacts(thread);
+  const title = useWorkspace().threads.find(({ environmentId, id }) => environmentId === thread?.environmentId && id === thread.id)?.title;
   const openFile = useOpenArtifactFile();
   const [page, setPage] = useState<FoyerArtifact | null>(null);
   return (
     <>
-      <PanelButton icon="artifacts" label="Artifacts" count={thread ? artifacts.length : 0}>
+      <PanelButton icon="artifacts" label="Artifacts" detail={title} count={thread ? artifacts.length : 0} quiet>
         {(close) => (
           <>
             <ArtifactRows
@@ -354,20 +378,12 @@ function ContextButton({ chat }: { readonly chat: HeaderProps }) {
   ) : null;
 }
 
-/** The project's own icon at the head of its buttons, the same one that stands before its name in the title. */
-function ProjectCap({ chat }: { readonly chat: HeaderProps }) {
-  const { entry } = useChatProject(chat);
-  return entry ? (
-    <span className="fy-header-cap" title={entry.project.title} aria-hidden="true">
-      <ProjectIcon project={entry.project} size={18} />
-    </span>
-  ) : null;
-}
-
 /**
  * The controls at the right of T3's chat header. Each one can fail without the others.
- * They stand in the order of the title to their left: first what belongs to the project, then what belongs to the thread.
- * Each kind has its own look: a list of the project or the thread in a capsule, a switch that stays pressed, a number to read, and an action.
+ * They are grouped by what a press does, and each kind looks like it. A number to read is plain text.
+ * What drops a list has an arrow, and all of those share one tray. What starts something is outlined.
+ * The switch for the activity panel is a bare icon beside T3's own buttons, which show and hide panels too.
+ * Whose list it is, the project's or the thread's, stands at the top of the list.
  */
 export function HeaderControls({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
   const props = slotProps as unknown as HeaderProps;
@@ -380,42 +396,14 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
   // A draft has no agent yet, so there is nothing to watch.
   const activity = features.headerActivity && props.isServerThread;
   const thread = `${props.activeThreadEnvironmentId}:${props.activeThreadId}`;
+  // A chat without a wallpaper needs no button for it. Where it is turned off, the button stays until the next chat, or its list would close under the pointer.
+  const [hadWallpaper, setHadWallpaper] = useState("");
+  if (wallpaper.chats !== "none" && hadWallpaper !== thread) setHadWallpaper(thread);
+  const offersWallpaper = wallpaper.chats !== "none" || hadWallpaper === thread;
   // Focus mode leaves Home with its composer and the button that ends it.
   const bare = focus && onHome;
   return (
     <div ref={root} className="fy-header-controls" data-room={room} data-panel={props.rightPanelOpen} data-overflow="">
-      {bare ? null : (
-        <Group kind="project" label="Project">
-          <Boundary name="header project icon">
-            <ProjectCap chat={props} />
-          </Boundary>
-          <Boundary name="header decisions">
-            <Decisions chat={props} />
-          </Boundary>
-          {features.headerContext ? (
-            <Boundary name="header context">
-              <ContextButton chat={props} />
-            </Boundary>
-          ) : null}
-          <Boundary name="header loops">
-            <Loops chat={props} />
-          </Boundary>
-        </Group>
-      )}
-      <Group kind="thread" label="Thread">
-        {/* Unmeasured, it could open wide for a moment and then stay in the way of a narrow chat. */}
-        {activity && narrow !== null ? (
-          <Boundary name="header activity">
-            <ActivityButton chat={props} narrow={narrow} />
-          </Boundary>
-        ) : null}
-        {features.headerArtifacts && !bare ? (
-          <Boundary name="header artifacts">
-            {/* A page left open closes with its thread. */}
-            <ArtifactsButton key={thread} chat={props} />
-          </Boundary>
-        ) : null}
-      </Group>
       {/* Both belong to one thread, so another one starts them afresh. */}
       {props.isServerThread ? (
         <Fragment key={thread}>
@@ -429,26 +417,53 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
         </Fragment>
       ) : null}
       {bare ? null : (
-        <Boundary name="header mark">
-          <MarkButton />
-        </Boundary>
+        <>
+          <Group kind="lists" label="Lists">
+            <Boundary name="header decisions">
+              <Decisions chat={props} />
+            </Boundary>
+            {features.headerContext ? (
+              <Boundary name="header context">
+                <ContextButton chat={props} />
+              </Boundary>
+            ) : null}
+            <Boundary name="header loops">
+              <Loops chat={props} />
+            </Boundary>
+            {features.headerArtifacts ? (
+              <Boundary name="header artifacts">
+                {/* A page left open closes with its thread. */}
+                <ArtifactsButton key={thread} chat={props} />
+              </Boundary>
+            ) : null}
+            {room === "few" || tight ? (
+              <Boundary name="header more">
+                <MoreButton />
+              </Boundary>
+            ) : null}
+          </Group>
+          <Boundary name="header mark">
+            <MarkButton />
+          </Boundary>
+        </>
       )}
-      {(room === "few" || tight) && !bare ? (
-        <Boundary name="header more">
-          <MoreButton />
-        </Boundary>
-      ) : null}
-      {/* Beside T3's own buttons for the layout of the window, because it is about how the page looks. */}
       {/* Focus mode keeps the button that ends it, however narrow the window is. */}
-      {(!tight || bare) && (onHome || wallpaper.show === "everywhere") ? (
+      {onHome || offersWallpaper ? (
         <Group kind="look" label="Look">
-          {onHome ? <FocusButton /> : null}
+          {onHome && (!tight || bare) ? <FocusButton /> : null}
           {bare ? null : (
             <Boundary name="header wallpapers">
-              <WallpaperSwitcher />
+              <WallpaperButton />
             </Boundary>
           )}
         </Group>
+      ) : null}
+      {/* Last, so it stands with T3's own buttons for panels. */}
+      {/* Unmeasured, it could open wide for a moment and then stay in the way of a narrow chat. */}
+      {activity && narrow !== null ? (
+        <Boundary name="header activity">
+          <ActivityButton chat={props} narrow={narrow} />
+        </Boundary>
       ) : null}
     </div>
   );

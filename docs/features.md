@@ -24,21 +24,21 @@ Every row has its own switch in **Customize Foyer**, except where it says otherw
 
 ## Header
 
-The buttons stand in the order of the title beside them, the project first and then the thread. Each kind has its own look.
+The buttons are grouped by what a press does, and each kind has its own look. The top line of a list names the project or the thread it belongs to. With one list open, move the pointer along to see the next.
 
 | Part | Kind | What it does |
 | --- | --- | --- |
-| Decisions | Project, in the first capsule | What you answered in this project's question cards and what you saved from a message, newest first, with a search and a link to each thread. Questions still open there come first |
-| Context | Project | Every README, AGENTS.md, CLAUDE.md, GEMINI.md and similar guide in the project's folders, grouped by folder, with its links and notes. A guide opens as T3's own file view draws it, with its pictures and tables. A link to another document opens it in the same place, and Back returns |
-| Loops | Project | This project's scheduled tasks. On a page that belongs to no project, all of them |
-| Live activity | Thread, in the second capsule | What the agent does to your files, [explained below](#live-activity). The button stays pressed while the panel is open |
-| Artifacts | Thread | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
-| Cache and tokens | A number to read | How long the prompt cache stays warm, and what the thread and its subagents have used |
-| Mark | An action, tinted | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
+| Decisions | A list of the project. An arrow marks every list | What you answered in this project's question cards and what you saved from a message, newest first, with a search and a link to each thread. Questions still open there come first |
+| Context | A list of the project | Every README, AGENTS.md, CLAUDE.md, GEMINI.md and similar guide in the project's folders, grouped by folder, with its links and notes. A guide opens as T3's own file view draws it, with its pictures and tables. A link to another document opens it in the same place, and Back returns |
+| Loops | A list of the project | This project's scheduled tasks. On a page that belongs to no project, all of them |
+| Artifacts | A list of the thread | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
+| Cache and tokens | A number to read | How large the chat is now. When the prompt cache is about to run out, the time left stands beside it, and then that it is cold. Click it for the cache time and for what the thread and its subagents have used |
+| Mark | An action, outlined | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
 | Focus mode | Look, on Home | Hides the cards and controls until you want them back |
-| Wallpaper switcher | Look | Your wallpapers, none, and add. You can drop an image on it |
+| Wallpaper | A list for the look | Every wallpaper, with one choice for Home, one for Foyer's pages and one for your chats. **Add an image** brings your own, and so does dropping one on the list. In a chat without a wallpaper the button is left out |
+| Live activity | A panel to show or hide, beside T3's own | What the agent does to your files, [explained below](#live-activity). The button stays pressed while the panel is open |
 
-The names go when the thread's title needs the room, and then the wallpapers. In a small window Context, Loops, Artifacts and the number move into a menu behind three dots, and in a very small one everything but Live activity does.
+The names go when the thread's title needs the room. In a small window Context, Loops, Artifacts, the wallpaper and the number move into a menu behind three dots, and in a very small one everything but Live activity does.
 
 ![A project's decisions in a thread](images/thread.jpg)
 
@@ -96,7 +96,8 @@ What to know about it:
 | --- | --- |
 | Navigation | Links to pages, projects, notes folders or web addresses |
 | More tools | Items marked **In More** under **Customize → Sidebar items**. No switch |
-| Categories | Group your projects, and see the threads of one group at a time. A fold leads to each project's page. The plus beside the categories makes a new one, with an icon and a colour if you like. Drag one to another place, or press ⌥ and an arrow key on it. The dots in a category rename, move or remove it |
+| Categories | Group your projects, and see the threads of one group at a time. The name of the category is the title of the list. Click it for all names and **New category**, or hold the mouse button, slide to a name and let go. Drag a name to move it, or press ⌥ and an arrow key. Right-click it to rename it, give it an icon or a colour, or remove it |
+| Category dots | One dot for each category in their order, with a ring for All. Point at one to read its name and click to go there. An amber dot has a thread that waits for you. With fewer than three places to go there are no dots. Part of Categories, no switch |
 | Swipe between categories | Two fingers sideways on the sidebar go to the next category, like workspaces in a browser. ⌘⌥[ and ⌘⌥] do the same |
 | Add projects | The plus in a category lists all your projects, to tick in or out. **New project** opens T3's own dialog for a folder, a new folder or a Git address, and the project then joins the category. Part of Categories, no switch |
 | Routed | Threads that an agent or a schedule started |
@@ -108,7 +109,7 @@ What to know about it:
 
 A category sets T3's own project filter, so the threads are T3's own rows. With one project in the category, a new thread starts there. With more, T3 asks for the project. A thread you open from elsewhere joins the list, and a click on the category takes it out again.
 
-T3 only notifies you about projects in its filter. Foyer therefore shows a line under the categories when a thread outside waits for you.
+T3 only notifies you about projects in its filter. Foyer therefore says at the right of the title when a thread outside waits for you, such as **1 in Work**. A click goes there.
 
 ## Pages
 
@@ -155,7 +156,7 @@ What is different from Fleet's own frontend:
 
 ## Themes
 
-`foyer themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme and its wallpaper together. They are ordinary T3 themes, so they also work without Foyer.
+`foyer themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme, and Home goes back to **Automatic**, which shows the wallpaper of that theme. They are ordinary T3 themes, so they also work without Foyer.
 
 | Theme | Wallpaper |
 | --- | --- |
@@ -164,7 +165,7 @@ What is different from Fleet's own frontend:
 | Foyer Valley | Valley |
 | Foyer Orbit | Orbit |
 
-![Foyer in dark mode, Coast, Valley and Orbit](images/themes.jpg)
+[See each theme, light and dark](../README.md#themes)
 
 **One set of icons** draws T3's own icons in the same style as Foyer's. An icon that a T3 release adds keeps T3's drawing until it has a match.
 

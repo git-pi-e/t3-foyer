@@ -168,7 +168,7 @@ export function ActivityControl({
         ref={setButton}
         type="button"
         data-slot="button"
-        className="fy-button fy-button-pill fy-header-pill"
+        className="fy-button fy-header-pill fy-header-panel"
         title="Activity"
         aria-label="Activity"
         aria-expanded={shown}
@@ -176,8 +176,7 @@ export function ActivityControl({
         aria-pressed={shown}
         onClick={toggle}
       >
-        <Icon name="activity" size={15} />
-        <span>Activity</span>
+        <Icon name="activity" size={16} />
       </button>
       {shown && place
         ? createPortal(

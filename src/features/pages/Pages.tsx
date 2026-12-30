@@ -13,8 +13,8 @@ import { ProjectIcon } from "../../ui/project-icon";
 import { DecisionsButton, Group, LoopsButton } from "../header/Header";
 import { FilePreview, ProjectContext } from "../header/panels";
 import { useAsks } from "../review/asks";
-import { WallpaperSwitcher } from "../wallpaper/Switcher";
-import { PageWallpaper } from "../wallpaper/Wallpaper";
+import { WallpaperButton } from "../wallpaper/Picker";
+import { PageWallpaper, useReportPlace, useWallpaperOf } from "../wallpaper/Wallpaper";
 import { useVaultStep } from "./vault-step";
 
 function PageFrame({
@@ -27,15 +27,15 @@ function PageFrame({
   readonly entry?: ProjectActivity;
   readonly children: ReactNode;
 }) {
-  const { wallpaper } = useConfig();
+  const hasWallpaper = useWallpaperOf("pages") !== null;
   return (
-    <main className="fy-page" data-foyer-wall={wallpaper.show === "home" ? undefined : "page"}>
+    <main className="fy-page" data-foyer-wall={hasWallpaper ? "page" : undefined}>
       <PageWallpaper />
       <header className="fy-page-header">
         <p>{crumbs.join(" / ")}</p>
         <div className="fy-header-controls" data-room="full">
-          {/* The same kinds in the same order as in a thread's header. */}
-          <Group kind="project" label="Project">
+          {/* The same tray as in a thread's header. */}
+          <Group kind="lists" label="Lists">
             {entry ? (
               <Boundary name="header decisions">
                 <DecisionsButton entry={entry} />
@@ -45,11 +45,9 @@ function PageFrame({
               <LoopsButton entry={entry} />
             </Boundary>
           </Group>
-          {wallpaper.show === "home" ? null : (
-            <Group kind="look" label="Look">
-              <WallpaperSwitcher />
-            </Group>
-          )}
+          <Group kind="look" label="Look">
+            <WallpaperButton />
+          </Group>
         </div>
       </header>
       <div className="fy-page-body">{children}</div>
@@ -462,6 +460,7 @@ const PAGE_FEATURE = { project: "projectPage", loops: "openLoopsPage", vault: "v
 
 /** Hides T3's main area. It sits inside the page's boundary, so a page that crashes brings T3's back. */
 function TakeOver() {
+  useReportPlace("pages");
   useLayoutEffect(() => {
     document.documentElement.dataset.foyerPage = "";
     return () => {

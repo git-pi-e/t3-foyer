@@ -103,7 +103,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "wallpaper",
         label: "Wallpaper",
-        detail: "A photo or drawing behind Home and Foyer’s pages",
+        detail: "A photo or drawing behind Home, Foyer’s pages and your chats, each with its own choice",
         slots: ["layout", "hero"],
         needs: [],
       },
@@ -116,8 +116,8 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       },
       {
         id: "wallpaperSwitcher",
-        label: "Wallpaper switcher",
-        detail: "Thumbnails in the header, with a button to add your own",
+        label: "Wallpaper button",
+        detail: "Every wallpaper in a list in the header, with a button to add your own",
         slots: ["header"],
         needs: [],
       },

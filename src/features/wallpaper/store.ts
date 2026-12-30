@@ -223,37 +223,48 @@ export function useWallpapers(): ReadonlyArray<Wallpaper> {
   );
 }
 
-const readThemeBackground = () =>
-  !["", "none"].includes(
-    getComputedStyle(document.documentElement).getPropertyValue("--theme-background-image").trim(),
-  );
+/** Foyer's own themes, each with the wallpaper it was drawn for. */
+export const LOOKS: ReadonlyArray<{ readonly id: string; readonly wallpaper: string; readonly detail: string }> = [
+  { id: "foyer", wallpaper: "harbor", detail: "Pastel dawn, or a deep evening in dark mode" },
+  { id: "foyer-coast", wallpaper: "coast", detail: "Sea glass and sand" },
+  { id: "foyer-valley", wallpaper: "valley", detail: "Moss, straw and late sun" },
+  { id: "foyer-orbit", wallpaper: "orbit", detail: "Ice blue, or near black in dark mode" },
+];
+
+/** The wallpaper that belongs to the theme: its own picture, the one Foyer drew it for, or Harbor. */
+function readAutomatic(): string {
+  const { documentElement } = document;
+  const picture = getComputedStyle(documentElement).getPropertyValue("--theme-background-image").trim();
+  if (picture !== "" && picture !== "none") return "theme";
+  return LOOKS.find(({ id }) => id === documentElement.dataset.themeId)?.wallpaper ?? "harbor";
+}
 
 // Asking the browser makes it work out every pending style, so the answer is kept until the theme changes.
-let pictured: boolean | null = null;
-const picturedListeners = new Set<() => void>();
+let automatic: string | null = null;
+const automaticListeners = new Set<() => void>();
 let stopWatching: (() => void) | null = null;
 
-function followPicture(listener: () => void) {
-  picturedListeners.add(listener);
+function followAutomatic(listener: () => void) {
+  automaticListeners.add(listener);
   stopWatching ??= onThemeChange(() => {
-    const next = readThemeBackground();
-    if (next === pictured) return;
-    pictured = next;
-    for (const told of [...picturedListeners]) told();
+    const next = readAutomatic();
+    if (next === automatic) return;
+    automatic = next;
+    for (const told of [...automaticListeners]) told();
   });
   return () => {
-    picturedListeners.delete(listener);
-    if (picturedListeners.size > 0) return;
+    automaticListeners.delete(listener);
+    if (automaticListeners.size > 0) return;
     stopWatching?.();
     stopWatching = null;
-    pictured = null;
+    automatic = null;
   };
 }
 
-/** Whether the active T3 theme ships its own background image. Follows theme changes. */
-export function useThemeBackground(): boolean {
-  return useSyncExternalStore(followPicture, () => (pictured ??= readThemeBackground()));
+/** The name of the wallpaper that Automatic shows now. */
+export function useAutomatic(): string {
+  return useSyncExternalStore(followAutomatic, () => (automatic ??= readAutomatic()));
 }
 
-/** What Automatic shows with a theme that has no picture of its own. */
-export const AUTOMATIC_FALLBACK = "harbor";
+/** Whether the active T3 theme ships its own background image. Follows theme changes. */
+export const useThemeBackground = (): boolean => useAutomatic() === "theme";

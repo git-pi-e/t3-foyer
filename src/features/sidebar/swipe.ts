@@ -9,7 +9,7 @@ const EASE = "cubic-bezier(0.2, 0.85, 0.25, 1)";
 /** After a step nothing new starts for this long, however the page is doing. */
 const REST = 250;
 /** What belongs to one category. A copy that is on its way out no longer counts. */
-const PARTS = ':is([data-slot="sidebar-content"], .fy-category, .fy-routed):not([data-foyer-copy])';
+const PARTS = ':is([data-slot="sidebar-content"], .fy-category-head, .fy-category, .fy-routed):not([data-foyer-copy])';
 const SCROLLERS = ".fy-category-projects, .fy-disclosure";
 
 const isCalm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;

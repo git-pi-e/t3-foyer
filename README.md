@@ -117,9 +117,22 @@ To change the code, read [docs/develop.md](docs/develop.md) first.
 - **Project panels** in each thread: decisions, scheduled tasks, guides, artifacts and live file activity
 - **Ways to answer**: a note on a question card, a box on a picture, keep or undo in a document
 - **Fleet**: every thread on one canvas, across all your machines
-- **Workspaces**: groups of projects that you swipe between in the sidebar
+- **Categories**: groups of projects that you swipe between in the sidebar
 
 [See every part](docs/features.md)
+
+## Themes
+
+Four themes come along, each with a light and a dark side and a wallpaper of its own. Pick one under **Customize Foyer → Look**. Foyer follows every other T3 theme as well.
+
+| Theme | Light | Dark |
+| --- | --- | --- |
+| **Foyer**<br>Pastel dawn, deep evening<br>Wallpaper: Harbor | ![Foyer, light](docs/images/theme-foyer-light.jpg) | ![Foyer, dark](docs/images/theme-foyer-dark.jpg) |
+| **Foyer Coast**<br>Sea glass and sand<br>Wallpaper: Coast | ![Foyer Coast, light](docs/images/theme-foyer-coast-light.jpg) | ![Foyer Coast, dark](docs/images/theme-foyer-coast-dark.jpg) |
+| **Foyer Valley**<br>Moss, straw and late sun<br>Wallpaper: Valley | ![Foyer Valley, light](docs/images/theme-foyer-valley-light.jpg) | ![Foyer Valley, dark](docs/images/theme-foyer-valley-dark.jpg) |
+| **Foyer Orbit**<br>Ice blue, near black<br>Wallpaper: Orbit | ![Foyer Orbit, light](docs/images/theme-foyer-orbit-light.jpg) | ![Foyer Orbit, dark](docs/images/theme-foyer-orbit-dark.jpg) |
+
+Home, Foyer's pages and your chats can each have another wallpaper, or an image of your own. The round picture in the header opens the list.
 
 | Shortcut | Does |
 | --- | --- |

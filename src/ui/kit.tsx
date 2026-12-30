@@ -9,6 +9,8 @@ import {
   useSyncExternalStore,
   type ButtonHTMLAttributes,
   type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 
@@ -201,26 +203,46 @@ const UNPLACED: CSSProperties = { opacity: 0, scale: "0.96" };
 /**
  * A button with a panel under it. The panel is in the top layer, so nothing clips it.
  * The browser pairs the two through `popoverTarget`, so a second click closes the panel.
+ * With `press` it opens as the mouse button goes down, and letting go over one of its buttons presses that, as in a menu on the Mac.
  */
 export function Popover({
   trigger,
   children,
   className = "",
   align = "end",
+  press = false,
 }: {
   readonly trigger: (button: {
     readonly "aria-expanded": boolean;
     readonly popoverTarget: string;
+    readonly onPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void;
+    readonly onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   }) => ReactNode;
   readonly children: (close: () => void) => ReactNode;
   readonly className?: string;
   readonly align?: "start" | "end";
+  readonly press?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // The press that opened the panel is not over yet.
+  const isPressing = useRef(false);
+  const pressed = {
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      isPressing.current = false;
+      if (event.pointerType !== "mouse" || event.button !== 0 || event.ctrlKey || panel.current?.matches(":popover-open")) return;
+      isPressing.current = true;
+      panel.current?.showPopover();
+    },
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      // The end of the same press, which would close the panel again.
+      if (isPressing.current && event.detail > 0) event.preventDefault();
+      isPressing.current = false;
+    },
+  };
   useEffect(() => {
     const element = panel.current;
     if (!element) return;
@@ -244,7 +266,7 @@ export function Popover({
   }, [open, align]);
   return (
     <span ref={anchor} className="fy-popover-anchor">
-      {trigger({ "aria-expanded": open, popoverTarget: id })}
+      {trigger({ "aria-expanded": open, popoverTarget: id, ...(press ? pressed : {}) })}
       {/* In the body, because the header and wallpaper recolour everything inside them. */}
       {createPortal(
         <div
@@ -256,6 +278,11 @@ export function Popover({
           className={`fy-popover ${className}`}
           // Clear and a little small until it has a place. Hiding it outright would block focus inside it.
           style={place ?? UNPLACED}
+          onPointerUp={(event) => {
+            if (!isPressing.current) return;
+            isPressing.current = false;
+            (event.target as Element).closest("button")?.click();
+          }}
         >
           {open ? <Contained name="panel">{children(() => panel.current?.hidePopover())}</Contained> : null}
         </div>,

@@ -85,23 +85,12 @@ await opened(look("foyer", "dark"), async (page) => {
   await save(page, "fleet");
 });
 
-const shots = [];
-for (const [theme, scheme] of [["foyer", "dark"], ["foyer-coast", "light"], ["foyer-valley", "light"], ["foyer-orbit", "dark"]]) {
-  const active = { foyer: "harbor", "foyer-coast": "coast", "foyer-valley": "valley", "foyer-orbit": "orbit" }[theme];
-  shots.push(
-    await opened({ ...look(theme, scheme), config: { ...config, wallpaper: { active } } }, async (page) => {
+// Each theme in both appearances, with the wallpaper that Automatic gives it.
+for (const theme of ["foyer", "foyer-coast", "foyer-valley", "foyer-orbit"]) {
+  for (const scheme of ["light", "dark"]) {
+    await opened(look(theme, scheme), async (page) => {
       await home(page);
-      return (await picture(page)).toString("base64");
-    }),
-  );
+      await save(page, `theme-${theme}-${scheme}`);
+    });
+  }
 }
-await opened({ width: 1_600, height: 1_002 }, async (page) => {
-  await page.setContent(
-    `<style>body{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#fff}img{width:100%;display:block}</style>${shots
-      .map((shot) => `<img src="data:image/jpeg;base64,${shot}">`)
-      .join("")}`,
-  );
-  await page.waitForTimeout(500);
-  await page.screenshot({ type: "jpeg", quality: 84, path: Path.join(folder, "themes.jpg") });
-  console.log("ok    themes.jpg");
-});

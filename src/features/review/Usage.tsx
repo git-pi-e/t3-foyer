@@ -4,7 +4,7 @@ import { duration } from "../../core/format";
 import { cacheState, shortCount, totals } from "../../core/usage";
 import type { FoyerThreadRef } from "../../host/types";
 import { knowsUsage, useUsage } from "../../host/usage";
-import { Icon, Popover, useNow } from "../../ui/kit";
+import { Popover, useNow } from "../../ui/kit";
 
 export function UsageButton({ thread }: { readonly thread: FoyerThreadRef }) {
   const { features } = useConfig();
@@ -20,12 +20,9 @@ function Usage({ thread }: { readonly thread: FoyerThreadRef }) {
   const { models, own, others, untold, complete } = totals(usage.turns);
   const cache = cacheState(usage.cacheEndsAt, usage.cacheLifetime, now);
   const size = usage.context === null ? "" : shortCount(usage.context);
-  const label =
-    cache.state === "none" || usage.working
-      ? size || shortCount(own)
-      : cache.state === "cold"
-        ? "Cache cold"
-        : `Cache ${duration(cache.left)}`;
+  const tokens = size || shortCount(own);
+  // How long the cache lasts is only news when it is about to end.
+  const note = usage.working || (cache.state !== "soon" && cache.state !== "cold") ? "" : cache.state === "cold" ? "cache cold" : `cache ${duration(cache.left)}`;
   const lowerBound = usage.partial || !complete;
   return (
     <Popover
@@ -39,13 +36,17 @@ function Usage({ thread }: { readonly thread: FoyerThreadRef }) {
           data-cache={usage.working ? "none" : cache.state}
           data-icon="clock"
           data-label="Cache and tokens"
+          data-value={note ? `${tokens}, ${note}` : tokens}
           data-fits="icons"
           title="Cache and tokens"
-          aria-label={`Cache and tokens: ${label}`}
+          aria-label={`Cache and tokens: ${tokens} tokens${note && `, ${note}`}`}
           {...button}
         >
-          <Icon name="clock" size={15} />
-          <span>{label}</span>
+          <span>
+            {tokens}
+            <span className="fy-header-unit"> tokens</span>
+            {note ? <small>{note}</small> : null}
+          </span>
         </button>
       )}
     >

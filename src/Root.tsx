@@ -14,7 +14,7 @@ import { MarkHost, startMark } from "./features/review/Mark";
 import { SaveHost } from "./features/review/Save";
 import { SettingsDialog } from "./features/settings/Settings";
 import { keepCopies, loadWallpapers, useThemeBackground } from "./features/wallpaper/store";
-import { useActiveWallpaper, useTone, WallpaperHost } from "./features/wallpaper/Wallpaper";
+import { useTone, useWallpaperOf, WallpaperHost } from "./features/wallpaper/Wallpaper";
 import { useNavigation } from "./host/navigation";
 import { guardEscape } from "./kernel/escape";
 import { Boundary, reportFault, type SlotId } from "./kernel/slot";
@@ -24,10 +24,10 @@ import { startThemeGuard } from "./ui/theme-guard";
 /** Publishes the look settings as attributes and variables that the stylesheet reads. */
 function DocumentStyle() {
   const { features, glass, wallpaper } = useConfig();
-  const shown = useActiveWallpaper();
-  const tone = useTone(shown);
+  const hasWallpaper = useWallpaperOf("home") !== null;
+  const tone = useTone();
   const themed = useThemeBackground();
-  const pictured = tone === "theme" && (themed || shown !== null);
+  const pictured = tone === "theme" && (themed || hasWallpaper);
   // Glass without blur, or with nothing showing through, is only a colour. The browser would still copy what lies behind it for every frame.
   const isFlat = glass.blur === 0 || (tone === "theme" ? glass.opacity + 22 : glass.opacity) >= 100;
   useEffect(() => {

@@ -117,9 +117,11 @@ export interface FoyerConfig {
     readonly radius: number;
   };
   readonly wallpaper: {
-    readonly active: string;
-    readonly order: ReadonlyArray<string>;
-    readonly show: "home" | "pages" | "everywhere";
+    /** The name of a wallpaper, "auto" for the one that belongs to the theme, or "none". */
+    readonly home: string;
+    /** The same for Foyer's own pages and for conversations, or "same" to follow Home. */
+    readonly pages: string;
+    readonly chats: string;
     readonly dim: number;
     readonly blur: number;
   };
@@ -267,9 +269,9 @@ export const DEFAULT_CONFIG: FoyerConfig = {
   },
   glass: { tone: "auto", opacity: 62, blur: 22, radius: 18 },
   wallpaper: {
-    active: "auto",
-    order: ["harbor", "valley", "coast", "orbit", "mist", "ridgeline", "contour", "theme"],
-    show: "pages",
+    home: "auto",
+    pages: "same",
+    chats: "none",
     dim: 18,
     blur: 0,
   },
@@ -440,6 +442,19 @@ function withOwnId(entry: Category, index: number, all: ReadonlyArray<Category>)
   return { ...entry, id };
 }
 
+/** Before each place had a choice of its own, there was one wallpaper and a setting for how far it went. */
+function readPlaces(saved: Json, base: FoyerConfig["wallpaper"]) {
+  const { active, show } = saved;
+  const before = { home: ["none", "none"], pages: ["same", "none"], everywhere: ["same", "same"] }[String(show)] ?? [base.pages, base.chats];
+  // A theme's own picture was an entry of its own once, and Automatic shows it.
+  const read = (value: unknown, fallback: string) => (value === "theme" ? "auto" : text(value, fallback, 120));
+  return {
+    home: read(saved.home ?? active, base.home),
+    pages: read(saved.pages, before[0]!),
+    chats: read(saved.chats, before[1]!),
+  };
+}
+
 export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONFIG): FoyerConfig {
   if (!isObject(value)) return base;
   const part = (key: string): Json => (isObject(value[key]) ? (value[key] as Json) : {});
@@ -472,9 +487,7 @@ export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONF
       radius: within(glass.radius, base.glass.radius, 0, 32),
     },
     wallpaper: {
-      active: text(wallpaper.active, base.wallpaper.active, 120),
-      order: strings(wallpaper.order, base.wallpaper.order, 24),
-      show: oneOf(wallpaper.show, ["home", "pages", "everywhere"], base.wallpaper.show),
+      ...readPlaces(wallpaper, base.wallpaper),
       dim: within(wallpaper.dim, base.wallpaper.dim, 0, 90),
       blur: within(wallpaper.blur, base.wallpaper.blur, 0, 40),
     },

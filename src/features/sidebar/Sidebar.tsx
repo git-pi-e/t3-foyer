@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useConfig, type NavItem } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { age, DAY, plural, webLink } from "../../core/format";
-import { inbox, inCategory, movedTo, running } from "../../core/model";
+import { inbox, inCategory, running } from "../../core/model";
 import { openSettings, useUi } from "../../core/ui-state";
 import { useAppearance } from "../../host/appearance";
 import { useLocation, useNavigation } from "../../host/navigation";
@@ -12,14 +12,15 @@ import { useSchedules } from "../../host/schedules";
 import type { FoyerView } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { SidebarTopProps } from "../../slots/props";
-import { Empty, Icon, IconButton, isIcon, useNow } from "../../ui/kit";
+import { Empty, Icon, IconButton, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { fleetFits, openFleet } from "../fleet/Fleet";
 import { useAsks } from "../review/asks";
 import { useNextWaiting } from "../review/next";
 import { useOnHome } from "../wallpaper/Wallpaper";
 import { useCategory, useCategorySteps, useCategorySync, useStepper } from "./category";
-import { AddCategory, AddProjects, EditCategory, placeCategory } from "./CategoryEdit";
+import { AddProjects, EditCategory } from "./CategoryEdit";
+import { CategorySwitch } from "./CategorySwitch";
 import { useSwipe } from "./swipe";
 
 function isCurrent(item: NavItem, view: FoyerView | null, onHome: boolean, path: string): boolean {
@@ -121,26 +122,26 @@ function Nav() {
 }
 
 function Categories() {
-  const { features } = useConfig();
+  const config = useConfig();
+  const { features } = config;
+  const { projects } = useWorkspace();
   const state = useCategory();
   const { category, categories, filter, keysOf, pick } = state;
   useCategorySync(state);
   // Kept here, because each category draws its part anew.
   const [isFoldOpen, setFoldOpen] = useState(false);
   // T3 lists every thread when it knows none of the projects in its filter, so the category then shows no list at all.
-  const filtered = filter === null || category === "" ? [] : filter.groups.filter(({ key, listed }) => listed && filter.keys.includes(key));
-  const isFiltered = filtered.length > 0;
+  const filtered = filter === null ? [] : filter.groups.filter(({ key, listed }) => listed && filter.keys.includes(key));
+  const isFiltered = category !== "" && filtered.length > 0;
   const own = keysOf(category);
   const isExact = isFiltered && own.length === filter?.keys.length && own.every((key) => filter.keys.includes(key));
   const current = categories.find(({ id }) => id === category);
   const label = current?.label ?? "";
+  // Without T3's list, the projects of the category stand in its place.
+  const listed = filtered.length > 0 ? filtered.flatMap(({ refs }) => refs) : inCategory(projects, config, category).flatMap(({ project }) => project.members.map(({ ref }) => ref));
   const root = useRef<HTMLDivElement>(null);
   const { has, step } = useCategorySteps(state);
   useStepper(useSwipe(root, features.categorySwipe, has, step));
-  // While one is dragged, the others make room for it. Nothing is saved before it is dropped.
-  const [drag, setDrag] = useState<{ readonly id: string; readonly order: ReadonlyArray<string> } | null>(null);
-  // Another window can take the dragged one away, and then nothing is dragged any more.
-  const row = drag && categories.some(({ id }) => id === drag.id) ? drag.order.flatMap((key) => categories.find(({ id }) => id === key) ?? []) : categories;
   const hasFold = isFiltered && features.sidebarProjects;
   const isAlone = category !== "" && !isFiltered;
   // T3 would list every thread under a category that has none, so a mark on the sidebar hides its list.
@@ -155,66 +156,9 @@ function Categories() {
   }, [isAlone]);
   return (
     <>
-      <div ref={root} className="fy-categories-row">
-        <div role="group" aria-label="Project category" className="fy-categories">
-          {/* T3's own filter can hold other projects, and then neither All nor a category is right. */}
-          <button type="button" aria-pressed={category === "" && !filter?.keys.length} onClick={() => pick("")}>
-            All
-          </button>
-          {row.map(({ id, label, icon = "", colour }, index) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={category === id}
-              title={`${label}. Drag it, or press ⌥ and an arrow key, to move it`}
-              data-colour={colour || undefined}
-              data-dragged={drag?.id === id ? "" : undefined}
-              draggable
-              onClick={() => pick(id)}
-              onKeyDown={(event) => {
-                const by = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-                if (!event.altKey || by === 0) return;
-                event.preventDefault();
-                placeCategory(id, Math.max(0, index + by));
-              }}
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = "move";
-                // A type of its own, so that no text field takes it for text.
-                event.dataTransfer.setData("application/x-foyer-category", id);
-                setDrag({ id, order: categories.map((entry) => entry.id) });
-              }}
-              onDragOver={(event) => {
-                if (!drag) return;
-                event.preventDefault();
-                // Names differ in width. Before the middle of a wide one, the two would swap back and forth under a still pointer.
-                const { left, width } = event.currentTarget.getBoundingClientRect();
-                const isPast = event.clientX > left + width / 2;
-                const own = drag.order.indexOf(drag.id);
-                if (own < index ? isPast : own > index && !isPast) setDrag({ ...drag, order: movedTo(drag.order, drag.id, index) });
-              }}
-              onDrop={(event) => {
-                if (!drag) return;
-                event.preventDefault();
-                placeCategory(drag.id, drag.order.indexOf(drag.id));
-              }}
-              onDragEnd={() => setDrag(null)}
-            >
-              {isIcon(icon) ? <Icon name={icon} size={13} /> : null}
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-        <AddCategory onAdded={pick} />
-      </div>
+      <CategorySwitch state={state} listed={listed} root={root} />
       {category === "" ? null : (
         <div key={category} className="fy-category" data-exact={isExact ? "" : undefined}>
-          <WaitingOutside
-            category={category}
-            label={label}
-            listed={isFiltered ? filtered.flatMap(({ refs }) => refs) : null}
-            hidden={filter?.hidden ?? []}
-            onShowAll={() => pick("")}
-          />
           {!isFiltered ? (
             <CategoryProjects category={category} alone isLoading={filter !== null && !filter.ready && filter.keys.length > 0} />
           ) : hasFold ? (
@@ -226,40 +170,6 @@ function Categories() {
         </div>
       )}
     </>
-  );
-}
-
-/** T3 is silent about threads its filter hides, so this says when one of them needs an answer. */
-function WaitingOutside({
-  category,
-  label,
-  listed,
-  hidden,
-  onShowAll,
-}: {
-  readonly category: string;
-  readonly label: string;
-  /** The projects in T3's list, or null when the list is hidden. A project can be in one and not in the other. */
-  readonly listed: ReadonlyArray<string> | null;
-  /** Machines the person hides in T3. Their threads would not show up under All either. */
-  readonly hidden: ReadonlyArray<string>;
-  readonly onShowAll: () => void;
-}) {
-  const config = useConfig();
-  const { threads, projects } = useWorkspace();
-  const now = useNow();
-  const inside = new Set(listed ?? inCategory(projects, config, category).flatMap(({ project }) => project.members.map(({ ref }) => ref)));
-  const asks = useAsks(threads);
-  const count = inbox(threads, config.home.days, now, asks).filter(
-    ({ severity, thread }) => severity === "ask" && !inside.has(thread.projectRef) && !hidden.includes(thread.environmentId),
-  ).length;
-  return count === 0 ? null : (
-    <button type="button" className="fy-outside" title="Threads in other projects wait for your answer. Click to show all" onClick={onShowAll}>
-      <span className="fy-dot" data-severity="ask" />
-      <span>
-        {count} waiting outside {label}
-      </span>
-    </button>
   );
 }
 

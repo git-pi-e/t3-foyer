@@ -6,7 +6,7 @@ import { greeting } from "../../core/format";
 import { useUi } from "../../core/ui-state";
 import { Boundary } from "../../kernel/slot";
 import { useNow } from "../../ui/kit";
-import { useReportHome } from "../wallpaper/Wallpaper";
+import { useReportPlace } from "../wallpaper/Wallpaper";
 import { cardColumns, Dashboard } from "./Dashboard";
 
 type Props = Record<string, unknown>;
@@ -56,7 +56,7 @@ export function Hero({
   const root = useRef<HTMLDivElement>(null);
   const row = features.askBar || features.insight;
   const below = useBelowComposer(root, focus ? null : cardColumns(config).length > 0 ? "cards" : row ? "row" : null);
-  useReportHome();
+  useReportPlace("home");
   // T3's details card hides on Home, and the stylesheet finds Home by this mark. Set before the first paint, or the card would flash.
   useLayoutEffect(() => {
     const main = root.current?.closest<HTMLElement>("main");

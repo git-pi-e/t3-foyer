@@ -12,9 +12,8 @@ const own = FS.existsSync(folder)
   ? FS.readdirSync(folder)
       .filter((file) => file.endsWith(".json"))
       .flatMap((file) => {
-        const { appearance = "dark", variants = {}, css = "" } = JSON.parse(FS.readFileSync(Path.join(folder, file), "utf8"));
-        const pictured = css.includes("--theme-background-image");
-        return [appearance, ...Object.keys(variants)].map((mode) => [file.replace(/\.json$/, ""), mode, pictured]);
+        const { appearance = "dark", variants = {} } = JSON.parse(FS.readFileSync(Path.join(folder, file), "utf8"));
+        return [appearance, ...Object.keys(variants)].map((mode) => [file.replace(/\.json$/, ""), mode]);
       })
   : [];
 const THEMES = [
@@ -24,7 +23,7 @@ const THEMES = [
   ]),
   ...own,
 ];
-const WALLPAPERS = ["auto", "none", "contour", "coast", "mist", "theme"];
+const WALLPAPERS = ["auto", "none", "contour", "coast", "mist"];
 
 const TEXT = {
   greeting: ".fy-hero > h1",
@@ -41,7 +40,7 @@ const TEXT = {
   "header button": ".fy-header-pill > span",
   "mode switch": ".fy-modes button:not(:disabled)",
   navigation: ".fy-nav-item > span",
-  category: ".fy-categories button",
+  category: ".fy-category-title",
   "status line": ".fy-status > button:first-child",
   "T3's thread list": '[data-slot="sidebar-content"] [data-thread-item]',
   "T3's composer row": "[data-chat-composer-form] button:not(:disabled, .fy-modes *)",
@@ -114,6 +113,13 @@ const DECISIONS = {
   source: ".fy-decisions small",
 };
 const SAVE = { "save title": ".fy-save h2", "save button": ".fy-save .fy-button" };
+const CATEGORIES = {
+  "category title": ".fy-category-title",
+  "waiting elsewhere": ".fy-outside",
+  "menu name": ".fy-category-names button > span",
+  "menu count": ".fy-category-names small",
+  "new category": ".fy-category-add",
+};
 const NOTE = { "note button": ".fy-note .fy-button" };
 const BOX = { "box button": ".fy-mark-note .fy-button" };
 // Icons and large text need less contrast than small text.
@@ -232,7 +238,7 @@ const lowestOf = (results) => {
 /** T3's own text as T3 shows it. Some of it is faint to begin with, and Foyer only must not make it worse. */
 async function stockText(theme, appearance) {
   const { page, context } = await openLab({
-    config: { wallpaper: { active: "none" }, features: { sidebarAurora: false, composerGlass: false } },
+    config: { wallpaper: { home: "none" }, features: { sidebarAurora: false, composerGlass: false } },
     storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance },
   });
   const lowest = lowestOf(await measure(page, await collect(page)));
@@ -288,6 +294,15 @@ const openUsage = async (page) => {
   await openThread(page, "Packing list");
   await page.locator('.fy-header-pill[title="Cache and tokens"]').click();
   await page.locator(".fy-usage td").first().waitFor();
+};
+const openCategories = async (page) => {
+  await page.getByRole("button", { name: "Builds", exact: true }).click();
+  await page.getByRole("button", { name: "Add projects" }).click();
+  await page.locator(".fy-popover:popover-open").getByRole("checkbox", { name: "Paper Shop" }).check();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Brand", exact: true }).click();
+  await page.locator(".fy-category-title").click();
+  await page.locator(".fy-category-names small").waitFor();
 };
 const openNote = async (page) => {
   await openOwn(page, "Pick a paper", "[ask] Pick a paper");
@@ -356,7 +371,7 @@ async function partText(theme, appearance, part, selectors, prepare) {
 /** Everything on Home, on one wallpaper. `needed` says how clear each text has to be. */
 async function homeText(theme, appearance, wallpaper, needed) {
   const { page, context, errors } = await openLab({
-    config: { name: "Ada", wallpaper: { active: wallpaper } },
+    config: { name: "Ada", wallpaper: { home: wallpaper } },
     storage: { "t3code:theme": theme, "t3code:theme-appearance-mode": appearance },
   });
   let lowest;
@@ -395,13 +410,14 @@ async function twice(name, work) {
   }
 }
 
-for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.includes(only) && mine(index))) {
+for (const [theme, appearance] of THEMES.filter(([id], index) => id.includes(only) && mine(index))) {
   const part = process.env.LAB_ONLY;
   const measured = (name, selectors, prepare) =>
     twice(`${theme} ${appearance}, ${name}`, () => partText(theme, appearance, name, selectors, prepare));
   if (!["fleet", "activity"].includes(part)) {
     await measured("document changes", CHANGES, openChanges);
     await measured("cache and tokens", USAGE, openUsage);
+    await measured("categories", CATEGORIES, openCategories);
     await measured("question note", NOTE, openNote);
     await measured("decisions", DECISIONS, openDecisions);
     await measured("save decision", SAVE, openSave);
@@ -420,7 +436,6 @@ for (const [theme, appearance, pictured] of THEMES.filter(([id], index) => id.in
   const needed = (name) =>
     name.startsWith("T3's") && stock.has(name) ? Math.min(4.5, stock.get(name) - 0.15) : EASIER.has(name) ? 3 : 4.5;
   for (const wallpaper of WALLPAPERS) {
-    if (wallpaper === "theme" && !pictured) continue;
     // Random themes only need the two cases that differ most.
     if (theme.startsWith("random-") && !["none", "auto"].includes(wallpaper)) continue;
     await twice(`${theme} ${appearance}, ${wallpaper}`, () => homeText(theme, appearance, wallpaper, needed));

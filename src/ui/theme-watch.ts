@@ -6,7 +6,7 @@
 export const GUARD_SHEET = "foyer-theme-guard";
 
 /** Marks on the root that come and go with pages, menus and dialogs, and never change a colour. */
-const QUIET_MARKS = new Set(["data-foyer-page", "data-foyer-peek", "data-base-ui-scroll-locked"]);
+const QUIET_MARKS = new Set(["data-foyer-page", "data-foyer-peek", "data-foyer-tone", "data-base-ui-scroll-locked"]);
 /** Inline styles that Foyer's settings and every scroll lock write. */
 const QUIET_STYLES = /^(--fy-|overflow|scrollbar-gutter|scroll-behavior|overscroll-behavior)/;
 

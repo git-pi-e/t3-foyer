@@ -67,6 +67,18 @@ test("a saved layout keeps every card exactly once", () => {
   assert.deepEqual(columns.flat().sort(), DEFAULT_CONFIG.home.columns.flat().sort());
 });
 
+test("one wallpaper from before becomes a choice for each place", () => {
+  const read = (wallpaper) => {
+    const { home, pages, chats } = normalizeConfig({ wallpaper }).wallpaper;
+    return [home, pages, chats];
+  };
+  assert.deepEqual(read({}), ["auto", "same", "none"]);
+  assert.deepEqual(read({ active: "coast", order: ["coast"], show: "home" }), ["coast", "none", "none"]);
+  assert.deepEqual(read({ active: "theme", show: "pages" }), ["auto", "same", "none"]);
+  assert.deepEqual(read({ active: "custom:1", show: "everywhere" }), ["custom:1", "same", "same"]);
+  assert.deepEqual(read({ home: "mist", pages: "none", chats: "harbor", active: "coast", show: "home" }), ["mist", "none", "harbor"]);
+});
+
 test("numbers stay inside their limits", () => {
   const { glass, swarm } = normalizeConfig({ glass: { blur: 900, opacity: -4 }, swarm: { count: 2.6 } });
   assert.deepEqual([glass.blur, glass.opacity, swarm.count], [60, 10, 3]);

@@ -76,6 +76,9 @@ export const FOYER = {
   branch: "git-branch",
   mark: "selection-plus",
   next: "skip-forward",
+  updown: "caret-up-down",
+  grip: "dots-six-vertical",
+  squares: "squares-four",
 };
 
 /** Drawn solid where T3 fills an icon, such as a pinned thread. */

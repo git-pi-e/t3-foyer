@@ -817,7 +817,7 @@ async function interactions() {
   }
 
   if (hasCategories) {
-    const pressed = () => page.locator('.fy-categories [aria-pressed="true"]').innerText();
+    const pressed = () => page.locator('.fy-category-dots [aria-pressed="true"]').getAttribute("aria-label");
     const swipe = async (push) => {
       for (const part of [0.3, 0.6, 0.9, 1.1, 1.2, 1.1, 0.8, 0.5, 0.3, 0.15, 0.05]) {
         await page.mouse.wheel(push * part, 0);

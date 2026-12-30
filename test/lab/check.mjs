@@ -81,7 +81,7 @@ const SURFACES = {
   composerAccent: ":root[data-foyer-composer-accent]",
   hideDetails: ":root[data-foyer-hide-details]",
   wallpaper: "main .fy-wall",
-  wallpaperSwitcher: ".fy-switcher",
+  wallpaperSwitcher: '.fy-header-pill[title="Wallpaper"]',
   focusMode: '[aria-label="Focus mode"]',
   headerDecisions: '.fy-header-pill[title="Decisions"]',
   headerArtifacts: '.fy-header-pill[title="Artifacts"]',
@@ -308,7 +308,8 @@ await check("a project page opens, survives reload and closes with Back", {}, as
   await home(page);
   await page.locator(".fy-project-row", { hasText: "Gallery Guide" }).locator("button").first().click();
   await page.getByRole("heading", { name: "Gallery Guide" }).waitFor();
-  assert.match(await page.locator(".fy-step").innerText(), /^Check this weekend’s exhibition dates/);
+  // The note it comes from is read from the disk, and until then a suggestion stands there.
+  await page.locator(".fy-step", { hasText: /^Check this weekend’s exhibition dates/ }).waitFor();
   assert.equal(await page.locator('main[data-slot="sidebar-inset"]').isVisible(), false);
   await page.reload();
   await page.getByRole("heading", { name: "Gallery Guide" }).waitFor();
@@ -320,6 +321,7 @@ await check("a project page opens, survives reload and closes with Back", {}, as
 await check("draft a plan sends the next step to a new thread", {}, async (page) => {
   await home(page);
   await page.locator(".fy-project-row", { hasText: "Gallery Guide" }).locator("button").first().click();
+  await page.locator(".fy-step", { hasText: "exhibition dates" }).waitFor();
   await page.getByRole("button", { name: "Draft a plan" }).click();
   await page.getByText("Draft a plan for this next step").first().waitFor();
   assert.match(await composer(page).innerText(), /exhibition dates/);
@@ -981,6 +983,38 @@ await check("the header keeps to one line with every button on", {}, async (page
   }
 });
 
+await check("the lists in the header are one group, and the pointer goes from one to the next", {}, async (page) => {
+  await openThread(page, "Weekend exhibitions");
+  // A number to read, the lists, an action, and last the switch beside T3's own.
+  assert.deepEqual(
+    await page.locator("[data-chat-header] .fy-header-pill").evaluateAll((pills) => pills.map((pill) => pill.title.split(" ")[0])),
+    ["Cache", "Decisions", "Context", "Loops", "Artifacts", "Mark", "Activity"],
+  );
+  const pill = (name) => page.locator(`.fy-header-pill[title="${name}"]`);
+  const heading = () => page.locator(".fy-popover:popover-open h2").first().innerText();
+  await pill("Artifacts").hover();
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator(".fy-popover:popover-open").count(), 0, "A list opened without a click");
+  await pill("Artifacts").click();
+  assert.match(await heading(), /Artifacts\s*Weekend exhibitions/);
+  // A click right after the pointer has opened the next one is no second press.
+  await pill("Loops").click();
+  await page.waitForTimeout(200);
+  assert.match(await heading(), /Loops\s*Gallery Guide/);
+  await page.waitForTimeout(400);
+  await pill("Loops").click();
+  assert.equal(await page.locator(".fy-popover:popover-open").count(), 0);
+  // What is typed in one list is not lost to a pointer that passes by.
+  await pill("Decisions").click();
+  await page.locator(".fy-popover:popover-open").evaluate((panel) => {
+    panel.append(document.createElement("textarea"));
+    panel.querySelector("textarea").focus();
+  });
+  await pill("Context").hover();
+  await page.waitForTimeout(300);
+  assert.match(await heading(), /^Decisions/);
+});
+
 await check("cache and tokens show what a thread used", {}, async (page) => {
   await openThread(page, "Weekend exhibitions");
   await page.locator('.fy-header-pill[title="Cache and tokens"]').click();
@@ -1314,12 +1348,32 @@ await check("a category lists the threads of its projects, and says when another
 
   // T3 keeps the filter after a reload, and the category has to say so.
   await page.reload();
-  await page.locator('.fy-categories [aria-pressed="true"]', { hasText: "Builds" }).waitFor();
+  await page.locator('.fy-category-dots [aria-label="Builds"][aria-pressed="true"]').waitFor();
   assert.equal(await pressed("All"), "false");
 
   // The approval in Paper Shop is outside, where T3 stays silent.
   const outside = page.locator(".fy-outside");
-  assert.match(await outside.innerText(), /^\d+ waiting outside Builds$/);
+  assert.match(await outside.getAttribute("aria-label"), /^\d+ waiting elsewhere$/);
+  // Once its project has a category, it says which one, and leads there.
+  await category("Fun").click();
+  await page.getByRole("button", { name: "Add projects" }).click();
+  // All the others, because earlier checks in this lab leave questions behind in any of them.
+  const others = page.locator(".fy-picks label", { hasNotText: "Gallery Guide" }).getByRole("checkbox");
+  await others.first().waitFor();
+  for (let at = 0; at < (await others.count()); at += 1) await others.nth(at).check();
+  await page.keyboard.press("Escape");
+  await category("Builds").click();
+  assert.match(await outside.getAttribute("aria-label"), /^\d+ waiting in Fun$/);
+  assert.equal(await category("Fun").getAttribute("data-waiting"), "");
+  await outside.click();
+  await page.waitForTimeout(600);
+  assert.equal(await pressed("Fun"), "true");
+  await page.getByRole("button", { name: "Add projects to Fun" }).click();
+  await others.first().waitFor();
+  for (let at = 0; at < (await others.count()); at += 1) await others.nth(at).uncheck();
+  await page.keyboard.press("Escape");
+  await category("Builds").click();
+  await page.waitForTimeout(600);
   await outside.click();
   await page.waitForTimeout(600);
   assert.equal(await pressed("All"), "true");
@@ -1386,20 +1440,73 @@ await check("a category lists the threads of its projects, and says when another
 await check("an added wallpaper shows, stays after a reload and can be deleted", {}, async (page) => {
   await home(page);
   const image = Path.resolve(import.meta.dirname, "../../src/assets/wallpapers/orbit.jpg");
-  await page.locator(".fy-switcher input[type=file]").setInputFiles(image);
+  await page.locator('.fy-header-pill[title="Wallpaper"]').click();
+  await page.locator(".fy-wall-picker input[type=file]").setInputFiles(image);
   await page.waitForFunction(() => document.querySelector(".fy-wall img")?.src.startsWith("blob:"));
   await page.reload();
   await page.waitForFunction(() => document.querySelector(".fy-wall img")?.src.startsWith("blob:"));
   await page.getByRole("button", { name: "Customize Foyer" }).last().click();
   await page.getByRole("tab", { name: "Look", exact: true }).click();
   await page.getByRole("button", { name: "Delete orbit" }).click();
-  await page.waitForFunction(() => !document.querySelector(".fy-wall"));
+  await page.waitForFunction(() => document.querySelector(".fy-wall img")?.src.includes("harbor"));
+});
+
+await check("home, pages and chats each have a wallpaper of their own, and Automatic is the theme's", { storage: { "t3code:theme": "foyer-coast" } }, async (page) => {
+  const behind = (inside) => page.waitForFunction(([where, name]) => {
+    const image = document.querySelector(`${where} .fy-wall img`);
+    return name === "" ? !image : image?.src.includes(name);
+  }, inside);
+  const list = page.locator(".fy-popover:popover-open");
+  const choose = async (place, name) => {
+    await list.getByRole("group", { name: "Where to show it" }).getByRole("button", { name: place }).click();
+    await list.getByRole("button", { name, exact: true }).click();
+  };
+  await home(page);
+  await behind(["main", "coast"]);
+  await page.locator('.fy-header-pill[title="Wallpaper"]').click();
+  // Every one there is, and not a few of them.
+  for (const name of ["Automatic", "None", "Harbor", "Valley", "Coast", "Orbit", "Mist", "Ridgeline", "Contour"]) await list.getByRole("button", { name, exact: true }).waitFor();
+  await choose("Chats", "Harbor");
+  await choose("Pages", "Orbit");
+  await page.keyboard.press("Escape");
+  await behind(["main", "coast"]);
+  await openThread(page, "Packing list");
+  await behind(["main", "harbor"]);
+  await page.keyboard.press("ControlOrMeta+Alt+KeyO");
+  await behind([".fy-page", "orbit"]);
+  // Turned off from the list of a chat, the list stays open for another choice.
+  await openThread(page, "Packing list");
+  await page.locator('.fy-header-pill[title="Wallpaper"]').click();
+  await list.getByRole("button", { name: "None", exact: true }).click();
+  await behind(["main", ""]);
+  await choose("Chats", "Same as Home");
+  await behind(["main", "coast"]);
+  await page.reload();
+  await behind(["main", "coast"]);
+  // A chat that lost its wallpaper keeps the button, and the next one does without it.
+  const button = page.locator('[data-chat-header] .fy-header-pill[title="Wallpaper"]');
+  await button.click();
+  await list.getByRole("button", { name: "None", exact: true }).click();
+  await list.waitFor();
+  await page.keyboard.press("Escape");
+  await openThread(page, "Museum map filters");
+  assert.equal(await button.count(), 0);
+  // In a small window it is behind the three dots.
+  await home(page);
+  await page.setViewportSize({ width: 800, height: 800 });
+  await page.waitForTimeout(500);
+  assert.equal(await button.isVisible(), false);
+  await page.locator('[data-chat-header] [aria-label="More"]').click();
+  await list.getByRole("button", { name: "Wallpaper" }).click();
+  await list.getByRole("button", { name: "Orbit", exact: true }).click();
+  await behind(["main", "orbit"]);
 });
 
 await check("wallpapers outlive the server that sent them, and hills stand in for a lost one", {}, async (page, context) => {
   await home(page);
   // The photo on screen is copied into the page once the browser has a quiet moment.
   const copied = page.waitForResponse((response) => response.url().includes("valley") && response.request().resourceType() === "fetch");
+  await page.locator('.fy-header-pill[title="Wallpaper"]').click();
   await page.getByRole("button", { name: "Valley", exact: true }).click();
   await copied;
   await page.waitForTimeout(300);
@@ -1460,14 +1567,15 @@ await check("a category is made, filled and given a new project without leaving 
   await rows.filter({ hasText: "Trail Notes" }).first().waitFor();
 
   // A name that is taken makes no second one.
-  await page.getByRole("button", { name: "New category" }).click();
+  await page.locator(".fy-category-title").click();
+  await page.getByRole("menuitem", { name: "New category" }).click();
   await panel.getByLabel("Category name").fill("builds");
   await panel.getByText("There is one with this name already.").waitFor();
   assert.equal(await panel.getByRole("button", { name: "Create" }).isDisabled(), true);
   await panel.getByLabel("Category name").fill("Shops");
   await shoot(page, "category-new");
   await page.keyboard.press("Enter");
-  await page.locator('.fy-categories [aria-pressed="true"]', { hasText: "Shops" }).waitFor();
+  await page.locator('.fy-category-dots [aria-label="Shops"][aria-pressed="true"]').waitFor();
   assert.equal(await rows.count(), 0);
 
   // Ticking a project brings its threads at once, and the list stays open for the next one.
@@ -1547,19 +1655,71 @@ await check("a category is made, filled and given a new project without leaving 
 await check("categories can be moved, changed and swiped between", {}, async (page) => {
   const bar = page.locator(".fy-categories");
   const category = (name) => bar.getByRole("button", { name, exact: true });
-  const names = () => bar.locator("button").allInnerTexts();
-  const on = () => bar.locator('[aria-pressed="true"]').innerText();
+  const names = () => bar.locator(".fy-category-dots button").evaluateAll((dots) => dots.map((dot) => dot.ariaLabel));
+  const on = async () => {
+    const name = await bar.locator('[aria-pressed="true"]').getAttribute("aria-label");
+    assert.equal((await title.innerText()).trim(), name, "The title and the dots differ");
+    return name;
+  };
+  // The old title slides out as a copy.
+  const title = bar.locator(".fy-category-head:not([data-foyer-copy]) .fy-category-title");
+  const row = (name) => page.locator(`.fy-category-names [data-name="${name}"]`);
+  const focused = () => page.evaluate(() => document.activeElement.dataset.name);
   const panel = page.locator(".fy-popover:popover-open");
   await page.locator("[data-thread-item]:visible").first().waitFor();
   assert.deepEqual(await names(), ["All", "Builds", "Brand", "Work", "Fun", "Setup"]);
 
   // By mouse and by keyboard, and it is still so after a reload.
-  await category("Fun").dragTo(category("Builds"));
+  await title.click();
+  await row("Fun").dragTo(row("Builds"));
   assert.deepEqual(await names(), ["All", "Fun", "Builds", "Brand", "Work", "Setup"]);
-  await category("Setup").focus();
-  await page.keyboard.press("Alt+ArrowLeft");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await focused(), "Setup");
+  await page.keyboard.press("Alt+ArrowUp");
   assert.deepEqual(await names(), ["All", "Fun", "Builds", "Brand", "Setup", "Work"]);
-  assert.equal(await page.evaluate(() => document.activeElement.innerText), "Setup");
+  assert.equal(await focused(), "Setup");
+  // The first letters lead to a name, and Escape leaves everything as it is.
+  await page.keyboard.type("bra");
+  assert.equal(await focused(), "Brand");
+  await shoot(page, "category-menu");
+  await page.keyboard.press("Escape");
+  assert.equal(await on(), "All");
+  await title.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement.dataset.name === "All");
+  await page.keyboard.type("w");
+  await page.keyboard.press("Enter");
+  await page.locator(".fy-category-menu").waitFor({ state: "detached" });
+  assert.equal(await on(), "Work");
+  assert.equal(await page.evaluate(() => document.activeElement.className), "fy-category-title");
+
+  // As in a menu on the Mac, one press can open it, go to a name and let go there. A plain click leaves it open.
+  const middle = async (locator) => {
+    const { x, y, width, height } = await locator.boundingBox();
+    return [x + width / 2, y + height / 2];
+  };
+  await page.mouse.move(...(await middle(title)));
+  await page.mouse.down();
+  await row("All").waitFor();
+  await page.waitForTimeout(250);
+  await page.mouse.move(...(await middle(row("All"))), { steps: 4 });
+  await page.mouse.up();
+  await page.locator(".fy-category-menu").waitFor({ state: "detached" });
+  assert.equal(await on(), "All");
+  await title.click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator(".fy-category-menu").count(), 1);
+  await title.click();
+  await page.locator(".fy-category-menu").waitFor({ state: "detached" });
+
+  // The pointer on a dot shows its name, and gives the old one back when it leaves.
+  await category("Brand").hover();
+  await page.waitForTimeout(300);
+  assert.equal((await title.innerText()).trim(), "Brand");
+  await page.mouse.move(700, 500);
+  await page.waitForTimeout(200);
+  assert.equal(await on(), "All");
   await page.reload();
   await page.locator("[data-thread-item]:visible").first().waitFor();
   assert.deepEqual(await names(), ["All", "Fun", "Builds", "Brand", "Setup", "Work"]);
@@ -1642,23 +1802,28 @@ await check("categories can be moved, changed and swiped between", {}, async (pa
   await page.getByRole("button", { name: "Change Fun" }).click();
   await panel.getByLabel("Category name").fill("Client projects");
   await panel.getByRole("button", { name: "briefcase" }).click();
-  assert.equal(await category("Client projects").locator("span").evaluate((node) => node.scrollWidth > node.clientWidth), false, "A name is cut short");
-  // A narrow one held still over a wide one stays where it went, and does not swap back and forth.
-  const target = await category("Client projects").boundingBox();
   await page.keyboard.press("Escape");
-  await category("Builds").hover();
+  assert.equal(await title.locator("span").last().evaluate((node) => node.scrollWidth > node.clientWidth), false, "A name is cut short");
+  // One held still over another stays where it went, and does not swap back and forth.
+  await title.click();
+  const target = await middle(row("Client projects"));
+  await row("Builds").hover();
   await page.mouse.down();
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 4 });
-  await page.mouse.move(target.x + 12, target.y + 12, { steps: 4 });
+  await page.mouse.move(target[0], target[1], { steps: 4 });
+  await page.mouse.move(target[0] - 30, target[1] + 4, { steps: 4 });
   const seen = new Set();
   for (let turn = 0; turn < 8; turn += 1) {
-    seen.add((await names()).join());
+    seen.add((await page.locator(".fy-category-names button").evaluateAll((all) => all.map((one) => one.dataset.name))).join());
     await page.waitForTimeout(60);
   }
   await page.mouse.up();
   assert.equal(seen.size, 1, "The row flickers under a still pointer");
-  await category("Builds").focus();
-  while ((await names())[2] !== "Builds") await page.keyboard.press((await names()).indexOf("Builds") > 2 ? "Alt+ArrowLeft" : "Alt+ArrowRight");
+  await row("Builds").focus();
+  while ((await names())[2] !== "Builds") await page.keyboard.press((await names()).indexOf("Builds") > 2 ? "Alt+ArrowUp" : "Alt+ArrowDown");
+  // The right button on a name changes that one, also when another one is on.
+  await row("Brand").click({ button: "right" });
+  assert.equal(await panel.getByLabel("Category name").inputValue(), "Brand");
+  await page.keyboard.press("Escape");
   await category("Client projects").click();
   await page.getByRole("button", { name: "Change Client projects" }).click();
   await panel.getByLabel("Category name").fill("Fun");
@@ -1669,11 +1834,11 @@ await check("categories can be moved, changed and swiped between", {}, async (pa
   await panel.getByLabel("Category name").fill("Games");
   await panel.getByRole("button", { name: "rocket" }).click();
   await panel.getByRole("button", { name: "violet" }).click();
-  await panel.getByRole("button", { name: "Move right" }).click();
+  await panel.getByRole("button", { name: "Move down" }).click();
   await page.waitForTimeout(200);
   await shoot(page, "category-change");
   assert.deepEqual(await names(), ["All", "Builds", "Games", "Brand", "Setup", "Work"]);
-  assert.equal(await category("Games").getAttribute("data-colour"), "violet");
+  assert.equal(await title.locator(".fy-category-sign").getAttribute("data-colour"), "violet");
   await panel.getByRole("button", { name: "Remove", exact: true }).click();
   await panel.getByRole("button", { name: "Remove category" }).click();
   await page.waitForTimeout(400);

@@ -28,8 +28,8 @@ import { Button, Dialog, Empty, Icon, IconButton, Segmented, Switch, toast } fro
 import { ProjectIcon } from "../../ui/project-icon";
 import { addSaved, useSaved } from "../review/saved-store";
 import { placeCategory } from "../sidebar/CategoryEdit";
-import { AddWallpaper, chooseWallpaper, WallpaperThumb } from "../wallpaper/Switcher";
-import { removeWallpaper, useThemeBackground, useWallpapers } from "../wallpaper/store";
+import { chooseWallpaper, WallpaperPicker } from "../wallpaper/Picker";
+import { LOOKS } from "../wallpaper/store";
 
 function Row({ label, detail, children }: { label: string; detail?: string; children: ReactNode }) {
   return (
@@ -246,18 +246,10 @@ function HomeTab() {
   );
 }
 
-// Foyer's own themes, each with the wallpaper it was drawn for.
-const LOOKS: ReadonlyArray<{ readonly id: string; readonly wallpaper: string; readonly detail: string }> = [
-  { id: "foyer", wallpaper: "harbor", detail: "Pastel dawn, or a deep evening in dark mode" },
-  { id: "foyer-coast", wallpaper: "coast", detail: "Sea glass and sand" },
-  { id: "foyer-valley", wallpaper: "valley", detail: "Moss, straw and late sun" },
-  { id: "foyer-orbit", wallpaper: "orbit", detail: "Ice blue, or near black in dark mode" },
-];
-
 /** Sets T3's theme and Foyer's wallpaper together. */
 function Looks() {
   const themes = useThemes();
-  const { wallpaper } = useConfig();
+  const { home } = useConfig().wallpaper;
   const looks = LOOKS.flatMap((look) => {
     const theme = themes.published.find(({ id }) => id === look.id);
     return theme ? [{ ...look, label: theme.label }] : [];
@@ -275,9 +267,10 @@ function Looks() {
         <button
           key={id}
           type="button"
-          aria-pressed={themes.active === id && wallpaper.active === matching}
+          aria-pressed={themes.active === id && (home === "auto" || home === matching)}
           onClick={() => {
-            if (themes.choose(id)) chooseWallpaper(matching);
+            // Automatic is the picture of the theme, also after the theme is changed somewhere else.
+            if (themes.choose(id)) chooseWallpaper("home", "auto");
             else toast("T3 Code could not switch the theme.");
           }}
         >
@@ -291,9 +284,6 @@ function Looks() {
 
 function LookTab() {
   const { wallpaper, glass } = useConfig();
-  const wallpapers = useWallpapers();
-  const themed = useThemeBackground();
-  const offered = wallpapers.filter(({ kind }) => kind !== "theme" || themed);
   return (
     <>
       <h3>Foyer’s looks</h3>
@@ -301,74 +291,7 @@ function LookTab() {
         <Looks />
       </Boundary>
       <h3>Wallpaper</h3>
-      <Row
-        label="Automatic"
-        detail="Uses your theme’s own picture. Themes without one get Harbor"
-      >
-        <Switch
-          label="Automatic wallpaper"
-          checked={wallpaper.active === "auto"}
-          onChange={(on) => chooseWallpaper(on ? "auto" : "none")}
-        />
-      </Row>
-      <div className="fy-wall-grid">
-        {offered.map((entry) => {
-          const listed = wallpaper.order.includes(entry.id);
-          return (
-            <div key={entry.id}>
-              <button type="button" aria-pressed={wallpaper.active === entry.id} onClick={() => chooseWallpaper(entry.id)}>
-                <WallpaperThumb wallpaper={entry} />
-                <span>{entry.name}</span>
-              </button>
-              <IconButton
-                label={listed ? `Remove ${entry.name} from the header` : `Show ${entry.name} in the header`}
-                icon="star"
-                aria-pressed={listed}
-                onClick={() =>
-                  updateConfig(
-                    patch("wallpaper", {
-                      order: listed
-                        ? wallpaper.order.filter((id) => id !== entry.id)
-                        : [...wallpaper.order, entry.id],
-                    }),
-                  )
-                }
-              />
-              {entry.custom ? (
-                <IconButton
-                  label={`Delete ${entry.name}`}
-                  icon="trash"
-                  onClick={() => {
-                    void removeWallpaper(entry.id).then(
-                      () =>
-                        updateConfig(
-                          patch("wallpaper", {
-                            order: wallpaper.order.filter((id) => id !== entry.id),
-                            ...(wallpaper.active === entry.id ? { active: "none" } : {}),
-                          }),
-                        ),
-                      () => toast("The image could not be deleted."),
-                    );
-                  }}
-                />
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-      <AddWallpaper>Add an image</AddWallpaper>
-      <Row label="Show it on">
-        <Segmented
-          label="Where the wallpaper shows"
-          value={wallpaper.show}
-          onChange={(show) => updateConfig(patch("wallpaper", { show }))}
-          options={[
-            { value: "home", label: "Home" },
-            { value: "pages", label: "Home and pages" },
-            { value: "everywhere", label: "Chats too" },
-          ]}
-        />
-      </Row>
+      <WallpaperPicker />
       <SliderRow label="Dim" value={wallpaper.dim} min={0} max={90} unit="%" onChange={(dim) => updateConfig(patch("wallpaper", { dim }))} />
       <SliderRow label="Blur" value={wallpaper.blur} min={0} max={40} unit=" px" onChange={(blur) => updateConfig(patch("wallpaper", { blur }))} />
       <h3>Glass</h3>

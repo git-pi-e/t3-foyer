@@ -27,7 +27,7 @@ const PARTS = {
   "notes card": ["[data-card=notes]", "hero"],
   "ask bar": [".fy-ask", "hero"],
   insight: [".fy-insight", "hero threads projects schedules files"],
-  "wallpaper switcher": [".fy-switcher", "header hero"],
+  "wallpaper switcher": ['.fy-header-pill[title="Wallpaper"]', "header hero"],
   "focus button": ["[aria-label='Focus mode']", "header hero"],
   decisions: [".fy-header-pill[title=Decisions]", "header threads projects navigation"],
   artifacts: [".fy-header-pill[title=Artifacts]", "header threads projects artifacts"],

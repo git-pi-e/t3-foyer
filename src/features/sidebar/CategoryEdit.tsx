@@ -224,7 +224,7 @@ function LookFields({ icon = "", colour = "", onChange }: Look & { readonly onCh
 const isTaken = (categories: ReadonlyArray<Category>, label: string, except = "") =>
   ["all", ...categories.filter(({ id }) => id !== except).map((entry) => entry.label.toLowerCase())].includes(label.toLowerCase());
 
-function CategoryForm({ onAdded }: { readonly onAdded: (id: string) => void }) {
+export function CategoryForm({ onAdded }: { readonly onAdded: (id: string) => void }) {
   const { categories } = useConfig();
   const [name, setName] = useState("");
   const [look, setLook] = useState<Look>({ icon: "", colour: "" });
@@ -254,42 +254,17 @@ function CategoryForm({ onAdded }: { readonly onAdded: (id: string) => void }) {
   );
 }
 
-export function AddCategory({ onAdded }: { readonly onAdded: (id: string) => void }) {
-  const { categories } = useConfig();
-  if (categories.length >= MOST_CATEGORIES) return null;
-  return (
-    <Popover
-      className="fy-panel"
-      align="start"
-      trigger={(button) => (
-        <button type="button" className="fy-category-new" aria-label="New category" title="New category" {...button}>
-          <Icon name="plus" size={13} />
-        </button>
-      )}
-    >
-      {(close) => (
-        <CategoryForm
-          onAdded={(id) => {
-            close();
-            onAdded(id);
-          }}
-        />
-      )}
-    </Popover>
-  );
-}
-
 const changeCategory = (id: string, change: Partial<Category>) =>
   updateConfig((config) => ({ ...config, categories: config.categories.map((entry) => (entry.id === id ? { ...entry, ...change } : entry)) }));
 
-/** Puts a category at another place in the row. */
+/** Puts a category at another place among the others. */
 export const placeCategory = (id: string, index: number) =>
   updateConfig((config) => {
     const order = movedTo(config.categories.map((entry) => entry.id), id, index);
     return { ...config, categories: order.map((key) => config.categories.find((entry) => entry.id === key)!) };
   });
 
-function CategorySettings({ category, close, onRemoved }: { readonly category: Category; readonly close: () => void; readonly onRemoved: () => void }) {
+export function CategorySettings({ category, close, onRemoved }: { readonly category: Category; readonly close: () => void; readonly onRemoved: () => void }) {
   const { categories } = useConfig();
   const [name, setName] = useState(category.label);
   const [isRemoving, setRemoving] = useState(false);
@@ -318,8 +293,8 @@ function CategorySettings({ category, close, onRemoved }: { readonly category: C
       {taken ? <p className="fy-faint">There is one with this name already.</p> : null}
       <LookFields icon={category.icon} colour={category.colour} onChange={(look) => changeCategory(id, look)} />
       <div className="fy-actions">
-        <IconButton label="Move left" icon="left" disabled={at <= 0} onClick={() => placeCategory(id, at - 1)} />
-        <IconButton label="Move right" icon="right" disabled={at === categories.length - 1} onClick={() => placeCategory(id, at + 1)} />
+        <IconButton label="Move up" icon="up" disabled={at <= 0} onClick={() => placeCategory(id, at - 1)} />
+        <IconButton label="Move down" icon="down" disabled={at === categories.length - 1} onClick={() => placeCategory(id, at + 1)} />
         {isRemoving ? (
           <Button
             look="solid"
