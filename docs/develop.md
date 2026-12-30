@@ -1,6 +1,8 @@
 # Work on Foyer
 
-Edit a file in `src`, then run `node bin/foyer.mjs update`. T3 Code watches the build folder, so the change shows up in the open window by itself. With auto-update on, commit what you want to keep, because the background job builds the last commit.
+Clone the repository and work in that folder, not in `~/.foyer`. Edit a file in `src`, then run `bin/foyer update`. T3 Code watches the build folder, so the change shows up in the open window by itself. With auto-update on, commit what you want to keep, because the background job builds the last commit.
+
+`bin/foyer` gets its own Node and pnpm into `.tools` the first time. The tests below use the Node on your PATH, version 24 or newer.
 
 ```text
 engine/        the build plugin, the list of connection points, the icons, the themes, the smoke test
@@ -11,7 +13,7 @@ src/features/  what you see
 src/features/fleet/board/  Fleet's own code, written by the importer below
 ```
 
-`dev` prints a server address for live edits. Point T3 Code at it only while you are editing. When that server stops, the window keeps its last page and can no longer load anything new.
+`bin/foyer dev` prints a server address for live edits. Point T3 Code at it only while you are editing. When that server stops, the window keeps its last page and can no longer load anything new.
 
 ## Why a T3 update should not break it
 
@@ -50,7 +52,7 @@ The suites for `run.mjs`:
 
 ```sh
 FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
-  FOYER_TARGET=/tmp/foyer-faults/build node bin/foyer.mjs update
+  FOYER_TARGET=/tmp/foyer-faults/build bin/foyer update
 ```
 
 `node test/lab/start.mjs <build folder>` keeps one server up, for looking around or running a suite by itself.

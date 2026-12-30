@@ -26,6 +26,10 @@ const left = Path.join(state, "left.json");
 const MARKER = ".foyer-build.json";
 const REPOSITORY = "https://github.com/pingdotgg/t3code.git";
 const AGENT = "com.foyer.t3-frontend";
+/** The command people run. It finds its own Node and pnpm, and then runs this file. */
+const command = Path.join(root, "bin/foyer");
+/** Where the installer puts the link to it. */
+const link = Path.join(OS.homedir(), ".local/bin/foyer");
 
 const say = (message) => console.log(message);
 const fail = (message) => {
@@ -72,12 +76,10 @@ const readJson = (file) => {
 };
 
 function installedApp() {
-  const apps = [
-    process.env.T3_APP,
-    "/Applications/T3 Code (Nightly).app",
-    "/Applications/T3 Code (Beta).app",
-    "/Applications/T3 Code.app",
-  ];
+  // T3 keeps the name it was installed under, so an early one can still be an Alpha.
+  const names = ["T3 Code (Nightly)", "T3 Code (Beta)", "T3 Code (Alpha)", "T3 Code"];
+  const folders = ["/Applications", Path.join(OS.homedir(), "Applications")];
+  const apps = [process.env.T3_APP, ...folders.flatMap((folder) => names.map((name) => Path.join(folder, `${name}.app`)))];
   return apps.find((app) => app && FS.existsSync(Path.join(app, "Contents/Info.plist"))) ?? null;
 }
 
@@ -113,6 +115,7 @@ async function sync(version) {
   const tag = `v${version}`;
   if (!FS.existsSync(Path.join(upstream, ".git"))) {
     FS.mkdirSync(Path.dirname(upstream), { recursive: true });
+    say("Getting T3 Code's source, about 160 MB");
     await timed("Download", () =>
       must("git", ["clone", "--quiet", "--depth", "1", "--branch", tag, REPOSITORY, upstream], { cwd: root }),
     );
@@ -140,6 +143,7 @@ async function sync(version) {
   const stamp = Path.join(upstream, "node_modules/.foyer-installed");
   const installed = FS.existsSync(stamp) ? FS.readFileSync(stamp, "utf8") : "";
   if (installed !== lock || !FS.existsSync(Path.join(web, "node_modules"))) {
+    say("Getting the packages it is built with. The first time takes a few minutes");
     const install = ["install", "--frozen-lockfile", "--prefer-offline"];
     await timed("Install packages", () => {
       // The phone app, the server and the hosting code are two thirds of T3's packages.
@@ -285,7 +289,6 @@ function writePlan(version, result) {
       foyer: readJson(Path.join(root, "package.json")).version,
       t3: version,
       builtAt: new Date().toISOString(),
-      folder: (process.env.FOYER_SOURCE ?? root).replace(OS.homedir(), "~"),
       offSlots: result.offSlots,
       offCapabilities: result.offCapabilities,
     },
@@ -297,6 +300,8 @@ function writePlan(version, result) {
 }
 
 async function build(version) {
+  // Read before anything else, so a change that arrives in the middle counts as not built yet.
+  const source = hashSource();
   say(`Building Foyer for T3 Code ${version}`);
   const { file, plan } = writePlan(version, await timed("Check the fit", check));
   const config = writeViteConfig();
@@ -309,7 +314,7 @@ async function build(version) {
   );
   FS.writeFileSync(
     Path.join(staged, MARKER),
-    JSON.stringify({ ...plan.buildInfo, source: hashSource() }, null, 2),
+    JSON.stringify({ ...plan.buildInfo, source }, null, 2),
   );
 }
 
@@ -358,10 +363,16 @@ function withLock(work) {
 }
 
 const shownFrontend = () =>
-  readJson(Path.join(OS.homedir(), ".t3/userdata/desktop-settings.json"))?.customFrontend;
+  readJson(Path.join(process.env.T3CODE_HOME ?? Path.join(OS.homedir(), ".t3"), "userdata/desktop-settings.json"))?.customFrontend;
+
+/** T3 writes down the real path, which differs when a folder on the way is a link. */
+function isShown() {
+  const shown = shownFrontend()?.directory;
+  return shown !== undefined && [target, FS.existsSync(target) ? FS.realpathSync(target) : target].includes(shown);
+}
 
 async function update({ ifNeeded, ifShown, skipSmoke }) {
-  if (ifShown && shownFrontend()?.directory !== target) {
+  if (ifShown && !isShown()) {
     say("T3 Code is showing another frontend, so Foyer was not rebuilt.");
     return;
   }
@@ -373,7 +384,7 @@ async function update({ ifNeeded, ifShown, skipSmoke }) {
   }
   const leftBuild = readJson(left);
   if (ifNeeded && leftBuild?.t3 === version && leftBuild.source === hashSource()) {
-    say("You went back from this build, so it stays out. Run update to build it again.");
+    say("You went back from this build, so it stays out. Run foyer update to build it again.");
     return;
   }
   await sync(version);
@@ -407,7 +418,7 @@ function status() {
   const shown = shownFrontend();
   say(`T3 Code installed   ${version}`);
   say(`Foyer built for     ${marker?.t3 ?? "nothing yet"}`);
-  say(`Source changed      ${marker ? (marker.source === hashSource() ? "no" : "yes, run update") : "-"}`);
+  say(`Source changed      ${marker ? (marker.source === hashSource() ? "no" : "yes, run foyer update") : "-"}`);
   say(`Switched off        ${[...(marker?.offSlots ?? []), ...(marker?.offCapabilities ?? [])].map(({ label }) => label).join(", ") || "nothing"}`);
   say(`T3 Code is showing  ${shown?.directory ?? shown?.url ?? "its bundled frontend"}`);
   say(`Auto-update         ${FS.existsSync(agentFile()) ? "on" : "off"}`);
@@ -424,23 +435,6 @@ function rollback() {
 
 const agentFile = () => Path.join(OS.homedir(), `Library/LaunchAgents/${AGENT}.plist`);
 
-// A Node upgrade can delete the folder of the version that set this up, so the job tries several.
-const AGENT_SCRIPT = `cli=$1; shift
-for node; do
-  [ -x "$node" ] && PATH="$(dirname "$node"):$PATH" exec "$node" "$cli" update --if-needed --if-shown
-done
-echo "Node was not found. Run this again: node $cli auto-update on"
-exit 1`;
-const nodes = () => [
-  ...new Set([
-    process.execPath,
-    Path.join(OS.homedir(), ".local/share/fnm/aliases/default/bin/node"),
-    Path.join(OS.homedir(), ".volta/bin/node"),
-    "/opt/homebrew/bin/node",
-    "/usr/local/bin/node",
-  ]),
-];
-
 /** Rebuilds when the app updates itself. Runs only after the user asks for it. */
 function autoUpdate(mode) {
   const file = agentFile();
@@ -456,9 +450,8 @@ function autoUpdate(mode) {
   const xml = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const list = (values) => values.map((value) => `<string>${xml(value)}</string>`).join("");
   const log = Path.join(state, "auto-update.log");
-  // Version managers add a folder per shell that disappears later, so name the real ones.
-  const tools = ["pnpm", "git"].map((tool) => Path.dirname(must("/usr/bin/which", [tool], { cwd: root })));
-  const searchPath = [...new Set([...tools, "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(":");
+  const git = Path.dirname(must("/usr/bin/which", ["git"], { cwd: root }));
+  const searchPath = [...new Set([git, "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(":");
   FS.mkdirSync(state, { recursive: true });
   FS.mkdirSync(Path.dirname(file), { recursive: true });
   FS.writeFileSync(
@@ -467,7 +460,7 @@ function autoUpdate(mode) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>${AGENT}</string>
-<key>ProgramArguments</key><array>${list(["/bin/sh", "-c", AGENT_SCRIPT, "foyer", Path.join(root, "bin/foyer.mjs"), ...nodes()])}</array>
+<key>ProgramArguments</key><array>${list(["/bin/sh", command, "update", "--if-needed", "--if-shown"])}</array>
 <key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(searchPath)}</string><key>T3_APP</key><string>${xml(app)}</string></dict>
 <key>WatchPaths</key><array>${list([Path.join(app, "Contents/Info.plist")])}</array>
 <key>RunAtLoad</key><true/>
@@ -518,24 +511,60 @@ function themes(mode) {
   say("Your current theme is unchanged. Pick one under Customize, Look, or in T3 Code’s Appearance settings.");
 }
 
+/** Takes out everything the installer put on this Mac. Threads and T3's own settings are not Foyer's, so they stay. */
+function uninstall() {
+  if (isShown()) {
+    fail("T3 Code is showing Foyer. Choose View → Restore Bundled Frontend first, and then run this again.");
+  }
+  // Only the installer writes this mark, so a checkout that someone works in always stays.
+  const isInstalled = FS.existsSync(Path.join(root, ".state/installed"));
+  // Asked before anything goes, because without Git nobody knows what is theirs.
+  const isTheirs =
+    isInstalled &&
+    [["status", "--porcelain", "--untracked-files=normal"], ["log", "--oneline", "-1", "--all", "--not", "--remotes"]].some((question) => must("git", question, { cwd: root }) !== "");
+  if (FS.existsSync(agentFile())) autoUpdate("off");
+  themes("remove");
+  if (FS.existsSync(Path.join(target, MARKER))) {
+    FS.rmSync(target, { recursive: true, force: true });
+    say(`Removed ${target}`);
+  }
+  const linked = FS.lstatSync(link, { throwIfNoEntry: false });
+  if (linked?.isSymbolicLink() && Path.resolve(Path.dirname(link), FS.readlinkSync(link)) === command) {
+    FS.rmSync(link);
+    say(`Removed ${link}`);
+  }
+  if (!isInstalled) {
+    say(`${root} is not the installer's, so it stays.`);
+  } else if (isTheirs) {
+    for (const made of [".upstream", ".tools", ".state/dist", ".state/previous"].map((name) => Path.join(root, name))) FS.rmSync(made, { recursive: true, force: true });
+    say(`${root} has changes of yours, so your part of it stays. To remove that as well: rm -rf "${root}"`);
+  } else {
+    FS.rmSync(root, { recursive: true, force: true });
+    say(`Removed ${root}`);
+  }
+}
+
 const HELP = `foyer <command>
 
-  update [--if-needed] [--skip-smoke]   Match the installed T3 Code, build, test and publish
+  update [--if-needed] [--skip-smoke]   Get the newest Foyer, match the installed T3 Code, and publish
   check                                 Show which connection points fit the installed release
   status                                Show versions and what is switched off
   rollback                              Go back to the build before this one
   themes install|remove                 Add Foyer's own themes to T3 Code, or take them out
   auto-update on|off                    Rebuild whenever T3 Code updates (macOS)
+  uninstall                             Take Foyer out of this Mac
   dev                                   Live edits against the installed release
 
 Settings are in the app: open Customize in the sidebar.
 Defaults for a new device are in foyer.config.json.`;
 
-const [command, ...flags] = process.argv.slice(2);
+const [asked, ...flags] = process.argv.slice(2);
 const commands = {
   update: () => {
     const ifShown = flags.includes("--if-shown");
-    if (ifShown && !process.env.FOYER_SOURCE && FS.existsSync(Path.join(root, ".git"))) return updateFromCommit();
+    // Nobody edits an installed copy but for its defaults, and those count without a commit.
+    const isWorkedOn = FS.existsSync(Path.join(root, ".git")) && !FS.existsSync(Path.join(root, ".state/installed"));
+    if (ifShown && !process.env.FOYER_SOURCE && isWorkedOn) return updateFromCommit();
     return withLock(() =>
       update({ ifNeeded: flags.includes("--if-needed"), ifShown, skipSmoke: flags.includes("--skip-smoke") }),
     );
@@ -552,14 +581,15 @@ const commands = {
   rollback: () => withLock(rollback),
   themes: () => themes(flags[0]),
   "auto-update": () => autoUpdate(flags[0]),
+  uninstall: () => withLock(uninstall),
   dev,
 };
 
 try {
-  if (command in commands) await commands[command]();
+  if (asked in commands) await commands[asked]();
   else say(HELP);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
-  console.error("The published build was not changed.");
+  console.error(asked === "uninstall" ? "Nothing was removed." : "The published build was not changed.");
   process.exitCode = 1;
 }

@@ -1,0 +1,90 @@
+#!/bin/sh
+# The foyer command. It brings the Node and the pnpm it needs, so neither has to be on the Mac.
+set -eu
+
+NODE=26.15.1
+# From https://nodejs.org/dist/v26.15.1/SHASUMS256.txt
+NODE_ARM64=61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515
+NODE_X64=e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32
+PNPM=12.26.0
+
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+# Each tool gets its name only when it is complete, so a download that stops halfway starts again the next time.
+get_node() {
+  case $(uname -m) in
+    arm64) kind=arm64 sum=$NODE_ARM64 ;;
+    x86_64) kind=x64 sum=$NODE_X64 ;;
+    *) fail "Foyer has no Node for this kind of Mac." ;;
+  esac
+  echo "Getting Node $NODE for Foyer alone"
+  part=$(mktemp -d "$tools/part.XXXXXX")
+  curl -fsSL --retry 3 -o "$part/node.tar.gz" "https://nodejs.org/dist/v$NODE/node-v$NODE-darwin-$kind.tar.gz" ||
+    fail "Node could not be downloaded from nodejs.org. Check the connection and run this again."
+  echo "$sum  $part/node.tar.gz" | shasum -a 256 -c - >/dev/null 2>&1 ||
+    fail "The Node download is not the file Foyer expects, so it was not used."
+  mkdir "$part/node"
+  tar -xzf "$part/node.tar.gz" -C "$part/node" --strip-components 1 --exclude '*/include/*' --exclude '*/share/*'
+  mv "$part/node" "$node"
+  rm -rf "${part:?}"
+}
+
+get_pnpm() {
+  echo "Getting pnpm $PNPM for Foyer alone"
+  part=$(mktemp -d "$tools/part.XXXXXX")
+  "$node/bin/npm" install --prefix "$part" --no-audit --no-fund --no-update-notifier --loglevel error \
+    --cache "$part/cache" "pnpm@$PNPM" >/dev/null ||
+    fail "pnpm could not be downloaded. Check the connection and run this again."
+  rm -rf "${part:?}/cache"
+  mv "$part" "$pnpm"
+}
+
+main() {
+  # The command in ~/.local/bin is a link to this file.
+  self=$0
+  while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case $link in
+      /*) self=$link ;;
+      *) self=$(dirname "$self")/$link ;;
+    esac
+  done
+  root=$(cd "$(dirname "$self")/.." && pwd -P)
+
+  # An installed copy gets the newest Foyer when a person asks for an update.
+  # The background job never does, because it would bring code that nobody asked for.
+  # With another build running, new files must not land under it.
+  if [ "${1:-}" = update ] && [ -f "$root/.state/installed" ] && [ -z "${FOYER_PULLED:-}" ] &&
+    ! { [ -s "$root/.state/lock" ] && kill -0 "$(cat "$root/.state/lock")" 2>/dev/null; }; then
+    case " $* " in
+      *" --if-needed "*) ;;
+      *)
+        git -C "$root" pull --no-rebase --ff-only --quiet ||
+          echo "Foyer could not be updated for the reason above, so this builds the one you have. If changes of yours in $root are in the way, move them out and run this again." >&2
+        FOYER_PULLED=1 exec "$root/bin/foyer" "$@"
+        ;;
+    esac
+  fi
+
+  tools=${FOYER_TOOLS:-$root/.tools}
+  node=$tools/node-$NODE
+  pnpm=$tools/pnpm-$PNPM
+  mkdir -p "$tools"
+  PATH=$node/bin:$pnpm/node_modules/.bin:$PATH
+  export PATH
+  # Packages stay in Foyer's own folder too, so uninstall leaves nothing behind. A checkout uses the store that is there.
+  if [ -f "$root/.state/installed" ]; then
+    export pnpm_config_store_dir="$tools/store" npm_config_store_dir="$tools/store"
+    export pnpm_config_cache_dir="$tools/cache" npm_config_cache_dir="$tools/cache"
+  fi
+  [ -x "$node/bin/node" ] || get_node
+  [ -x "$pnpm/node_modules/.bin/pnpm" ] || get_pnpm
+  exec "$node/bin/node" "$root/bin/foyer.mjs" "$@"
+}
+
+# The shell has read the whole file by now, so an update can replace it while it runs.
+main "$@"
+exit

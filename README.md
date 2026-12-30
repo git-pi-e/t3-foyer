@@ -6,9 +6,9 @@ A front page, sidebar, project panels, themes and a canvas of all your threads f
 
 ## Install it
 
-Pick a column. Both take about 4 minutes the first time, and 3 of those are a download.
+Pick a column. Both take 5 to 20 minutes the first time, depending on your connection. Most of that is downloads, and later updates take 1 to 2 minutes. It needs about 4 GB of disk.
 
-You need a Mac with the T3 Code app, plus Git, pnpm and Node 26. You also need access to this repository, with an SSH key on your GitHub account. With Google Chrome, each build is started once before it replaces the last one.
+You need a Mac with the T3 Code app and Git. Everything else comes along and stays in `~/.foyer`. With Google Chrome, each build is started once before it replaces the last one.
 
 <table>
 <tr>
@@ -18,12 +18,10 @@ You need a Mac with the T3 Code app, plus Git, pnpm and Node 26. You also need a
 <tr>
 <td valign="top">
 
-**1. Get it**
+**1. Run this in Terminal**
 
 ```sh
-git clone \
-  git@github.com:git-pi-e/t3.pi-frontend.git
-cd t3.pi-frontend
+curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3.pi-frontend/main/install.sh | bash
 ```
 
 </td>
@@ -33,7 +31,7 @@ cd t3.pi-frontend
 
 ```text
 Install Foyer for me:
-git@github.com:git-pi-e/t3.pi-frontend.git
+https://github.com/git-pi-e/t3.pi-frontend
 
 Follow "For agents" in its README. Tell me
 in a few lines what it does before you run
@@ -46,19 +44,16 @@ it printed and the clicks that are left.
 <tr>
 <td valign="top">
 
-**2. Build it and add the themes**
+**2. Wait for "Foyer is ready"**
 
-```sh
-node bin/foyer.mjs update
-node bin/foyer.mjs themes install
-```
+It builds Foyer for your T3 Code, adds the themes, and copies the path for step 4.
 
 </td>
 <td valign="top">
 
 **2. Read its summary and say go**
 
-It builds Foyer, adds the themes, and gives you the path for step 4.
+It does the same, and gives you the path for step 4.
 
 </td>
 </tr>
@@ -81,33 +76,37 @@ It builds Foyer, adds the themes, and gives you the path for step 4.
 
 | Job | You do it | Your agent does it when you say |
 | --- | --- | --- |
-| Match a T3 Code update, 1 to 2 minutes | `node bin/foyer.mjs update` | "Update Foyer" |
-| Let macOS do that | `node bin/foyer.mjs auto-update on` | "Turn on Foyer's auto-update" |
-| Undo a build | `node bin/foyer.mjs rollback` | "Roll Foyer back" |
+| Get the newest Foyer and match a T3 Code update, 1 to 2 minutes | `foyer update` | "Update Foyer" |
+| Let macOS match each T3 Code update | `foyer auto-update on` | "Turn on Foyer's auto-update" |
+| Undo a build | `foyer rollback` | "Roll Foyer back" |
 | Go back to plain T3 Code | **View → Restore Bundled Frontend** | Only you can |
 | Switch a part on or off | **Customize Foyer → Features** | Only you can |
+| Take it all out | Restore the bundled frontend, then `foyer uninstall` | "Uninstall Foyer" |
 
 Your threads and T3 settings stay as they are in all of these.
 
-Auto-update builds the last commit and reloads the window when T3 Code updates. It leaves out a build you rolled back from.
+Auto-update rebuilds the Foyer you have when T3 Code updates, and reloads the window. New versions of Foyer only come with `foyer update`. It leaves out a build you rolled back from.
+
+If Terminal does not know `foyer`, use `~/.local/bin/foyer`.
 
 ## For agents
 
-Run everything from the root of this repository.
+Read [install.sh](install.sh) before you run it. It is short, and it says at the top what it writes and where.
 
 | Step | Command | It worked when |
 | --- | --- | --- |
-| 1. Look | `node bin/foyer.mjs status` | It names the installed T3 Code version |
-| 2. Build and publish | `node bin/foyer.mjs update` | It ends with `Published to` and a path |
-| 3. Add the themes | `node bin/foyer.mjs themes install` | It lists four themes |
-| 4. Hand over | Give the person the path, and steps 3 to 5 of [Install it](#install-it) | They see the new sidebar |
+| 1. Install | `curl -fsSL https://raw.githubusercontent.com/git-pi-e/t3.pi-frontend/main/install.sh \| bash` | It ends with `Foyer is ready` |
+| 2. Look | `~/.local/bin/foyer status` | `Foyer built for` and `T3 Code installed` name the same version |
+| 3. Hand over | Give the person the path, and steps 3 to 5 of [Install it](#install-it) | They see the new sidebar |
+
+For later jobs, `~/.local/bin/foyer` lists every command.
 
 Rules:
 
-- `update` reloads the person's window if Foyer is already on. Tell them first, because unsent text can be lost.
-- Never open a second T3 Code window, and never write to `~/.t3/userdata`. The only exception is `themes install`.
+- `foyer update` reloads the person's window if Foyer is already on. Tell them first, because unsent text can be lost.
+- Never open a second T3 Code window, and never write to `~/.t3/userdata` yourself. Foyer only adds its four theme files there.
 - Do not switch the frontend, the theme or a setting for them.
-- If `update` says some connection points do not fit, it still published. Report which ones, and point to **Customize Foyer → Health**.
+- If `foyer update` says some connection points do not fit, it still published. Report which ones, and point to **Customize Foyer → Health**.
 - If it stops with an error, the old build is still in place. Report the last ten lines and stop.
 
 To change the code, read [docs/develop.md](docs/develop.md) first.
@@ -118,7 +117,7 @@ To change the code, read [docs/develop.md](docs/develop.md) first.
 - **Project panels** in each thread: decisions, scheduled tasks, guides, artifacts and live file activity
 - **Ways to answer**: a note on a question card, a box on a picture, keep or undo in a document
 - **Fleet**: every thread on one canvas, across all your machines
-- **Four themes**, and one set of icons for all of T3 Code
+- **Workspaces**: groups of projects that you swipe between in the sidebar
 
 [See every part](docs/features.md)
 
@@ -126,6 +125,7 @@ To change the code, read [docs/develop.md](docs/develop.md) first.
 | --- | --- |
 | ⌘⌥J | Next thread that waits for you |
 | ⌘⌥G, ⌘⌥O, ⌘⌥L, ⌘⌥K | Home, Open Loops, Library, Fleet |
+| ⌘⌥[ and ⌘⌥], or two fingers sideways on the sidebar | The category before or after this one |
 | ⌘⌥Y | Live activity |
 | ⌘⌥X | Mark a place on a picture, PDF or page |
 | ⌘⌥F and ⌘⌥, | Focus mode, and Customize |
@@ -135,8 +135,8 @@ To change the code, read [docs/develop.md](docs/develop.md) first.
 | You see | Do this |
 | --- | --- |
 | A blank or stuck window | **View → Restore Bundled Frontend** |
-| A part is missing after a T3 update | **Customize Foyer → Health** names it. Then run `node bin/foyer.mjs update` |
-| The new build looks worse | `node bin/foyer.mjs rollback` |
+| A part is missing after a T3 update | **Customize Foyer → Health** names it. Then run `foyer update` |
+| The new build looks worse | `foyer rollback` |
 | T3 Code runs in a browser and will not open | Add `?foyer=off` to the address. Foyer then stays off on that device until you add `?foyer=on` |
 
 ## Read more

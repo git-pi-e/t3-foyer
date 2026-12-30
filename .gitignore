@@ -1,3 +1,5 @@
 .upstream/
 .state/
+.tools/
+.DS_Store
 node_modules/

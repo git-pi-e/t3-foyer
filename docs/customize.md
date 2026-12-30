@@ -8,17 +8,17 @@ Open **Customize Foyer**, the sliders button at the bottom of the sidebar. It st
 | Home | Your name, the card layout, and how many days to look back |
 | Look | Foyer's own themes, wallpapers, your own images, dim, blur, glass tone, corners |
 | Sidebar items | Links to pages, projects, notes folders or web addresses |
-| Projects | Categories, and which project belongs to which |
+| Projects | Categories, their order, and which project belongs to which. The sidebar can do all of this too |
 | Notes | The folder that Library, Ask my brain and next steps read |
 | Data and prompts | Your own numbers, and the text behind Swarm, New brief and Draft a plan |
 | Backup | Export, import, reset. Decisions you saved from messages have a file of their own |
 | Health | What fits this T3 version and what does not |
 
-The settings are saved on this device. To set the defaults for a new device, export them, save the file as `foyer.config.json` in this folder, and run `node bin/foyer.mjs update`. With auto-update on, commit the file as well, because the background job builds the last commit.
+The settings are saved on this device. To set the defaults for a new device, export them, save the file as `~/.foyer/foyer.config.json`, and run `foyer update`.
 
 ## Themes and wallpaper
 
-`node bin/foyer.mjs themes install` adds Foyer, Foyer Coast, Foyer Valley and Foyer Orbit to `~/.t3/userdata/themes`, the folder T3 Code reads themes from. It never switches your theme, and it never replaces a file that Foyer did not make. `themes remove` takes them out again.
+`foyer themes install` adds Foyer, Foyer Coast, Foyer Valley and Foyer Orbit to `~/.t3/userdata/themes`, the folder T3 Code reads themes from. It never switches your theme, and it never replaces a file that Foyer did not make. `foyer themes remove` takes them out again.
 
 Foyer follows every other theme as well. It measures the theme's colours while it runs, moves text that would be too faint to read, and thins its own tints where they would get in the way.
 
