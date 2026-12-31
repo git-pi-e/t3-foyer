@@ -405,8 +405,10 @@ export interface Stage {
   readonly bind: (id: ItemId) => (element: Element | null) => void;
   /** Keeps an element of a fixed size in pixels beside an item while the view moves. Returns the end of it. */
   readonly anchor: (element: HTMLElement, id: ItemId, size: Size) => () => void;
-  /** Shows a layout. `preview` is for a drag, which shows many before it saves one. */
-  readonly show: (layout: Layout, how?: "still" | "glide" | "preview") => void;
+  /** Shows a layout. `preview` is for a drag, which shows many before it saves one, and names what is in hand. */
+  readonly show: (layout: Layout, how?: "still" | "glide" | "preview", held?: ReadonlySet<ItemId>) => void;
+  /** Takes the SVG for the links that move with a drag. */
+  readonly over: (element: SVGSVGElement | null) => void;
   /** The box on the board that is on screen now, also in the middle of a drag. */
   readonly boxOf: (id: ItemId) => Box | null;
   readonly screenOf: (id: ItemId) => ScreenBox | null;

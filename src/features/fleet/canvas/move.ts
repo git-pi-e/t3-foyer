@@ -97,7 +97,7 @@ function withLast(tiles: SavedBoard["tiles"], { boxes }: Layout): SavedBoard["ti
 }
 
 export function createMover({ api, camera, stage, store }: Canvas, order: Order) {
-  function run(change: Change, drawings: Move | null): Move {
+  function run(held: ReadonlySet<ItemId>, change: Change, drawings: Move | null): Move {
     let latest: { readonly saved: Partial<SavedBoard>; readonly layout: Layout } | null = null;
     const end = () => stage.show(store.get().layout);
     return {
@@ -106,7 +106,7 @@ export function createMover({ api, camera, stage, store }: Canvas, order: Order)
         const part = change(dx, dy);
         const layout = arrange({ model, saved: { ...saved, ...part } }, order);
         latest = { saved: part, layout };
-        stage.show(layout, "preview");
+        stage.show(layout, "preview", held);
         drawings?.by(dx, dy);
       },
       drop: () => {
@@ -126,9 +126,9 @@ export function createMover({ api, camera, stage, store }: Canvas, order: Order)
   }
 
   return {
-    move: (ids: ReadonlySet<ItemId>, drawings: Move | null) => run((dx, dy) => movedItems(store.get(), ids, dx, dy), drawings),
+    move: (ids: ReadonlySet<ItemId>, drawings: Move | null) => run(ids, (dx, dy) => movedItems(store.get(), ids, dx, dy), drawings),
     resize: (id: ItemId): Move =>
-      run((dx, dy) => {
+      run(new Set([id]), (dx, dy) => {
         const state = store.get();
         const [box, card, tile] = [state.layout.boxes.get(id), state.model.cards.get(id), state.saved.tiles[id]];
         if (!box) return {};

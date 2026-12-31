@@ -84,6 +84,13 @@
   fill: none;
   pointer-events: none;
 }
+/* What a drag moves is a layer of its own, so the board below it is not painted again for each frame. */
+#t3-fleet[data-dragging] .fc-moving {
+  will-change: transform;
+}
+#t3-fleet[data-dragging] .fc-world > [data-lifted] {
+  will-change: translate;
+}
 .fc-box {
   border: 1px solid var(--fc-accent);
   border-radius: 4px;
