@@ -257,7 +257,7 @@ function Looks() {
   if (looks.length === 0) {
     return (
       <Empty>
-        Foyer’s themes are not installed. Run <code>foyer themes install</code>.
+        Foyer’s themes are not installed. Run <code>t3-foyer install</code>.
       </Empty>
     );
   }
@@ -694,7 +694,7 @@ function HealthTab() {
       <h3>If something looks wrong</h3>
       <p>
         Choose View, then Restore Bundled Frontend, to go back to stock T3 Code. To undo the last Foyer
-        build, run <code>foyer rollback</code>.
+        build, run <code>t3-foyer rollback</code>.
       </p>
     </>
   );

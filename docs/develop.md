@@ -1,8 +1,10 @@
 # Work on Foyer
 
-Clone the repository and work in that folder, not in `~/.foyer`. Edit a file in `src`, then run `bin/foyer update`. T3 Code watches the build folder, so the change shows up in the open window by itself. With auto-update on, commit what you want to keep, because the background job builds the last commit.
+You need a Mac or Linux, about 4 GB of disk and up to 20 minutes for the first build, because it downloads everything T3 Code is built with. People who only use Foyer need none of this.
 
-`bin/foyer` gets its own Node and pnpm into `.tools` the first time. The tests below use the Node on your PATH, version 24 or newer.
+Clone the repository, edit a file in `src`, then run `bin/build`. It builds Foyer for the T3 Code you have, and publishes it to `~/.t3/frontends/t3-foyer`. T3 Code watches the build folder, so the change shows up in the open window by itself. `bin/build auto-update on` builds your last commit again whenever T3 Code updates, so commit what you want to keep.
+
+`bin/build` gets its own Node and pnpm into `.tools` the first time. The tests below use the Node on your PATH, version 24 or newer.
 
 ```text
 engine/        the build plugin, the list of connection points, the icons, the themes, the smoke test
@@ -13,7 +15,7 @@ src/features/  what you see
 src/features/fleet/board/  Fleet's own code, written by the importer below
 ```
 
-`bin/foyer dev` prints a server address for live edits. Point T3 Code at it only while you are editing. When that server stops, the window keeps its last page and can no longer load anything new.
+`bin/build live` prints a server address for live edits. Point T3 Code at it only while you are editing. When that server stops, the window keeps its last page and can no longer load anything new.
 
 ## Why a T3 update should not break it
 
@@ -21,11 +23,20 @@ src/features/fleet/board/  Fleet's own code, written by the importer below
 - **Every place that touches T3 is listed** in [engine/contract.mjs](../engine/contract.mjs), and checked against the new release first. One that no longer fits is switched off in that build. The rest ships, and **Customize → Health** names what is off.
 - **A crash stays small.** Each card, page, panel and sidebar part fails alone, and T3's own component comes back where Foyer replaced it.
 - **The settings stay reachable.** They live beside T3's layout, and move to another place in the window if a release takes that one away.
-- **A bad build is never published.** The build has to start in a headless browser. If it does not, the version you already have stays. This needs Chrome, Chromium or the headless browser that T3 Code downloads for its previews. Without one, `update` says that it skipped the test, and publishes.
+- **A bad build is never published.** The build has to start in a headless browser. If it does not, the version you already have stays. This needs Chrome, Chromium or the headless browser that T3 Code downloads for its previews. Without one, `bin/build` says that it skipped the test, and publishes.
 
 T3's fast type checker comes as a separate package for each kind of computer. If your npm registry does not have it yet, the check runs with plain TypeScript and takes about a minute more.
 
 A large T3 redesign can still switch parts off until someone updates the matching file in `src/host` or `src/slots`.
+
+## Downloads
+
+[builds.yml](../.github/workflows/builds.yml) runs `bin/build package` on GitHub for the newest nightly and the newest stable T3 Code, and puts each archive in a release named after that version. [install.sh](../install.sh) and [install.ps1](../install.ps1) download from there. Both files are the installer and the `t3-foyer` command in one, and each archive brings the newest copy of them.
+
+- `gh workflow run builds.yml` makes the downloads now. Add `-f version=0.1.18` for one certain version.
+- `gh variable set BUILDS --body on` makes them by itself: hourly when T3 Code has a new release, and after each push. It is off to begin with, because a private repository pays for its minutes.
+
+T3 Code's [trademark policy](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md) asks for your own logo and icons in a build you share.
 
 ## Icons
 
@@ -52,7 +63,7 @@ The suites for `run.mjs`:
 
 ```sh
 FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
-  FOYER_TARGET=/tmp/foyer-faults/build bin/foyer update
+  FOYER_TARGET=/tmp/foyer-faults/build bin/build
 ```
 
 ## Speed

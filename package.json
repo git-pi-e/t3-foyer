@@ -4,12 +4,11 @@
   "description": "Foyer, a configurable front page and sidebar for T3 Code, built as an overlay.",
   "private": true,
   "type": "module",
-  "bin": { "foyer": "bin/foyer" },
   "scripts": {
-    "update": "bin/foyer update",
-    "dev": "bin/foyer dev",
-    "check": "bin/foyer check --strict",
-    "status": "bin/foyer status",
+    "update": "bin/build",
+    "dev": "bin/build live",
+    "check": "bin/build check --strict",
+    "status": "bin/build status",
     "test": "node --test test/*.test.mjs"
   }
 }

@@ -1,6 +1,6 @@
 // A Vite plugin for tests only. One build can then lose any connection point while it runs.
 // The page reads localStorage["foyer:faults"], such as {"hero":"off","threads":"throw"}.
-// "off" does what `foyer check` does to a part that no longer fits, and "throw" crashes it in use.
+// "off" does what `bin/build check` does to a part that no longer fits, and "throw" crashes it in use.
 import * as FS from "node:fs";
 import * as Path from "node:path";
 

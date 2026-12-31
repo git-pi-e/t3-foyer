@@ -1,6 +1,6 @@
 // Breaks copies of T3 Code in ways a future release might, then builds Foyer against them.
 // Each case must still build, still start, and switch off only the part that lost its footing.
-// Run after `foyer update`: node test/resilience.mjs [--at-once 2]
+// Run after `bin/build`: node test/resilience.mjs [--at-once 2]
 import assert from "node:assert/strict";
 import * as CP from "node:child_process";
 import * as FS from "node:fs";
@@ -55,7 +55,7 @@ class Copy {
       FOYER_STATE: Path.join(this.folder, "state"),
       FOYER_TARGET: this.target,
     };
-    const child = CP.spawn(process.execPath, [Path.join(root, "bin/foyer.mjs"), "update"], { env });
+    const child = CP.spawn(process.execPath, [Path.join(root, "bin/build.mjs"), "update"], { env });
     let out = "";
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => (out += data));
     return new Promise((resolve) => child.on("close", (status) => resolve({ status, out })));

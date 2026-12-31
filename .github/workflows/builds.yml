@@ -1,0 +1,89 @@
+# Makes the downloads that install.sh and install.ps1 get, one for each T3 Code release.
+name: Builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A T3 Code version without the v. Empty means the newest nightly and the newest stable one
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+    paths: [bin/**, engine/**, src/**, foyer.config.json, install.sh, install.ps1, .github/workflows/builds.yml]
+  pull_request:
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  # Without the variable BUILDS, only a run by hand does anything. A skipped job costs no minutes.
+  plan:
+    if: github.event_name == 'workflow_dispatch' || (vars.BUILDS == 'on' && github.event_name != 'pull_request')
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.pick.outputs.versions }}
+    steps:
+      - id: pick
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          if [ -n "$ASKED" ]; then
+            newest=$ASKED
+          else
+            newest=$(gh api 'repos/pingdotgg/t3code/releases?per_page=60' --jq '
+              [.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]")) | ltrimstr("v")]
+              | (map(select(contains("-nightly")))[:1] + map(select(contains("-") | not))[:1])[]')
+          fi
+          # A new Foyer rebuilds both. The hourly run only makes what is missing.
+          missing=()
+          for version in $newest; do
+            if [ "$GITHUB_EVENT_NAME" != schedule ] || ! gh release view "t3-v$version" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              missing+=("$version")
+            fi
+          done
+          echo "versions=$(jq -cn '$ARGS.positional' --args "${missing[@]}")" | tee -a "$GITHUB_OUTPUT"
+
+  installer:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (vars.BUILDS == 'on' && github.event_name == 'push')
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node --test --test-timeout=120000 test/install.test.mjs
+
+  build:
+    needs: [plan, installer]
+    # The hourly run skips the installer test, because nothing in it can have changed.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.installer.result != 'failure' && needs.plan.outputs.versions != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.versions) }}
+    runs-on: ubuntu-latest
+    concurrency: build-${{ matrix.version }}
+    env:
+      FOYER_T3_VERSION: ${{ matrix.version }}
+      TAG: t3-v${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: bin/build package
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "For T3 Code $FOYER_T3_VERSION" \
+              --notes "Foyer, built for T3 Code $FOYER_T3_VERSION. The [installer](https://github.com/$GITHUB_REPOSITORY#install) gets it by itself. Unofficial, and not affiliated with T3 Tools, Inc."
+          gh release upload "$TAG" .state/t3-foyer.tar.gz --clobber
+      # T3 Code has about four nightlies a day, and each download is 85 MB.
+      - run: |
+          gh release list --limit 200 --json tagName --jq '
+            [.[].tagName | select(startswith("t3-v"))]
+            | (map(select(contains("-nightly")))[12:] + map(select(contains("-") | not))[4:])[]' |
+            while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done

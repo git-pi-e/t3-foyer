@@ -14,11 +14,11 @@ Open **Customize Foyer**, the sliders button at the bottom of the sidebar. It st
 | Backup | Export, import, reset. Decisions you saved from messages have a file of their own |
 | Health | What fits this T3 version and what does not |
 
-The settings are saved on this device. To set the defaults for a new device, export them, save the file as `~/.foyer/foyer.config.json`, and run `foyer update`.
+The settings are saved on this device. **Backup** moves them to another one: export here, import there.
 
 ## Themes and wallpaper
 
-`foyer themes install` adds Foyer, Foyer Coast, Foyer Valley and Foyer Orbit to `~/.t3/userdata/themes`, the folder T3 Code reads themes from. It never switches your theme, and it never replaces a file that Foyer did not make. `foyer themes remove` takes them out again.
+The installer adds Foyer, Foyer Coast, Foyer Valley and Foyer Orbit to `~/.t3/userdata/themes`, the folder T3 Code reads themes from. It never switches your theme, and it never replaces a file that Foyer did not make. Delete one you do not want, and updates leave it out.
 
 Foyer follows every other theme as well. It measures the theme's colours while it runs, moves text that would be too faint to read, and thins its own tints where they would get in the way.
 
