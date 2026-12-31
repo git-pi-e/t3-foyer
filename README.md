@@ -12,7 +12,7 @@ An unofficial [custom frontend](https://github.com/pingdotgg/t3code/blob/main/do
 
 [Install](#install) · [Every feature](docs/features.md) · [Themes](#themes) · [Settings](docs/customize.md) · [Develop](docs/develop.md)
 
-[![Foyer in use: an answer to an agent's question, and a swipe between groups of projects. Click for the whole film with sound](docs/film/foyer-preview.webp)](docs/film/foyer.mp4)
+[![Foyer in use: an answer to an agent's question, and a swipe between groups of projects. Click for the whole film](docs/film/foyer-preview.webp)](docs/film/foyer.mp4)
 
 </div>
 
