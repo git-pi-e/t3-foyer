@@ -1,4 +1,4 @@
-// Copies the icons Foyer uses out of Phosphor, into src/ui/icons.ts, src/kernel/glyphs.ts and src/features/fleet/icons.ts.
+// Copies the icons Foyer uses out of Phosphor, into src/ui/icons.ts and src/kernel/glyphs.ts.
 // Run by hand after changing engine/icon-map.mjs: node engine/make-icons.mjs
 // It downloads the package into a temporary folder and runs nothing from it.
 import * as CP from "node:child_process";
@@ -7,7 +7,7 @@ import * as OS from "node:os";
 import * as Path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { FLEET, FLEET_TOOLS, FOYER, LUCIDE, SOLID } from "./icon-map.mjs";
+import { CANVAS, FOYER, LUCIDE, SOLID } from "./icon-map.mjs";
 
 const PACKAGE = "@iconify-json/ph@1.2.2";
 const root = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,7 +41,18 @@ const HEAD = [
 ];
 const write = (file, lines) => FS.writeFileSync(Path.join(root, file), [...HEAD, ...lines, ""].join("\n"));
 
-write("src/ui/icons.ts", ["export const ICONS = {", ...table(FOYER), "} as const;", "", "export type IconName = keyof typeof ICONS;"]);
+write("src/ui/icons.ts", [
+  "export const ICONS = {",
+  ...table(FOYER),
+  "} as const;",
+  "",
+  "/** For the canvas only, so they are not among the icons a person can pick. */",
+  "export const CANVAS_ICONS = {",
+  ...table(CANVAS),
+  "} as const;",
+  "",
+  "export type IconName = keyof typeof ICONS;",
+]);
 write("src/kernel/glyphs.ts", [
   "",
   "/** By the name of the Lucide icon that T3 asks for. */",
@@ -53,22 +64,5 @@ write("src/kernel/glyphs.ts", [
   "export const SOLID: Readonly<Record<string, string>> = {",
   ...table(Object.fromEntries(SOLID.map((name) => [name, LUCIDE[name]])), "-fill"),
   "};",
-]);
-write("src/features/fleet/icons.ts", [
-  "",
-  "const draw = (body: string, attributes = \"\") =>",
-  "  `<svg viewBox=\"0 0 256 256\" fill=\"currentColor\" aria-hidden=\"true\" ${attributes}>${body}</svg>`;",
-  "",
-  "const CARDS: Readonly<Record<string, string>> = {",
-  ...table(FLEET),
-  "};",
-  "",
-  "const TOOLS: Readonly<Record<string, string>> = {",
-  ...table(FLEET_TOOLS),
-  "};",
-  "",
-  "/** Null for an icon that Fleet has and this list does not, so Fleet draws it itself. */",
-  "export const cardIcon = (name: string) => (Object.hasOwn(CARDS, name) ? draw(CARDS[name]!) : null);",
-  "export const toolIcon = (name: string, attributes: string) => (Object.hasOwn(TOOLS, name) ? draw(TOOLS[name]!, attributes) : null);",
 ]);
 console.log(`Wrote ${Object.keys(FOYER).length} icons for Foyer and ${Object.keys(LUCIDE).length} for T3`);

@@ -7,10 +7,25 @@ const FOYER_LAYER = `.fy-dialog[open], .fy-mark[open], .fy-popover:popover-open$
 /** A layer of T3's own that opened inside a Foyer dialog, such as a picture of a document made large. */
 export const T3_LAYER_INSIDE = '.fy-dialog[open] :is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])';
 
+const CANVAS = "dialog#t3-fleet[open]:not(.peeking)";
+/** What is on the canvas and listens for shortcuts by itself. */
+const LISTENS = "input, textarea, select, [contenteditable], .fleet-chat, .shell-view, [data-keys]";
+
+/** T3 hears its shortcuts before any element does. With the canvas in front they belong to the canvas, which gets them from here. */
+function handOver(event: KeyboardEvent): boolean {
+  const { target } = event;
+  const canvas = target instanceof Element ? target.closest(CANVAS) : null;
+  if (!canvas || !(event.metaKey || event.ctrlKey) || (target as Element).closest(LISTENS)) return false;
+  event.stopImmediatePropagation();
+  canvas.dispatchEvent(new CustomEvent("foyer-shortcut", { detail: event }));
+  return true;
+}
+
 /** Keeps Escape from stopping an agent while a part of Foyer is in front. */
 export function guardEscape() {
   // The browser closes these by itself, and nothing in T3 below them should hear the key.
   const early = (event: KeyboardEvent) => {
+    if (handOver(event)) return;
     if (event.key !== "Escape" || !document.querySelector(FOYER_LAYER)) return;
     // T3 closes its own layer with this key, and with one open it leaves the agent alone.
     if (!document.querySelector(T3_LAYER_INSIDE)) event.stopPropagation();

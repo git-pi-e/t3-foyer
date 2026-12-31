@@ -13,7 +13,9 @@ import { smoke } from "../engine/smoke.mjs";
 import { installThemes, removeThemes } from "../engine/themes.mjs";
 
 const root = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), "..");
-const upstream = process.env.FOYER_UPSTREAM ?? Path.join(root, ".upstream/t3code");
+const checkout = process.env.FOYER_UPSTREAM ?? Path.join(root, ".upstream/t3code");
+/** The type checker names files from the real folder, and with a link on the way check() would leave out every error as somebody else's. */
+const upstream = FS.existsSync(checkout) ? FS.realpathSync(checkout) : checkout;
 const web = Path.join(upstream, "apps/web");
 const mounted = Path.join(web, "src/__foyer");
 const state = process.env.FOYER_STATE ?? Path.join(root, ".state");

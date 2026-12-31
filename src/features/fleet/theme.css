@@ -1,4 +1,4 @@
-/* What Fleet takes from the theme besides its colours: the picture, clear panels, and quiet motion. */
+/* What the canvas takes from the theme besides its colours: the picture, clear panels, and quiet motion. */
 
 #t3-fleet[data-picture] {
   /* A theme that puts its own veil over the picture needs less of this one. */
@@ -16,31 +16,17 @@
   --fleet-veil: 26%;
 }
 
-/* These two fade the canvas into a solid page, which would hide the top and bottom of the picture. */
-#t3-fleet[data-picture]::before {
-  background: none;
-}
-
 #t3-fleet[data-picture] header {
   background: linear-gradient(color-mix(in srgb, var(--fleet-bg) 46%, transparent), transparent);
 }
 
 /* Cards stay mostly solid. Blur behind each one would make a full canvas slow to move. */
 #t3-fleet[data-picture] :is(.node, .hub, .tile:not(.shell)) {
-  --fleet-panel: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.8% * var(--fleet-lift))), var(--fleet-bg)) 88%, transparent);
-  background-color: var(--fleet-panel);
-}
-
-#t3-fleet[data-picture] .node:not(.hub, .unread) {
-  background-image: none;
-}
-
-#t3-fleet[data-picture] .node.unread {
-  background-image: radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--news) 13%, transparent), transparent 62%);
+  background-color: color-mix(in srgb, var(--fc-card) 88%, transparent);
 }
 
 #t3-fleet[data-picture] :is(.scope, header label, header select, header > button, .tools, .summary, .shelf, .ctx, .attention, .tile.pop) {
-  background-color: color-mix(in srgb, color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg)) 74%, transparent);
+  background-color: color-mix(in srgb, var(--fc-float) 74%, transparent);
   backdrop-filter: blur(24px) saturate(1.4);
 }
 
@@ -62,11 +48,6 @@
 
 #t3-fleet[data-picture] .peek-bar {
   background: color-mix(in srgb, var(--fleet-bg) 40%, transparent);
-}
-
-/* This note follows the account cards directly and would touch the last one. */
-#t3-fleet .report p.coverage {
-  margin-top: 12px;
 }
 
 /* The chat inside a card comes in softly instead of popping up. */

@@ -1,0 +1,136 @@
+/* Colours, sizes and layers that every part of the canvas uses. */
+/* look.ts sets each --fleet colour from the theme and keeps text on it readable. The --fc names below give them a job. */
+/* No other file here names a colour. The drawing palette and a terminal in the other appearance are the only exceptions. */
+
+#t3-fleet {
+  --fc-bg: var(--fleet-bg);
+  --fc-fg: var(--fleet-fg);
+  /* Grey text. look.ts knows how faint it may get. */
+  --fc-muted: color-mix(in srgb, var(--fleet-fg) max(70%, var(--fleet-faint)), var(--fleet-bg));
+  /* Cards, machines and tiles, then what floats over them. theme.css makes both clear over a picture. */
+  --fc-card: color-mix(in srgb, var(--fleet-raised) min(100%, calc(8.8% * var(--fleet-lift))), var(--fleet-bg));
+  --fc-float: color-mix(in srgb, var(--fleet-raised) min(100%, calc(7.1% * var(--fleet-lift))), var(--fleet-bg));
+  --fc-line: color-mix(in srgb, var(--fleet-fg) 14%, transparent);
+  --fc-hover: color-mix(in srgb, var(--fleet-fg) 8%, transparent);
+  /* The most that look.ts allows behind text. */
+  --fc-pressed: color-mix(in srgb, var(--fleet-fg) 15%, transparent);
+  --fc-accent: var(--fleet-hot);
+  --fc-on-accent: var(--fleet-onHot);
+  --fc-shadow: 0 8px 28px -10px rgb(0 0 0 / calc(60% * var(--fleet-shade)));
+  --fc-radius: 14px;
+  --fc-small: 10px;
+  --fc-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The distance from the window's edge of everything that floats. */
+  --fc-edge: 22px;
+  color: var(--fc-fg);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* The state of a card, a shelf entry or the quick view's bar, as one colour. */
+#t3-fleet [data-state] {
+  --state: var(--fc-muted);
+}
+#t3-fleet [data-state="Running"] {
+  --state: var(--fleet-work);
+}
+#t3-fleet :is([data-state="Waiting"], [data-state="Limited"], [data-state="Message"], [data-state="Input"], [data-state="Approval"]) {
+  --state: var(--fleet-wait);
+}
+#t3-fleet [data-state="Failed"] {
+  --state: var(--fleet-bad);
+}
+#t3-fleet [data-state="Done"] {
+  --state: var(--fleet-good);
+}
+
+#t3-fleet [data-hue="1"] {
+  --hue: var(--fleet-work);
+}
+#t3-fleet [data-hue="2"] {
+  --hue: var(--fleet-good);
+}
+#t3-fleet [data-hue="3"] {
+  --hue: var(--fleet-violet);
+}
+#t3-fleet [data-hue="4"] {
+  --hue: var(--fleet-amber);
+}
+
+/* T3's chat inside a card has buttons of its own, so nothing below reaches a bare element. */
+
+.fc-act {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+}
+.fc-act:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--fc-hover);
+}
+.fc-act:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--fc-pressed);
+}
+.fc-act:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: default;
+}
+.fc-act[data-asks] {
+  color: var(--fleet-bad);
+}
+
+.fc-act:focus-visible,
+#t3-fleet .fc-focus:focus-visible {
+  outline: 2px solid var(--fc-accent);
+  outline-offset: 1px;
+}
+
+/* A card or tile that was picked, one that the eye should find, and the corner that sizes it. */
+
+#t3-fleet .fc-selected {
+  outline: 2px solid var(--fc-accent);
+  outline-offset: 2px;
+}
+#t3-fleet .fc-flash {
+  animation: fc-flash 900ms ease-out;
+}
+@keyframes fc-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--fc-accent) 60%, transparent);
+  }
+}
+.resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+}
+[data-item]:hover > .resize::after {
+  position: absolute;
+  inset: 6px 5px 5px 6px;
+  border: solid var(--fc-muted);
+  border-width: 0 1.5px 1.5px 0;
+  border-radius: 0 0 4px;
+  content: "";
+}
+
+.fc-broken {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  color: var(--fc-muted);
+}

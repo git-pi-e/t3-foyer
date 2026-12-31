@@ -1,0 +1,328 @@
+/* Cards, machines, project frames, links and chats in cards. */
+/* T3's chat is inside a card, so every rule here names a class or a direct child. */
+
+/* What many of the parts below share. */
+
+:where(.fc-top, .node .status, .node > .foot, .fc-from, .fc-row, .fc-hub-top > small, .fc-frame-bar) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+:is(.fc-top > time, .node > .foot, .fc-context, .fc-hub-top > small, .fc-frame-bar > span) {
+  color: var(--fc-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#t3-fleet :is(.node > strong, .fc-hub-top > strong, .fc-frame-name) {
+  border-radius: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+/* It grows with the text beside it. */
+.fc-dot {
+  flex: none;
+  width: 0.66em;
+  height: 0.66em;
+  border-radius: 50%;
+  background: var(--state);
+}
+#t3-fleet :is(.node, .hub, .fc-frame) {
+  --edge: var(--hue);
+  --strength: 40%;
+  contain: layout style;
+  border: 1px solid color-mix(in srgb, var(--edge) var(--strength), transparent);
+  border-radius: var(--fc-radius);
+}
+#t3-fleet :is(.node, .hub) {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--fc-card);
+  cursor: pointer;
+}
+#t3-fleet :is(.node, .hub):hover {
+  border-color: color-mix(in srgb, var(--edge) calc(1.7 * var(--strength)), transparent);
+}
+
+/* A card. */
+
+#t3-fleet .node {
+  --edge: var(--fc-fg);
+  --strength: 14%;
+  gap: 4px;
+  padding: 8px 14px 6px;
+  container-type: size;
+}
+#t3-fleet .node[data-state="Running"] {
+  --edge: var(--state);
+  --strength: 45%;
+}
+#t3-fleet .node.unread {
+  --news: var(--state);
+  --edge: var(--news);
+  --strength: 55%;
+  /* A light along its left side. Text reads on up to 20% of a state's colour. */
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--news) 12%, transparent), transparent 55%);
+}
+#t3-fleet .node[data-news="good"] {
+  --news: var(--fleet-good);
+}
+#t3-fleet .node[data-news="bad"] {
+  --news: var(--fleet-bad);
+}
+#t3-fleet .node[data-dim] {
+  opacity: 0.76;
+}
+
+.fc-top {
+  gap: 8px;
+  margin-right: -7px;
+}
+.node .status {
+  color: var(--state);
+  font-size: 12px;
+  font-weight: 600;
+}
+.node[data-state="Running"] .status > .fc-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--state) 22%, transparent);
+}
+.fc-new {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--news) 12%, transparent);
+  color: var(--news);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+.fc-top > :is(time, .status + .fc-act) {
+  margin-left: auto;
+}
+.fc-top > :is(time, .fc-act) + .fc-act {
+  margin-left: -5px;
+}
+:is(.fc-top, .fc-row) > .fc-act:not(:hover, [aria-pressed="true"]) {
+  color: var(--fc-muted);
+}
+
+#t3-fleet .node > :is(strong, p) {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+#t3-fleet .node > strong {
+  line-height: 20px;
+  text-wrap: pretty;
+}
+#t3-fleet .node:is([data-state="Done"], [data-state="Idle"]):not(.unread) > strong {
+  color: color-mix(in srgb, var(--fc-fg) max(86%, var(--fleet-faint)), var(--fc-bg));
+}
+.node > p {
+  color: var(--fc-muted);
+  line-height: 18px;
+}
+.node > p > b {
+  color: var(--state);
+  font-weight: 600;
+}
+@container (min-height: 230px) {
+  #t3-fleet .node > p {
+    -webkit-line-clamp: 6;
+  }
+}
+
+.node > .foot {
+  gap: 12px;
+  margin-top: auto;
+}
+.node .fc-from {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-radius: 4px;
+}
+:is(button.fc-from, .fc-frame-name) {
+  cursor: pointer;
+}
+:is(button.fc-from, .fc-frame-name):hover {
+  color: var(--hue, var(--fc-fg));
+}
+:is(.fc-model, .fc-context, .fc-frame-bar > span) {
+  margin-left: auto;
+}
+.fc-row {
+  gap: 2px;
+  margin-left: -6px;
+}
+.fc-act[data-noted] {
+  position: relative;
+}
+.fc-act[data-noted]::after {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fleet-wait);
+  content: "";
+}
+#t3-fleet .node > .notice {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  border: 1px solid color-mix(in srgb, var(--news) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--news) 20%, var(--fc-bg));
+  color: var(--news);
+}
+
+/* On its way out. actions.ts waits as long as this takes. */
+
+#t3-fleet .node[class*="fc-leaving"] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media not (prefers-reduced-motion: reduce) {
+  #t3-fleet .node[class*="fc-leaving"] {
+    animation: fc-leave 340ms ease-in 160ms both;
+  }
+  #t3-fleet .node.fc-leaving-settle {
+    animation-duration: 540ms;
+    animation-delay: 300ms;
+  }
+  #t3-fleet .node.fc-leaving-hide {
+    --drop: 72px;
+    animation-duration: 420ms;
+    animation-delay: 0ms;
+  }
+}
+@keyframes fc-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(var(--drop, 0)) scale(0.95);
+  }
+}
+
+/* A chat in a card. */
+
+.node > .fleet-chat {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 4px -14px;
+  overflow: hidden;
+  border-block: 1px solid var(--fc-line);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.5;
+  cursor: auto;
+  user-select: text;
+}
+#t3-fleet .node.fc-chats > strong {
+  -webkit-line-clamp: 1;
+}
+
+/* Far away only the state, the title and the buttons can be read. */
+
+#t3-fleet[data-far] .node:not(.fc-chats) > :is(p, .foot) {
+  display: none;
+}
+#t3-fleet[data-far] .node .status {
+  font-size: 18px;
+}
+#t3-fleet[data-far] .node:not(.fc-chats, .fc-tiny) > strong {
+  font-size: 23px;
+  line-height: 28px;
+  -webkit-line-clamp: 3;
+}
+#t3-fleet[data-far] .fc-row {
+  margin-top: auto;
+}
+
+/* With very many in view a card is a dot and a title. */
+
+#t3-fleet .node.fc-tiny {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+/* A colour for the whole card, because its dot can be a single pixel by then. */
+#t3-fleet .node.fc-tiny:is(.unread, :not([data-state="Done"], [data-state="Idle"], [data-state="Stopped"], [data-state="Offline"])) {
+  background-image: linear-gradient(color-mix(in srgb, var(--news, var(--state)) 20%, transparent) 0 0);
+}
+.fc-tiny > .fc-dot {
+  width: 26px;
+  height: 26px;
+}
+#t3-fleet .node.fc-tiny > strong {
+  flex: 1;
+  font-size: 28px;
+  line-height: 34px;
+  -webkit-line-clamp: 4;
+}
+
+/* A machine. */
+
+.hub {
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+.fc-hub-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+}
+.fc-hub-top > svg {
+  grid-row: span 2;
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: var(--fc-small);
+  background: color-mix(in srgb, var(--hue) 16%, transparent);
+  color: var(--hue);
+}
+
+/* A project. It is clear, because the links between its own cards run below it. */
+
+#t3-fleet .fc-frame {
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--hue) 4%, transparent);
+}
+.fc-frame-bar {
+  height: 52px;
+  padding: 0 18px 0 12px;
+  cursor: grab;
+}
+.fc-frame-bar > span {
+  flex: none;
+}
+
+/* Links. */
+
+#t3-fleet[data-dragging] .fc-links {
+  opacity: 0.5;
+}
+.fc-links > path {
+  stroke: var(--hue);
+  stroke-width: 1.5;
+  opacity: 0.36;
+}
+.fc-links > path[data-live] {
+  opacity: 0.68;
+}
+.fc-links > path[data-far] {
+  stroke: var(--fleet-work);
+  stroke-dasharray: 6 5;
+  opacity: 0.85;
+}
+.fc-links circle {
+  fill: context-stroke;
+}

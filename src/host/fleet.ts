@@ -10,14 +10,34 @@ import { environmentProjects } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
 import { environmentThreadDetails, environmentThreadShells, threadFamilies } from "~/state/threads";
 
-import type { FleetCore, FleetMachine, FleetProject, FleetRouter, FleetServer, FleetThread } from "./fleetTypes";
+import type {
+  FleetCore,
+  FleetDetail,
+  FleetMachine,
+  FleetProject,
+  FleetResources,
+  FleetResult,
+  FleetRouter,
+  FleetServer,
+  FleetThread,
+} from "./fleetTypes";
 
 type Readable<A> = Parameters<typeof appAtomRegistry.get<A>>[0];
 type Server = Parameters<typeof serverEnvironment.configValueAtom>[0];
+type Thread = Parameters<typeof environmentThreadDetails.threadAtom>[0];
+type Machine = Parameters<typeof serverEnvironment.liveHostResources>[0];
+
+/** T3 marks its ids with types of their own. The canvas reads them as plain text and hands them back unchanged. */
+const plain = <A>(value: unknown) => value as A;
 
 export function fleetCore(): FleetCore | null {
+  const { threadAtom } = environmentThreadDetails;
+  const { configValueAtom, liveHostResources } = serverEnvironment;
+  threadAtom satisfies (ref: Thread) => Readable<FleetDetail | null>;
+  configValueAtom satisfies (id: Server) => Readable<FleetServer | null>;
+  liveHostResources satisfies (target: Machine) => Readable<FleetResult<FleetResources>>;
   return {
-    store: appAtomRegistry,
+    store: plain(appAtomRegistry),
     machines: {
       environmentsAtom: environmentSummaries.environmentsAtom satisfies Readable<ReadonlyArray<FleetMachine>>,
     },
@@ -27,15 +47,14 @@ export function fleetCore(): FleetCore | null {
         ReadonlyArray<FleetThread>
       >,
     },
-    detail: { threadAtom: environmentThreadDetails.threadAtom },
-    families: { mount: threadFamilies.mount },
+    detail: { threadAtom: plain(threadAtom) },
+    families: { mount: plain(threadFamilies.mount) },
     config: {
-      configValueAtom: serverEnvironment.configValueAtom satisfies (id: Server) => Readable<FleetServer | null>,
-      liveHostResources: serverEnvironment.liveHostResources,
-      usageSummary: serverEnvironment.usageSummary,
+      configValueAtom: plain(configValueAtom),
+      liveHostResources: plain(liveHostResources),
     },
-    status: resolveThreadListStatus,
-    run: runAtomCommand,
+    status: plain(resolveThreadListStatus),
+    run: plain(runAtomCommand),
   };
 }
 

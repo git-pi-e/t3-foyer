@@ -331,7 +331,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "fleet",
         label: "Fleet",
-        detail: "Every thread on one canvas, across your machines, with notes and Git changes",
+        detail: "Every thread on one canvas, across your machines, with notes, web previews and Git changes",
         slots: [],
         needs: ["fleet"],
       },
@@ -345,7 +345,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "fleetDrawing",
         label: "Drawing",
-        detail: "Pens, shapes, sticky notes and arrows on the canvas",
+        detail: "Pen, shapes, text, sticky notes, pictures and arrows on the canvas",
         slots: [],
         needs: ["fleet"],
       },

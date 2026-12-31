@@ -81,7 +81,8 @@ await opened(look("foyer", "dark"), async (page) => {
   await page.keyboard.press("Escape");
   await page.locator('.fy-nav-item:has-text("Fleet")').click();
   await page.locator("#t3-fleet .node").first().waitFor();
-  await page.waitForTimeout(1_500);
+  // The cards get their threads' last words one after the other.
+  await page.waitForTimeout(5_000);
   await save(page, "fleet");
 });
 

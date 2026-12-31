@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import * as FS from "node:fs";
+import { createServer } from "node:http";
 import * as Path from "node:path";
 
 import { enlargeCard, labFolder, mine, openLab, openThread, shoot } from "./browser.mjs";
@@ -2002,15 +2003,14 @@ await check("notes and drawings on the fleet canvas come back", {}, async (page)
   await page.mouse.move(150, 300, { steps: 8 });
   await page.mouse.up();
   await page.waitForTimeout(800);
+  const drawn = () => page.evaluate(() => Object.values(document.querySelector("#t3-fleet").canvas.ink.bounds() ?? {}).map(Math.round));
+  const stroke = await drawn();
+  assert.equal(stroke.length, 4, "Nothing was drawn");
   await page.reload();
   await page.waitForFunction(() => globalThis.__foyer?.started === true);
   await openFleet(page);
   assert.equal(await page.locator("#t3-fleet .tile textarea").first().inputValue(), "Ask about the ferry");
-  const inked = await page.locator("#t3-fleet").evaluate(async () => {
-    const names = (await indexedDB.databases()).map(({ name }) => name);
-    return names.some((name) => /fleet/i.test(name));
-  });
-  assert.ok(inked, "The drawing was not stored");
+  assert.deepEqual(await drawn(), stroke);
 });
 
 await check("a new session starts from the fleet canvas", {}, async (page) => {
@@ -2035,6 +2035,136 @@ await check("fleet's switches take away their own part", { config: { ...BASE, fe
   await page.mouse.click(1_330, 480, { button: "right" });
   const terminal = page.locator("#t3-fleet .ctx button", { hasText: "Terminal" }).first();
   assert.ok((await terminal.count()) === 0 || (await terminal.getAttribute("aria-disabled")) === "true", "Terminal still works");
+});
+
+await check("panning the fleet canvas draws no component", {}, async (page) => {
+  await page.addInitScript(() => {
+    globalThis.canvasDraws = 0;
+    globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+      supportsFiber: true,
+      renderers: new Map(),
+      inject: () => 1,
+      onCommitFiberUnmount: () => {},
+      onPostCommitFiberRoot: () => {},
+      onCommitFiberRoot: (_, { containerInfo }) => (globalThis.canvasDraws += Number(containerInfo?.id === "t3-fleet")),
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => globalThis.__foyer?.started === true);
+  await openFleet(page);
+  await page.waitForTimeout(3_000);
+  const place = () => page.evaluate(() => document.querySelector("#t3-fleet .node").getBoundingClientRect().toJSON());
+  const before = await place();
+  await page.mouse.move(1_330, 480);
+  await page.evaluate(() => (globalThis.canvasDraws = 0));
+  for (let step = 0; step < 40; step += 1) await page.mouse.wheel(3, 5);
+  await page.waitForTimeout(100);
+  const after = await place();
+  assert.ok(Math.abs(before.x - after.x - 120) < 2 && Math.abs(before.y - after.y - 200) < 2, "The board did not follow the fingers");
+  // An age or a machine's load can change meanwhile, and each draws once.
+  const draws = await page.evaluate(() => globalThis.canvasDraws);
+  assert.ok(draws <= 3, `${draws} draws for 40 steps`);
+});
+
+await check("a click on the fleet canvas counts while the view still runs on", {}, async (page) => {
+  await openFleet(page);
+  const at = async () => {
+    const { x, y, width, height } = await fleetCard(page, "Packing list").boundingBox();
+    return { x: x + width / 2, y: y + height * 0.55 };
+  };
+  const start = await at();
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.wheel(0, 20);
+  // A step of the wheel, and a press before the view has come to rest.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  assert.equal(await page.locator("#t3-fleet").getAttribute("data-moving"), "hand");
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.locator("#t3-fleet .peek-frame:visible").waitFor({ timeout: 2_000 });
+});
+
+await check("a fleet panel keeps its page while it is pinned and enlarged", {}, async (page) => {
+  let visits = 0;
+  const server = createServer(({ method }, response) => {
+    visits += Number(method === "GET");
+    response.setHeader("Content-Type", "text/html").end("<h1>Ferry times</h1>");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await openFleet(page);
+    await fleetCard(page, "Packing list").locator('button[aria-label="Web preview"]').click();
+    const tile = page.locator("#t3-fleet .tile.preview");
+    await tile.getByLabel("Address", { exact: true }).fill(`http://127.0.0.1:${server.address().port}/`);
+    await page.keyboard.press("Enter");
+    await page.frameLocator("#t3-fleet .tile iframe").getByText("Ferry times").waitFor();
+    await page.waitForTimeout(500);
+    for (const label of ["Leave it on the canvas", "Larger", "Smaller"]) {
+      await tile.getByLabel(label, { exact: true }).click();
+      await page.waitForTimeout(400);
+    }
+    await page.frameLocator("#t3-fleet .tile iframe").getByText("Ferry times").waitFor();
+    assert.equal(visits, 1, "The page was loaded more than once");
+  } finally {
+    server.close();
+  }
+});
+
+await check("Escape takes back a drag on the fleet canvas", {}, async (page) => {
+  await openFleet(page);
+  const card = fleetCard(page, "Packing list");
+  await page.waitForTimeout(1_000);
+  const start = await card.boundingBox();
+  const [x, y] = [start.x + 60, start.y + start.height * 0.55];
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("fleet.canvas.v1") ?? "{}").positions ?? {});
+  const before = await saved();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 200, y + 60, { steps: 6 });
+  await page.waitForTimeout(100);
+  assert.ok((await card.boundingBox()).x > start.x + 150, "The card did not follow");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  assert.deepEqual(await card.boundingBox(), start);
+  assert.deepEqual(await saved(), before);
+  assert.equal(await page.locator("#t3-fleet[open]").count(), 1, "Escape closed the canvas as well");
+  assert.equal(await page.locator("#t3-fleet .peek-frame:visible").count(), 0, "The drag ended in a click");
+});
+
+const OLD_BOARD = {
+  positions: {},
+  grouped: { gone: { x: 1, y: 1, w: 304, h: 184, frame: null } },
+  tiles: {
+    n: { id: "n", type: "note", x: 900, y: 0, w: 300, h: 232, text: "From an older version", tasks: [], photos: [] },
+    h: { id: "h", type: "hologram", x: 0, y: 0, w: 10, h: 10 },
+  },
+  pending: { "[\"gone\",\"draft\"]": { at: null, t: Date.now() } },
+};
+await check("a fleet board of an older version opens, and keeps what is unknown", { storage: { "fleet.canvas.v1": JSON.stringify(OLD_BOARD) } }, async (page) => {
+  await openFleet(page);
+  assert.equal(await page.locator("#t3-fleet .tile textarea").first().inputValue(), "From an older version");
+  await page.locator("#t3-fleet .tile textarea").first().fill("Written again");
+  await page.waitForTimeout(600);
+  const board = await page.evaluate(() => JSON.parse(localStorage.getItem("fleet.canvas.v1")));
+  assert.deepEqual([board.layout, board.tiles.n.text, board.tiles.h, board.grouped], [2, "Written again", OLD_BOARD.tiles.h, {}]);
+});
+
+await check("two fingers pinch and move the fleet canvas", {}, async (page, context) => {
+  await openFleet(page);
+  const touch = await context.newCDPSession(page);
+  const send = (type, ...points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const width = async () => (await fleetCard(page, "Packing list").boundingBox()).width;
+  const before = await width();
+  await send("touchStart", [1_150, 480]);
+  await send("touchStart", [1_150, 480], [1_250, 480]);
+  for (let step = 1; step <= 10; step += 1) {
+    await send("touchMove", [1_150 - step * 5, 480], [1_250 + step * 5, 480]);
+    await page.waitForTimeout(16);
+  }
+  await send("touchEnd");
+  await page.waitForTimeout(200);
+  const grown = (await width()) / before;
+  assert.ok(Math.abs(grown - 2) < 0.1, `The cards are ${grown.toFixed(2)} times as wide`);
 });
 
 for (const width of [1100, 860, 620, 400]) {

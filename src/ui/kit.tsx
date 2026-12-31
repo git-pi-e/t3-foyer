@@ -17,11 +17,13 @@ import {
 import { createPortal } from "react-dom";
 
 import { Boundary } from "../kernel/slot";
-import { ICONS, type IconName } from "./icons";
+import { CANVAS_ICONS, ICONS, type IconName } from "./icons";
 
 export type { IconName };
 
 export const isIcon = (name: string): name is IconName => Object.hasOwn(ICONS, name);
+
+const DRAWINGS: Readonly<Record<string, string>> = { ...ICONS, ...CANVAS_ICONS };
 
 export function Icon({ name, size = 16 }: { readonly name: string; readonly size?: number }) {
   return (
@@ -32,7 +34,7 @@ export function Icon({ name, size = 16 }: { readonly name: string; readonly size
       height={size}
       viewBox="0 0 256 256"
       fill="currentColor"
-      dangerouslySetInnerHTML={{ __html: ICONS[isIcon(name) ? name : "circle"] }}
+      dangerouslySetInnerHTML={{ __html: DRAWINGS[Object.hasOwn(DRAWINGS, name) ? name : "circle"]! }}
     />
   );
 }

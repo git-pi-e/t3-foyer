@@ -1,5 +1,4 @@
-// Usage totals and provider logos, for Fleet.
-import { mergeUsage } from "@t3tools/shared/usageMerge";
+// Provider logos, for the rings on the canvas.
 import type { ComponentProps } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -12,7 +11,7 @@ type Driver = ComponentProps<typeof ProviderInstanceIcon>["driverKind"];
 
 const DRIVERS = ["codex", "claudeAgent", "antigravity", "cursor", "gemini", "opencode"];
 
-/** Fleet writes its rings as markup, so each logo is drawn once off screen and read back. */
+/** Each logo is drawn once off screen and read back as markup, so the canvas needs none of T3's components. */
 function drawIcons(): FleetUsage["providerIcons"] {
   const icons: Record<string, { svg: string }> = {};
   const place = document.createElement("div");
@@ -38,9 +37,6 @@ let icons: FleetUsage["providerIcons"] | null = null;
 
 export function fleetUsage(): FleetUsage | null {
   return {
-    // T3 leaves out a machine whose reports are too old to compare, so the newest report sets the standard.
-    aggregateUsage: (rows: Parameters<typeof mergeUsage>[0]) =>
-      mergeUsage(rows, Math.max(0, ...rows.map(({ summary }) => summary.contractVersion))),
     get providerIcons() {
       icons ??= drawIcons();
       return icons;

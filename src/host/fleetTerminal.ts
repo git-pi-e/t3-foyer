@@ -1,7 +1,7 @@
 // T3's terminal renderer, for the terminals on Fleet's canvas.
-import type { FleetTerminal } from "./fleetTypes";
+import type { FleetTerminal, TerminalColors, TerminalRenderer } from "./fleetTypes";
 
-let readTheme: ((element: HTMLElement) => object) | null = null;
+let readTheme: ((element: HTMLElement) => TerminalColors) | null = null;
 
 export function fleetTerminal(): FleetTerminal | null {
   return {
@@ -12,8 +12,8 @@ export function fleetTerminal(): FleetTerminal | null {
         import("~/components/ThreadTerminalDrawer"),
       ]);
       readTheme = drawer.terminalThemeFromApp;
-      return { renderer: surface.GhosttyTerminalSurface, host: host.webGhosttyHost };
+      return { renderer: surface.GhosttyTerminalSurface satisfies TerminalRenderer, host: host.webGhosttyHost };
     },
-    readTerminalTheme: (element) => readTheme?.(element) ?? {},
+    readTerminalTheme: (element) => readTheme?.(element) ?? null,
   };
 }

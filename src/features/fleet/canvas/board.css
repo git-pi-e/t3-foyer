@@ -1,0 +1,102 @@
+/* The dialog, the board, its dots, and what moves on it. */
+
+#t3-fleet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background-color: var(--fc-bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+#t3-fleet::backdrop {
+  background: none;
+}
+/* With a chat in a card or a quick view this is no modal dialog. */
+/* Then it lies over T3's page, whose own layers must not come through, and below T3's menus. The quick view lifts the page to 2. */
+#t3-fleet:not(:modal) {
+  z-index: 1;
+}
+#root:has(~ #t3-fleet[open]) {
+  isolation: isolate;
+}
+
+/* Clipped, because the browser scrolls what is only hidden to an element that takes the focus. */
+.fc-board {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  outline: none;
+  cursor: default;
+  touch-action: none;
+}
+/* While a hand moves the view, one clear sheet lies over the board, so no card lights up as it passes below the pointer. */
+/* A rule for each card would style thousands of them anew. pointer.ts passes a press through it. */
+/* While drawing there is none, because the drawings already lie over the cards and take every press. */
+.fc-board[data-pan]::after,
+#t3-fleet[data-moving="hand"]:not([data-drawing]) .fc-board::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.fc-board[data-pan]::after {
+  cursor: grab;
+}
+.fc-board[data-pan="held"]::after {
+  cursor: grabbing;
+}
+
+/* One step larger than the window on each side, so it only ever moves within a step. */
+.fc-dots {
+  position: absolute;
+  inset: 0 -100px -100px 0;
+  background-image: radial-gradient(circle, var(--fc-line) 1px, transparent 1.4px);
+  pointer-events: none;
+}
+
+/* The stage and the camera give these their places. */
+:is(.fc-world, .fc-world > [data-item], .fc-links, .fc-box) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+}
+.fc-world {
+  transform-origin: 0 0;
+}
+[data-moving] .fc-world {
+  will-change: transform;
+}
+/* A page inside a tile would keep the pointer of a drag for itself. */
+:is([data-moving], [data-dragging]) .fc-world iframe {
+  pointer-events: none;
+}
+.fc-links {
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  fill: none;
+  pointer-events: none;
+}
+.fc-box {
+  border: 1px solid var(--fc-accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fc-accent) 10%, transparent);
+  pointer-events: none;
+}
+
+@media not (prefers-reduced-motion: reduce) {
+  #t3-fleet[data-gliding] .fc-world > [data-item] {
+    transition: 340ms var(--fc-out);
+    transition-property: translate, width, height;
+  }
+  #t3-fleet[data-gliding] .fc-links path {
+    transition: d 340ms var(--fc-out);
+  }
+}

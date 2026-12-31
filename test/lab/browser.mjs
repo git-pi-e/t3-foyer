@@ -41,16 +41,20 @@ export async function openLab({ width = 1440, height = 900, config = {}, storage
   }
   await page.goto(origin);
   await page.evaluate(
-    ([saved, extra]) => {
+    async ([saved, extra]) => {
       localStorage.removeItem("foyer:off");
       // T3 remembers its project filter, and a category of an earlier check would still hide threads.
       sessionStorage.setItem("t3code:sidebar-project-scope:v1", "[]");
       sessionStorage.setItem("foyer:category:v1", "{}");
       localStorage.setItem("foyer:config:v1", JSON.stringify(saved));
       for (const [key, value] of Object.entries(extra)) localStorage.setItem(key, value);
+      await new Promise((resolve) => {
+        const request = indexedDB.deleteDatabase("fleet.drawing");
+        request.onsuccess = request.onerror = resolve;
+      });
     },
-    // The profile outlives each run, so the theme is always set and never left over.
-    [config, { "foyer:activity:v1": "{}","t3code:theme": "t3-code", "t3code:theme-appearance-mode": scheme, ...storage }],
+    // The profile outlives each run, so the theme and the canvas are always set and never left over.
+    [config, { "foyer:activity:v1": "{}", "fleet.canvas.v1": "{}", "fleet.drawing.unsaved": "[]", "t3code:theme": "t3-code", "t3code:theme-appearance-mode": scheme, ...storage }],
   );
   await page.reload();
   await page.waitForFunction(() => globalThis.__foyer?.started === true);
@@ -80,6 +84,6 @@ export async function enlargeCard(page, title) {
   await page.mouse.up();
 }
 
-export const shots =process.env.LAB_SHOTS ?? Path.join(OS.tmpdir(), "foyer-shots");
+export const shots = process.env.LAB_SHOTS ?? Path.join(OS.tmpdir(), "foyer-shots");
 FS.mkdirSync(shots, { recursive: true });
 export const shoot = (page, name) => page.screenshot({ path: Path.join(shots, `${name}.png`) });

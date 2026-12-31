@@ -73,7 +73,8 @@ const FLEET = {
 const TILES = {
   "terminal title": "#t3-fleet .tile.shell .bar",
   "note title": "#t3-fleet .tile.note .bar",
-  "note checklist": "#t3-fleet .tile.note .body",
+  "note text": "#t3-fleet .tile.note textarea",
+  "note checklist": '#t3-fleet .fc-tasks input:not([type="checkbox"])',
 };
 const ACTIVITY = {
   "panel title": ".fy-activity h2",
@@ -138,13 +139,19 @@ const collect = (page, selectors = { ...TEXT, ...ON_WALLPAPER }) =>
       context.fillRect(0, 0, 1, 1);
       return [...context.getImageData(0, 0, 1, 1).data];
     };
+    const isField = (element) => element.matches("input, textarea");
     const found = [];
     for (const [name, selector] of Object.entries(selectors)) {
       const shown = [...document.querySelectorAll(selector)].filter((element) => {
         const box = element.getBoundingClientRect();
         const visible = box.width > 8 && box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
-        return visible && (element instanceof SVGElement || element.textContent.trim());
+        return visible && (element instanceof SVGElement || (isField(element) ? element.value : element.textContent).trim());
       });
+      // What is typed into a field is no text in the page, so the start of the field stands for it.
+      for (const field of shown.filter(isField)) {
+        const { x, y } = field.getBoundingClientRect();
+        found.push({ name, color: rgba(getComputedStyle(field).color), opacity: 1, box: [x, y, 60, 18].map(Math.round) });
+      }
       for (const icon of shown.filter((element) => element instanceof SVGElement)) {
         const box = icon.getBoundingClientRect();
         found.push({
@@ -258,6 +265,8 @@ const openTiles = async (page) => {
   await page.mouse.click(60, 500, { button: "right" });
   await page.locator("#t3-fleet .ctx button", { hasText: "Note" }).first().click();
   await page.locator("#t3-fleet .tile.note textarea").first().fill("Ask about the ferry");
+  await page.locator("#t3-fleet .tile.note").getByRole("button", { name: "Add an item" }).click();
+  await page.keyboard.type("Book two seats");
 };
 
 const openFleet = (prepare) => async (page) => {
@@ -339,14 +348,12 @@ const openBox = async (page) => {
 
 /** A part that covers its own ground, so the wallpaper plays no part. */
 async function partText(theme, appearance, part, selectors, prepare) {
-  // Wide enough that neither of Fleet's panels, nor its shadow, lies over a card.
+  // Wide enough that no sheet of the canvas, nor its shadow, lies over a card.
   const { page, context, errors } = await openLab({
     width: 2_200,
     storage: {
       "t3code:theme": theme,
       "t3code:theme-appearance-mode": appearance,
-      "fleet.canvas.v1": "{}",
-      "foyer:activity:v1": "{}",
       "t3code.renderMarkdown": "true",
     },
   });

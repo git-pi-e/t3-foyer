@@ -1,4 +1,4 @@
-// Runs Fleet, the canvas of every thread, from Foyer's own switches and T3's own data.
+// Opens the canvas of every thread, and hands it T3's data and chats as far as Foyer's switches allow.
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
@@ -57,7 +57,7 @@ function engageChat(element: HTMLElement, engaged: boolean) {
   }
 }
 
-/** One of T3's parts, or null when it is off in this build or fails. Fleet works without any of them. */
+/** One of T3's parts, or null when it is off in this build or fails. */
 function part<T>(name: string, get: () => T | null): T | null {
   try {
     return get();
@@ -79,7 +79,7 @@ let actions: FleetActions | null = null;
 let router: FleetRouter | null = null;
 let board: Promise<FleetBoard> | null = null;
 
-/** Fleet asks for each part when it needs it, so a switch works while the canvas is open. */
+/** The canvas asks for each part when it needs it, so a switch works while it is open. */
 function createApi(): FleetApi | null {
   const core = fleetCore();
   if (!core || !router) return null;
@@ -110,6 +110,9 @@ function createApi(): FleetApi | null {
     get loadShell() {
       return tools?.loadShell;
     },
+    get ports() {
+      return tools?.ports;
+    },
     terminalTheme: (element, theme) =>
       terminal && theme === (document.documentElement.classList.contains("dark") ? "dark" : "light")
         ? terminal.readTerminalTheme(element)
@@ -138,12 +141,7 @@ function createApi(): FleetApi | null {
     get newThread() {
       return actions?.newThread;
     },
-    ...(usage
-      ? {
-          aggregateUsage: usage.aggregateUsage,
-          providerIcons: part("fleet provider icons", () => usage.providerIcons) ?? {},
-        }
-      : {}),
+    ...(usage ? { providerIcons: part("fleet provider icons", () => usage.providerIcons) ?? {} } : {}),
   } as FleetApi;
 }
 

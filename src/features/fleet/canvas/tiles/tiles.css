@@ -1,0 +1,529 @@
+/* Tiles with everything in them, and the sheets on the right. T3's chat is in neither, so bare elements are safe here. */
+
+/* What many of the parts below share. */
+
+.tile > .bar,
+.fc-tasks > li,
+:is(.fc-spread, .fc-top-row, .fc-strip, .fc-item, .fc-rings, .fc-sheet-bar) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tile > .body,
+:is(.tile, .fc-page, .fc-sheet, .fc-sheet-body) {
+  display: flex;
+  flex-direction: column;
+}
+:is(.tile, .fc-sheet) :is(b, strong, h2, h3) {
+  font-weight: 600;
+}
+.tile > .bar,
+.fc-place > details,
+:is(.fc-strip, .fc-main, .fc-field, .fc-gauge, .fc-files, .fc-lines, .fc-merge) {
+  font-size: 12px;
+}
+:is(.tile, .fc-sheet, .fc-rings) small,
+:is(.fc-hint, .fc-empty, .fc-sheet h3) {
+  color: var(--fc-muted);
+  font-size: 12px;
+}
+:is(.tile, .fc-sheet) ::placeholder,
+:is(.tile, .fc-sheet) .fc-act:not(.fc-main, [data-asks], :hover) {
+  color: var(--fc-muted);
+}
+#t3-fleet :is(.fc-hint, .fc-strip, .fc-sheet-body) > .fc-act {
+  color: var(--fc-fg);
+}
+:is(.tile, .fc-sheet) a {
+  border-radius: 4px;
+  text-decoration: underline;
+}
+:is(.fc-cut, .fc-names > *) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Two or three lines above each other: what it is, and where. */
+.fc-names {
+  flex: 1;
+  min-width: 0;
+}
+.fc-names > * {
+  display: block;
+}
+/* The end of a path says more than its start. */
+.fc-path {
+  color: var(--fc-muted);
+  direction: rtl;
+  text-align: left;
+}
+.fc-spread {
+  justify-content: space-between;
+}
+.fc-empty {
+  margin: auto;
+  padding: 20px;
+  text-align: center;
+}
+#t3-fleet .fc-main {
+  padding-inline: 12px;
+  background: var(--fc-accent);
+  color: var(--fc-on-accent);
+  font-weight: 600;
+}
+:is(.fc-field, .fc-lined) {
+  min-width: 0;
+  height: 28px;
+  border: 1px solid var(--fc-line);
+  border-radius: 8px;
+}
+.fc-lined {
+  height: 34px;
+}
+.fc-field {
+  flex: 1;
+  padding: 0 10px;
+  outline: none;
+  background: var(--fc-hover);
+}
+.fc-field:focus {
+  border-color: var(--fc-accent);
+}
+
+/* A row that does something. The bars of a machine have a line of their own below its name. */
+.fc-item {
+  flex-wrap: wrap;
+  width: calc(100% + 16px);
+  min-height: 30px;
+  margin-inline: -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.fc-item:hover {
+  background: var(--fc-hover);
+}
+.fc-item > .fc-cut {
+  flex: 1;
+}
+.fc-item[data-state] > small {
+  color: var(--state);
+}
+.fc-item > .fc-load {
+  flex-basis: 100%;
+  order: 1;
+  padding: 0 0 9px 24px;
+}
+
+/* A number with its bar. */
+
+[data-tone="wait"] {
+  --level: var(--fleet-wait);
+}
+[data-tone="bad"] {
+  --level: var(--fleet-bad);
+}
+:is(small, p, small > span)[data-tone],
+.fc-gauge > output {
+  color: var(--level);
+}
+.fc-gauge {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  min-width: 0;
+}
+:is(.fc-gauge > output, .fc-lines) {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.fc-gauge > :is(i, small) {
+  grid-column: 1 / -1;
+}
+.fc-gauge > i {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--level, color-mix(in srgb, var(--fc-fg) 55%, transparent)) 0 0) no-repeat color-mix(in srgb, var(--fc-fg) 12%, transparent);
+  transition: background-size 300ms ease-out;
+}
+.fc-load {
+  display: flex;
+  gap: 14px;
+}
+.fc-load > .fc-gauge {
+  font-size: 11px;
+  line-height: 14px;
+}
+.fc-load > .fc-gauge > span {
+  color: var(--fc-muted);
+}
+
+/* A tile. The browser gives a popover a place and colours of its own, and hides it while it is closed. */
+
+#t3-fleet .tile {
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  contain: layout style;
+  border: 1px solid color-mix(in srgb, var(--hue) 34%, transparent);
+  border-radius: var(--fc-radius);
+  background-color: var(--fc-card);
+  color: inherit;
+}
+.tile:focus {
+  outline: none;
+}
+#t3-fleet .tile[data-front] {
+  z-index: 1;
+}
+/* Beside its card, and large in front. Both are in the browser's top layer. */
+#t3-fleet .tile:popover-open {
+  position: fixed;
+  background-color: var(--fc-float);
+  box-shadow: var(--fc-shadow);
+}
+#t3-fleet :is(.tile:popover-open, .fc-sheet) {
+  animation: fc-arrive 160ms var(--fc-out);
+}
+#t3-fleet .tile.big {
+  --side: max(24px, 6vw);
+  translate: var(--side) 70px !important;
+  width: calc(100vw - 2 * var(--side)) !important;
+  height: calc(100vh - 134px) !important;
+}
+@keyframes fc-arrive {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+#t3-fleet .fc-scrim {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: color-mix(in srgb, var(--fc-bg) 60%, transparent);
+  backdrop-filter: blur(3px);
+}
+
+.tile > .bar {
+  flex: none;
+  gap: 7px;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border-bottom: 1px solid var(--fc-line);
+}
+.tile > .bar[data-grip] {
+  cursor: grab;
+}
+.tile > .bar > :is(svg, strong) {
+  flex: none;
+  color: var(--tone, var(--hue));
+}
+.tile > .bar > small {
+  flex: 1;
+}
+.tile > .bar > .fc-act + .fc-act {
+  margin-left: -7px;
+}
+.tile > .body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: auto;
+  user-select: text;
+}
+
+/* What a body has: a page that scrolls, a row above the rest, and a word over what is not there now. */
+
+.fc-page {
+  flex: 1;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 14px;
+  overflow: auto;
+}
+.fc-page > :not(textarea) {
+  flex: none;
+}
+.fc-top-row {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 8px;
+}
+.fc-top-row > span {
+  flex: 1;
+  padding-inline: 6px;
+}
+.fc-strip {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  min-height: 34px;
+  padding: 2px 12px;
+  translate: -50%;
+  border: 1px solid var(--fc-line);
+  border-radius: var(--fc-small);
+  background: var(--fc-float);
+  color: var(--fc-fg);
+}
+.fc-strip > .fc-act {
+  margin-right: -8px;
+}
+
+/* A note. */
+
+#t3-fleet .tile.note {
+  --hue: var(--fleet-wait);
+  background-image: linear-gradient(color-mix(in srgb, var(--fleet-wait) 9%, transparent) 0 0);
+}
+.tile.note > .bar {
+  border-color: transparent;
+}
+/* It only listens for pictures. */
+.fc-note {
+  display: contents;
+}
+.fc-note > .fc-page {
+  padding-top: 2px;
+}
+.fc-note textarea {
+  flex: 1 0 auto;
+  min-height: 44px;
+  resize: none;
+  outline: none;
+  line-height: 1.5;
+  field-sizing: content;
+}
+.fc-tasks input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--fleet-wait);
+}
+.fc-tasks input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  line-height: 28px;
+}
+.fc-tasks > [data-done] > input {
+  color: var(--fc-muted);
+  text-decoration: line-through;
+}
+:is(.fc-tasks > li, .fc-photos > figure):not(:hover, :focus-within) > .fc-act {
+  opacity: 0;
+}
+.fc-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fc-photos > figure {
+  position: relative;
+}
+.fc-photos img {
+  height: 110px;
+  border-radius: 8px;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+.fc-photos [aria-pressed="true"] > img {
+  height: auto;
+  cursor: zoom-out;
+}
+.fc-photos .fc-act {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: var(--fc-float);
+}
+.fc-note-tools {
+  padding: 0 6px 5px;
+}
+
+/* A terminal, a web page and a screen. */
+
+:is(.shell-view, .fc-view) {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.tile .body > .fc-hint {
+  padding: 0 14px 8px;
+}
+.fc-offers {
+  padding: 0 14px 6px;
+  overflow: auto;
+}
+.tile iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border-top: 1px solid var(--fc-line);
+  background: white;
+}
+.fc-view {
+  background: color-mix(in srgb, var(--fc-fg) 6%, transparent);
+}
+:is(.fc-view, .fc-device) > :is(img, canvas, .fc-device) {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+}
+.fc-device {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+#t3-fleet .fc-device:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Git, and the folder of a thread. */
+
+.fc-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--fc-line);
+}
+.fc-files {
+  line-height: 24px;
+}
+.fc-lines > ins {
+  color: var(--fleet-good);
+  text-decoration: none;
+}
+.fc-lines > del {
+  color: var(--fleet-bad);
+  text-decoration: none;
+}
+.tile .body > .fc-merge {
+  flex: none;
+  padding: 8px 14px;
+  border-top: 1px solid var(--fc-line);
+}
+
+/* What is left of an account. The logo keeps the colour of text. */
+
+.fc-rings {
+  gap: 6px;
+  color: var(--fc-fg);
+}
+.fc-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  font-size: 11px;
+}
+.fc-ring > svg {
+  position: absolute;
+  rotate: -90deg;
+}
+.fc-ring circle {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fc-fg) 16%, transparent);
+  stroke-width: 3;
+}
+.fc-ring circle[data-empty] {
+  stroke: color-mix(in srgb, var(--fc-muted) 60%, transparent);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+}
+.fc-ring circle + circle {
+  stroke: var(--level, var(--ring, var(--fc-accent)));
+  stroke-linecap: round;
+}
+.fc-logo {
+  width: 46%;
+}
+/* T3 fills some logos through its own classes, which do not come along. */
+.fc-logo > svg[fill="none"] > :not([fill], [stroke]) {
+  fill: currentColor;
+}
+
+/* The sheet. */
+
+#t3-fleet .fc-sheet {
+  position: absolute;
+  z-index: 3;
+  top: 68px;
+  right: var(--fc-edge);
+  width: 380px;
+  max-width: calc(100vw - 2 * 12px);
+  max-height: calc(100vh - 150px);
+  overflow: hidden;
+  border: 1px solid var(--fc-line);
+  border-radius: 16px;
+  background: var(--fc-float);
+  box-shadow: var(--fc-shadow);
+  user-select: text;
+}
+#t3-fleet[data-picture] .fc-sheet {
+  background: color-mix(in srgb, var(--fc-float) 86%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+#t3-fleet .fc-sheet.quota {
+  width: 420px;
+}
+.fc-sheet-bar {
+  flex: none;
+  height: 46px;
+  padding: 0 9px;
+}
+.fc-sheet-bar > h2 {
+  flex: 1;
+  padding-left: 7px;
+  font-size: 15px;
+}
+.fc-sheet-body {
+  gap: 14px;
+  padding: 2px 16px 16px;
+  overflow: auto;
+}
+.fc-sheet h3 {
+  margin-bottom: 6px;
+}
+.fc-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.fc-place + .fc-place {
+  padding-top: 12px;
+  border-top: 1px solid var(--fc-line);
+}
+.fc-place > details {
+  margin-block: 4px;
+}
+.fc-place summary {
+  width: fit-content;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.fc-account {
+  display: flex;
+  gap: 12px;
+}
+.fc-account > .fc-rows {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 750px) {
+  #t3-fleet .fc-sheet {
+    top: 100px;
+    max-height: calc(100vh - 172px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #t3-fleet :is(.tile:popover-open, .fc-sheet) {
+    animation: none;
+  }
+}

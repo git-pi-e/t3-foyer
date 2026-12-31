@@ -12,7 +12,6 @@ src/kernel/    the only code in T3's startup bundle
 src/host/      the only files that import T3's data, each with a stub
 src/slots/     the props Foyer reads, with a type check for each component
 src/features/  what you see
-src/features/fleet/board/  Fleet's own code, written by the importer below
 ```
 
 `bin/build live` prints a server address for live edits. Point T3 Code at it only while you are editing. When that server stops, the window keeps its last page and can no longer load anything new.
@@ -40,11 +39,31 @@ T3 Code's [trademark policy](https://github.com/pingdotgg/t3code/blob/main/TRADE
 
 ## Icons
 
-Change [engine/icon-map.mjs](../engine/icon-map.mjs), then run `node engine/make-icons.mjs`. It writes the three icon files, so never edit those by hand.
+Change [engine/icon-map.mjs](../engine/icon-map.mjs), then run `node engine/make-icons.mjs`. It writes `src/ui/icons.ts` and `src/kernel/glyphs.ts`, so never edit those by hand.
 
-## A new Fleet release
+## The canvas
 
-Check it out somewhere and run `node engine/import-fleet.mjs <that folder>`. The importer copies the code, moves its colours onto the theme, and applies the edits listed in the script. It stops when an edit no longer matches, so change the script and never the copied files.
+`src/features/fleet` opens the canvas and gives it T3's data. Everything on it is in `src/features/fleet/canvas`, which loads when someone first opens it.
+
+```text
+types.ts, store.ts      the shapes, and the one place that holds what is shown
+feed.ts, model.ts       T3's threads become cards
+derive.ts, arrange.ts   which cards show, and where
+camera.ts, stage.ts     the view, and the only code that writes a place or a size into the page
+input.ts, pointer.ts    keys, mouse, wheel and touch, read once for the whole canvas
+cards/, chrome/         cards, links and frames, then the header, menus and bars
+tiles/, sheets/         terminals, notes and other panels, then machines, projects and limits
+ink/                    the drawings, with a store of their own
+```
+
+Four rules keep it fast with thousands of cards:
+
+- React draws what a card says and never where it is. Give an element `ref={stage.bind(id)}` and no position of its own.
+- Whatever changes in every frame stays out of the store. That is the view and a running drag.
+- What follows from a change is worked out in `derive.ts`, before anything is drawn. No effect works out one field from another.
+- A rule in the stylesheets must not depend on `data-moving` for each card, because all of them would be styled anew at the start and end of a move.
+
+Boards are saved in `localStorage` under `fleet.canvas.v1` and drawings in IndexedDB as `fleet.drawing`. People keep notes in there, so `saved.ts` and `ink/records.ts` pass on what they do not know. Never rename a field.
 
 ## Tests
 

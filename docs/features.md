@@ -126,7 +126,7 @@ T3 only notifies you about projects in its filter. Foyer therefore says at the r
 
 ## Fleet
 
-Every thread on one canvas, across all your machines. Open it from the sidebar or with ⌘⌥K. It is [Fleet by Levi B](https://github.com/Lxvi101/t3-grid), running inside Foyer.
+Every thread on one canvas, across all your machines. Open it from the sidebar or with ⌘⌥K.
 
 ![The fleet canvas](images/fleet.jpg)
 
@@ -135,25 +135,26 @@ Every thread on one canvas, across all your machines. Open it from the sidebar o
 | Cards | Status, project, model and news for each thread, linked to its machine, parent and subagents | Fleet |
 | Quick view | Click a card to read and reply, then go back to the canvas. ⌘N starts a new session | Fleet |
 | Projects, Home, Live, 7d | Group the cards, or choose which ones show | Fleet |
+| Shelf | The open threads you hid from the canvas. Click one to read it, or drag it back | Fleet |
 | Git changes | What a thread changed | Fleet |
 | Merging | Brings a thread's worktree back into its branch | Terminals and machine checks |
-| Notes and web previews | Right-click the canvas to add them | Fleet |
-| Usage | Each provider account's limits, and your recent activity | Fleet |
+| Notes and web previews | Right-click the canvas to add them. A card has its own | Fleet |
+| Usage | What is left of each provider account's limits. Activity and costs are on T3's own page, one click away | Fleet |
 | Chats inside cards | Drag a card's corner until the whole conversation fits | Chats inside cards |
-| Drawing | Pens, shapes, sticky notes and arrows that follow a thread. **To agent** attaches a drawing to a draft | Drawing |
+| Drawing | Pen, highlighter, shapes, text, sticky notes, pictures and arrows that follow a thread. **To agent** attaches a drawing to a draft | Drawing |
 | Terminals | A shell in a project folder on any machine | Terminals and machine checks |
-| Machines | Load, busy processes, and an agent that cleans up | Terminals and machine checks |
+| Machines | Load of each machine | Fleet |
+| Busiest programs | What keeps a machine busy, on macOS and Linux | Terminals and machine checks |
 | Screens | The browser tabs, phones and simulators a thread uses | Browser and device screens |
 
-The notes, drawings and layout stay on this device. Foyer reads them from the same place as Fleet's own frontend, so a canvas you already have is still there.
-
-What is different from Fleet's own frontend:
+What to know about it:
 
 - It follows your T3 theme: its colours, its picture, and the colours T3's sidebar gives each status.
-- A chat opens from its card in a window that grows, and takes the whole window from there without a jump.
-- Escape in the quick view never stops the agent.
-- It updates with Foyer. Fleet's own updater downloads and runs a script, so it is left out.
-- Clicking a file change inside a card's chat opens the thread. In Fleet it stops with an error.
+- Two fingers move the canvas and a pinch zooms. A mouse wheel zooms, and Space with a drag moves.
+- Escape closes one thing at a time. In the quick view it never stops the agent.
+- An enlarged terminal or device takes Escape for itself, so Shift Escape makes it small again.
+- The notes, drawings and layout stay on this device. A canvas from an earlier version of Foyer opens as it was.
+- The canvas counts saved items that it cannot show, and keeps them.
 
 ## Themes
 

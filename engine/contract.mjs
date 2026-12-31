@@ -119,7 +119,7 @@ export const CAPABILITIES = [
   { id: "fleetScreens", label: "Screens in Fleet" },
   { id: "fleetTerminal", label: "Terminals in Fleet" },
   { id: "fleetTools", label: "Git and machine checks in Fleet" },
-  { id: "fleetUsage", label: "Usage in Fleet" },
+  { id: "fleetUsage", label: "Provider logos in Fleet" },
 ];
 
 /** Attributes in T3's markup that Foyer's stylesheet relies on. */
