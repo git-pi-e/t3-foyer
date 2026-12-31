@@ -16,7 +16,6 @@ const STOCK_PATHS: Record<StockPage, string> = {
   issues: "/issues",
   workflows: "/workflows",
   settings: "/settings",
-  providers: "/settings/providers",
 };
 
 function viewOf(state: unknown): FoyerView | null {

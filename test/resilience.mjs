@@ -40,8 +40,8 @@ function edit(file, change) {
 }
 
 function renameEverywhere(from, to) {
-  const files = CP.execFileSync("git", ["grep", "-lw", from, "--", "apps/web/src"], { cwd: t3, encoding: "utf8" });
-  // Import paths keep the old file name.
+  // Import paths keep the old file name, so a file that only has it in one stays as it is.
+  const files = CP.execFileSync("git", ["grep", "-lP", `(?<![\\w.]/)\\b${from}\\b`, "--", "apps/web/src"], { cwd: t3, encoding: "utf8" });
   for (const file of files.trim().split("\n")) {
     edit(Path.relative("apps/web/src", file), (code) => code.replaceAll(new RegExp(`(?<![\\w.]/)\\b${from}\\b`, "g"), to));
   }
@@ -88,9 +88,9 @@ test("a release switches off what it changed, and nothing else", () => {
   // An attribute that only the stylesheet uses is no reason to switch anything off.
   edit("components/ChatView.tsx", (code) => code.replace("            data-chat-header\n", ""));
   // This one still fits on paper, and fails when it is used.
-  renameEverywhere("useEnvironmentProviders", "useProviders");
-  edit("state/environments.ts", (code) =>
-    `${code}\nexport function useEnvironmentProviders(): ReturnType<typeof useProviders> {\n  throw new Error("Use useProviders");\n}\n`,
+  renameEverywhere("useSidebarProjectGroups", "useProjectGroups");
+  edit("hooks/useSidebarProjectGroups.ts", (code) =>
+    `${code}\nexport function useSidebarProjectGroups(): ReturnType<typeof useProjectGroups> {\n  throw new Error("Use useProjectGroups");\n}\n`,
   );
 
   const { status, out } = build();
@@ -106,18 +106,18 @@ test("T3 Code works in that build, and Foyer's settings say what is off and what
     lab.stdout.on("data", (data) => String(data).includes("ready ") && resolve());
     lab.on("exit", () => reject(new Error("The lab did not start")));
   });
-  const { page, context, errors } = await openLab({ config: { features: { sidebarAgents: true } } });
+  const { page, context, errors } = await openLab();
   t.after(() => context.close());
   await sendMessage(page, "Sent from the changed release");
-  // The crash takes the list of agents with it, and the rest of the sidebar stays.
+  // The crash takes the categories with it, and the rest of the sidebar stays.
   assert.ok(await page.locator(".fy-nav").isVisible());
   await page.getByRole("button", { name: "Customize Foyer" }).last().click();
   await page.getByRole("tab", { name: "Health" }).click();
   const health = await page.getByRole("tabpanel").innerText();
-  for (const text of ["App layout", "New thread headline", "Chat header", "Composer controls", "Threads", "Light and dark mode", "Use useProviders"]) {
+  for (const text of ["App layout", "New thread headline", "Chat header", "Composer controls", "Threads", "Light and dark mode", "Use useProjectGroups"]) {
     assert.ok(health.includes(text), `Health does not name ${text}:\n${health}`);
   }
-  assert.deepEqual(errors.filter((error) => !error.includes("Use useProviders")), []);
+  assert.deepEqual(errors.filter((error) => !error.includes("Use useProjectGroups")), []);
 });
 
 test("T3 Code works when Foyer's own code does not arrive", async (t) => {
@@ -148,7 +148,7 @@ test("T3 Code and the rest of Foyer work when nothing that Foyer reads is there 
   const { offSlots, offCapabilities } = JSON.parse(published());
   assert.deepEqual([offSlots.length, offCapabilities.length], [0, CAPABILITIES.length]);
 
-  const { page, context, errors } = await openLab({ config: { features: { cardLoops: true, cardNotes: true, sidebarAgents: true } } });
+  const { page, context, errors } = await openLab({ config: { features: { cardLoops: true, cardNotes: true } } });
   t.after(() => context.close());
   await sendMessage(page, "Sent with nothing to read");
   for (const part of [".fy-nav", ".fy-status", ".fy-modes"]) assert.ok(await page.locator(part).first().isVisible(), `${part} went away as well`);

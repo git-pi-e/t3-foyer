@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useConfig } from "../../core/config";
-import { useWorkspace } from "../../core/data";
 import { joinPath, slug, webLink, when } from "../../core/format";
 import { GUIDE_SEARCHES, guidesIn, leftOut, type GuideGroup } from "../../core/guides";
 import type { ProjectActivity } from "../../core/model";
 import { useToolCalls } from "../../host/activity";
-import { useArtifacts } from "../../host/artifacts";
 import { useFile, useFileSearch, useFolder, useLocalEnvironment } from "../../host/files";
 import { Markdown } from "../../host/markdown";
 import { useNavigation } from "../../host/navigation";
@@ -78,31 +76,7 @@ const ARTIFACT_ICON: Record<FoyerArtifact["kind"], string> = {
   file: "page",
   plan: "plan",
   page: "page",
-  pull: "pull",
-  issue: "issue",
 };
-
-/** What a thread made to be looked at: HTML pages, plans, pull requests and issues. */
-export function useThreadArtifacts(thread: FoyerThreadRef | null): ReadonlyArray<FoyerArtifact> {
-  const made = useArtifacts(thread);
-  const { threads } = useWorkspace();
-  const own = thread
-    ? threads.filter(({ environmentId, id }) => environmentId === thread.environmentId && id === thread.id)
-    : [...threads].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 60);
-  const links = own.flatMap(({ title, links: found }) =>
-    found.map(({ kind, label, url }) => ({
-      key: url,
-      kind,
-      label,
-      detail: title,
-      at: 0,
-      url,
-      path: "",
-      source: null,
-    })),
-  );
-  return [...made, ...links];
-}
 
 export function ArtifactRows({
   artifacts,
@@ -113,12 +87,12 @@ export function ArtifactRows({
 }) {
   const now = useNow();
   if (artifacts.length === 0) {
-    return <Empty>HTML pages, plans, pull requests and issues of this thread show up here.</Empty>;
+    return <Empty>HTML pages and plans of this thread show up here.</Empty>;
   }
   return (
     <ul className="fy-files">
       {artifacts.slice(0, 60).map((artifact) => {
-        const { key, kind, label, detail, at, url } = artifact;
+        const { key, kind, label, detail, at } = artifact;
         const content = (
           <>
             <Icon name={ARTIFACT_ICON[kind]} size={15} />
@@ -133,11 +107,7 @@ export function ArtifactRows({
         );
         return (
           <li key={key}>
-            {url ? (
-              <a href={url} target="_blank" rel="noreferrer">
-                {content}
-              </a>
-            ) : kind === "plan" ? (
+            {kind === "plan" ? (
               <div>{content}</div>
             ) : (
               <button type="button" onClick={() => onOpen(artifact)}>

@@ -7,8 +7,6 @@ import { inbox, inCategory, running } from "../../core/model";
 import { openSettings, useUi } from "../../core/ui-state";
 import { useAppearance } from "../../host/appearance";
 import { useLocation, useNavigation } from "../../host/navigation";
-import { useAgents } from "../../host/providers";
-import { useSchedules } from "../../host/schedules";
 import type { FoyerView } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import type { SidebarTopProps } from "../../slots/props";
@@ -275,47 +273,6 @@ export function SidebarTop({ slotProps }: { readonly slotProps: Record<string, u
   );
 }
 
-function AgentsAndFunctions() {
-  const agents = useAgents();
-  const schedules = useSchedules();
-  const navigation = useNavigation();
-  const active = (schedules.data ?? []).filter(({ enabled }) => enabled);
-  return (
-    <details className="fy-disclosure">
-      <summary>Agents &amp; Functions</summary>
-      {agents.map((agent) => (
-        <button
-          key={agent.key}
-          type="button"
-          className="fy-thread-link"
-          onClick={() => navigation.openStock("providers")}
-        >
-          <span>
-            <span className="fy-dot" data-severity={agent.ready ? "good" : "warn"} />
-            {agent.name}
-          </span>
-          <time>{agent.ready ? agent.detail : "Needs setup"}</time>
-        </button>
-      ))}
-      {active.map((schedule) => (
-        <button
-          key={schedule.id}
-          type="button"
-          className="fy-thread-link"
-          onClick={() => navigation.openStock("schedules")}
-        >
-          <span>
-            <Icon name="repeat" size={13} />
-            {schedule.title}
-          </span>
-          <time>{schedule.every}</time>
-        </button>
-      ))}
-      {agents.length + active.length === 0 ? <Empty>No agents are set up yet.</Empty> : null}
-    </details>
-  );
-}
-
 function AppearanceButton() {
   const { appearance, setAppearance } = useAppearance();
   const next = appearance === "dark" ? "light" : "dark";
@@ -359,7 +316,6 @@ export function SidebarBottom() {
   const { features } = useConfig();
   return (
     <div className="fy-sidebar-bottom">
-      <Boundary name="sidebar agents">{features.sidebarAgents ? <AgentsAndFunctions /> : null}</Boundary>
       <div className="fy-status">
         <Boundary name="sidebar status" fallback={<span />}>
           {features.sidebarStatus ? <StatusButton /> : <span />}

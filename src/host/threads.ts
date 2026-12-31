@@ -1,7 +1,7 @@
 import { useQuietThreadShells } from "~/state/entities";
 
 import { lastOf } from "../core/once";
-import type { FoyerThread, ThreadLink, ThreadState } from "./types";
+import type { FoyerThread, ThreadState } from "./types";
 
 type Shell = ReturnType<typeof useQuietThreadShells>[number];
 
@@ -22,17 +22,6 @@ function stateOf(thread: Shell): ThreadState {
     return thread.runtime?.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
   return status === "interrupted" || status === "cancelled" ? "interrupted" : "ready";
-}
-
-function linksOf(thread: Shell): ReadonlyArray<ThreadLink> {
-  const seen = new Set<string>();
-  const links: ThreadLink[] = [];
-  for (const pull of [thread.linkedPullRequest, thread.branchPullRequest]) {
-    if (!pull || seen.has(pull.url)) continue;
-    seen.add(pull.url);
-    links.push({ kind: "pull", label: `#${pull.number}`, url: pull.url });
-  }
-  return links;
 }
 
 function present(thread: Shell): FoyerThread {
@@ -65,7 +54,6 @@ function present(thread: Shell): FoyerThread {
     model: thread.modelSelection.model,
     error: thread.runtime?.lastError ?? null,
     preview: (thread.source.latestVisibleMessage?.text ?? "").slice(0, 280),
-    links: linksOf(thread),
   };
 }
 

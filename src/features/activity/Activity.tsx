@@ -13,14 +13,13 @@ import { useLive } from "./live";
 import { answerShortcut, setPanel, usePanel, type ActivityTab } from "./store";
 import { Folders } from "./Folders";
 import { useWorkplaces } from "./places";
-import { Earlier, Git, Log, Touched, Turns } from "./views";
+import { Earlier, Git, Log, Touched } from "./views";
 
 const TABS: ReadonlyArray<{ readonly value: ActivityTab; readonly label: string }> = [
   { value: "tree", label: "Files" },
   { value: "touched", label: "Touched" },
   { value: "log", label: "Log" },
   { value: "git", label: "Git" },
-  { value: "turns", label: "Turns" },
 ];
 
 function Panel({
@@ -118,16 +117,12 @@ function Panel({
           <Touched files={touched} changed={changed} onOpen={onOpen} onHistory={onHistory} />
         ) : tab === "log" ? (
           <Log acts={acts} file={file} onClear={() => setFile(null)} onOpen={onOpen} />
-        ) : tab === "git" ? (
-          <Git acts={acts} onOpen={onOpen} />
         ) : (
-          <Turns thread={thread} onOpen={onOpen} />
+          <Git acts={acts} onOpen={onOpen} />
         )}
         </Boundary>
       </div>
-      {tab === "turns" ? null : (
-        <Earlier thread={thread} folded={folded} more={more} empty={acts.length === 0} />
-      )}
+      <Earlier thread={thread} folded={folded} more={more} empty={acts.length === 0} />
     </>
   );
 }

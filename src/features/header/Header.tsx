@@ -5,7 +5,7 @@ import { useWorkspace } from "../../core/data";
 import type { ProjectActivity } from "../../core/model";
 import { toggleFocus, useUi } from "../../core/ui-state";
 import { knowsActivity, useWorktree } from "../../host/activity";
-import { ArtifactPage, useOpenArtifactFile } from "../../host/artifacts";
+import { ArtifactPage, useArtifacts, useOpenArtifactFile } from "../../host/artifacts";
 import { useNavigation } from "../../host/navigation";
 import type { FoyerArtifact, FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
@@ -19,7 +19,7 @@ import { MarkButton } from "../review/Mark";
 import { UsageButton } from "../review/Usage";
 import { WallpaperButton } from "../wallpaper/Picker";
 import { useOnHome } from "../wallpaper/Wallpaper";
-import { ArtifactRows, EarlierArtifacts, ProjectContext, useThreadArtifacts } from "./panels";
+import { ArtifactRows, EarlierArtifacts, ProjectContext } from "./panels";
 
 /** The narrowest header a button still has a place in. Below that it is in the More menu. */
 type Fits = "icons" | "few";
@@ -304,16 +304,14 @@ function useChatProject({ activeProject }: HeaderProps) {
 }
 
 function ArtifactsButton({ chat }: { readonly chat: HeaderProps }) {
-  const thread = chat.isServerThread
-    ? { environmentId: chat.activeThreadEnvironmentId, id: chat.activeThreadId }
-    : null;
-  const artifacts = useThreadArtifacts(thread);
-  const title = useWorkspace().threads.find(({ environmentId, id }) => environmentId === thread?.environmentId && id === thread.id)?.title;
+  const thread = { environmentId: chat.activeThreadEnvironmentId, id: chat.activeThreadId };
+  const artifacts = useArtifacts(thread);
+  const title = useWorkspace().threads.find(({ environmentId, id }) => environmentId === thread.environmentId && id === thread.id)?.title;
   const openFile = useOpenArtifactFile();
   const [page, setPage] = useState<FoyerArtifact | null>(null);
   return (
     <>
-      <PanelButton icon="artifacts" label="Artifacts" detail={title} count={thread ? artifacts.length : 0} quiet>
+      <PanelButton icon="artifacts" label="Artifacts" detail={title} count={artifacts.length} quiet>
         {(close) => (
           <>
             <ArtifactRows
@@ -322,16 +320,16 @@ function ArtifactsButton({ chat }: { readonly chat: HeaderProps }) {
                 // The panel is in the browser's top layer, so it would cover the page.
                 close();
                 if (artifact.kind === "page") setPage(artifact);
-                else if (thread) openFile(thread, artifact.path);
+                else openFile(thread, artifact.path);
               }}
             />
             <Boundary name="earlier artifacts">
-              {thread ? <EarlierArtifacts thread={thread} /> : null}
+              <EarlierArtifacts thread={thread} />
             </Boundary>
           </>
         )}
       </PanelButton>
-      {page && thread ? (
+      {page ? (
         <Boundary name="artifact page">
           <ArtifactPage key={page.key} thread={thread} artifact={page} onClose={() => setPage(null)} />
         </Boundary>
@@ -430,7 +428,7 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
             <Boundary name="header loops">
               <Loops chat={props} />
             </Boundary>
-            {features.headerArtifacts ? (
+            {features.headerArtifacts && props.isServerThread ? (
               <Boundary name="header artifacts">
                 {/* A page left open closes with its thread. */}
                 <ArtifactsButton key={thread} chat={props} />

@@ -5,7 +5,6 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import {
   useQuietThreadShell,
   useQuietThreadVisibleTurnItems,
-  useThreadCheckpointSummaries,
   useThreadHistory,
   useThreadOutline,
   useThreadStatus,
@@ -14,7 +13,7 @@ import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import type { ToolCall } from "../core/activity";
-import type { FoyerThreadRef, FoyerToolCalls, FoyerTurn } from "./types";
+import type { FoyerThreadRef, FoyerToolCalls } from "./types";
 
 type ThreadRef = NonNullable<Parameters<typeof useQuietThreadVisibleTurnItems>[0]>;
 type Item = ReturnType<typeof useQuietThreadVisibleTurnItems>[number]["item"];
@@ -157,25 +156,6 @@ export function useHelper(thread: FoyerThreadRef): boolean {
 /** The thread's own checkout, or null when it works in the project folder. */
 export function useWorktree(thread: FoyerThreadRef): string | null {
   return useQuietThreadShell(refOf(thread))?.worktreePath ?? null;
-}
-
-/** What each finished turn changed, newest first. */
-export function useTurns(thread: FoyerThreadRef): ReadonlyArray<FoyerTurn> {
-  const summaries = useThreadCheckpointSummaries(refOf(thread));
-  return useMemo(
-    () =>
-      summaries
-        .filter(({ files }) => files.length > 0)
-        .map(({ runId, checkpointTurnCount, files, filesTotal, completedAt }) => ({
-          key: runId,
-          number: checkpointTurnCount,
-          at: Date.parse(completedAt),
-          files: files.map(({ path, additions, deletions }) => ({ path, added: additions, removed: deletions })),
-          total: filesTotal?.count ?? files.length,
-        }))
-        .toReversed(),
-    [summaries],
-  );
 }
 
 /** Opens a file of the thread in T3's own panel, as the tab that the next file replaces. */

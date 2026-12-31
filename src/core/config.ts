@@ -39,7 +39,6 @@ export type FeatureId =
   | "sidebarProjects"
   | "categorySwipe"
   | "sidebarRouted"
-  | "sidebarAgents"
   | "sidebarStatus"
   | "nextWaiting"
   | "sidebarAppearance"
@@ -185,7 +184,6 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "sidebarProjects",
   "categorySwipe",
   "sidebarRouted",
-  "sidebarAgents",
   "sidebarStatus",
   "nextWaiting",
   "sidebarAppearance",
@@ -285,15 +283,6 @@ const DEFAULT_CONFIG: FoyerConfig = {
       label: "Scheduled tasks",
       icon: "repeat",
       target: "schedules",
-      value: "",
-      more: true,
-    },
-    { id: "usage", label: "Usage", icon: "chart", target: "usage", value: "", more: true },
-    {
-      id: "pulls",
-      label: "Pull requests",
-      icon: "pull",
-      target: "pullRequests",
       value: "",
       more: true,
     },

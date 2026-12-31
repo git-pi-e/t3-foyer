@@ -31,7 +31,7 @@ The buttons are grouped by what a press does, and each kind has its own look. Th
 | Decisions | A list of the project. An arrow marks every list | What you answered in this project's question cards and what you saved from a message, newest first, with a search and a link to each thread. Questions still open there come first |
 | Context | A list of the project | Every README, AGENTS.md, CLAUDE.md, GEMINI.md and similar guide in the project's folders, grouped by folder, with its links and notes. A guide opens as T3's own file view draws it, with its pictures and tables. A link to another document opens it in the same place, and Back returns |
 | Loops | A list of the project | This project's scheduled tasks. On a page that belongs to no project, all of them |
-| Artifacts | A list of the thread | The HTML pages a thread published, HTML files it created, its plans, and its pull requests and issues. A page opens in T3's own viewer |
+| Artifacts | A list of the thread | The HTML pages a thread published, HTML files it created and its plans. A page opens in T3's own viewer |
 | Cache and tokens | A number to read | How large the chat is now. When the prompt cache is about to run out, the time left stands beside it, and then that it is cold. Click it for the cache time and for what the thread and its subagents have used |
 | Mark | An action, outlined | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
 | Focus mode | Look, on Home | Hides the cards and controls until you want them back |
@@ -78,7 +78,8 @@ A panel beside the chat that follows the open thread. Open it from the header or
 | Touched | Every file of the thread, newest first. Click one for its history |
 | Log | Every step with its time. Click one to open the file in T3's panel |
 | Git | The Git commands the agent ran, and in which folder |
-| Turns | The files each finished turn changed, with lines added and removed |
+
+T3's own Diff panel shows what each turn changed, line by line.
 
 What to know about it:
 
@@ -102,7 +103,6 @@ What to know about it:
 | Swipe between categories | Two fingers sideways on the sidebar go to the next category, like workspaces in a browser. ⌘⌥[ and ⌘⌥] do the same |
 | Add projects | The plus in a category lists all your projects, to tick in or out. **New project** opens T3's own dialog for a folder, a new folder or a Git address, and the project then joins the category. Part of Categories, no switch |
 | Routed | Threads that an agent or a schedule started |
-| Agents & Functions | Your agents and active scheduled tasks |
 | Next waiting thread | The button beside the status line, and ⌘⌥J, go to the next thread that waits for your answer |
 | Status line | Issues and running threads. It opens Open Loops |
 | Light and dark button | Switches T3's appearance |

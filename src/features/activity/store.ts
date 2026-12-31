@@ -1,7 +1,7 @@
 // How the activity panel was left. It stays on this device and is no part of the exported settings.
 import { useSyncExternalStore } from "react";
 
-export type ActivityTab = "tree" | "touched" | "log" | "git" | "turns";
+export type ActivityTab = "tree" | "touched" | "log" | "git";
 
 interface PanelState {
   readonly open: boolean;
@@ -11,7 +11,7 @@ interface PanelState {
 
 const KEY = "foyer:activity:v1";
 const NONE: ReadonlySet<string> = new Set();
-const TABS: ReadonlyArray<ActivityTab> = ["tree", "touched", "log", "git", "turns"];
+const TABS: ReadonlyArray<ActivityTab> = ["tree", "touched", "log", "git"];
 
 function load(): PanelState {
   try {

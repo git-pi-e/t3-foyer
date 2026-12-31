@@ -16,12 +16,6 @@ export type ThreadState =
   | "interrupted"
   | "ready";
 
-export interface ThreadLink {
-  readonly kind: "pull" | "issue";
-  readonly label: string;
-  readonly url: string;
-}
-
 export interface FoyerThread {
   readonly key: string;
   readonly environmentId: string;
@@ -44,7 +38,6 @@ export interface FoyerThread {
   readonly model: string;
   readonly error: string | null;
   readonly preview: string;
-  readonly links: ReadonlyArray<ThreadLink>;
 }
 
 export interface FoyerProjectMember {
@@ -94,16 +87,6 @@ export interface FoyerSchedule {
   readonly every: string;
 }
 
-export interface FoyerAgent {
-  readonly key: string;
-  readonly environmentId: string;
-  readonly id: string;
-  readonly name: string;
-  readonly driver: string;
-  readonly ready: boolean;
-  readonly detail: string;
-}
-
 export interface FoyerEntry {
   readonly path: string;
   readonly name: string;
@@ -118,13 +101,10 @@ export interface FoyerFile {
 
 export interface FoyerArtifact {
   readonly key: string;
-  readonly kind: "file" | "plan" | "page" | "pull" | "issue";
+  readonly kind: "file" | "plan" | "page";
   readonly label: string;
   readonly detail: string;
-  /** When it was made, or 0 for a link. */
   readonly at: number;
-  /** An address to open in the browser, or an empty string. */
-  readonly url: string;
   /** An HTML file on the thread's machine, or an empty string. */
   readonly path: string;
   /** Passed back to the artifacts capability and read nowhere else. */
@@ -179,19 +159,6 @@ export interface FoyerChanges {
   /** The top of the checkout, which every path starts from. */
   readonly folder: string;
   readonly files: ReadonlyArray<{ readonly path: string; readonly added: number; readonly removed: number }>;
-}
-
-export interface FoyerTurn {
-  readonly key: string;
-  readonly number: number;
-  readonly at: number;
-  readonly files: ReadonlyArray<{
-    readonly path: string;
-    readonly added: number;
-    readonly removed: number;
-  }>;
-  /** T3 sends only the first files of a very large turn, so this can be more than `files` holds. */
-  readonly total: number;
 }
 
 /** How a save went. Nobody knows about `unknown`, because the answer never came. */
@@ -267,8 +234,7 @@ export type StockPage =
   | "pullRequests"
   | "issues"
   | "workflows"
-  | "settings"
-  | "providers";
+  | "settings";
 
 export type NewThreadResult = "opened" | "seeded" | "kept" | "failed";
 

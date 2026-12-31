@@ -197,7 +197,7 @@ export const FEATURE_GROUPS: ReadonlyArray<{
       {
         id: "headerArtifacts",
         label: "Artifacts",
-        detail: "The HTML pages, plans, pull requests and issues of a thread",
+        detail: "The HTML pages and plans of a thread",
         slots: ["header"],
         needs: ["artifacts"],
       },
@@ -294,13 +294,6 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         detail: "Threads that an agent or a schedule started",
         slots: ["sidebarTop"],
         needs: ["threads"],
-      },
-      {
-        id: "sidebarAgents",
-        label: "Agents and functions",
-        detail: "Your agents and active scheduled tasks",
-        slots: ["sidebarBottom"],
-        needs: ["providers"],
       },
       {
         id: "nextWaiting",

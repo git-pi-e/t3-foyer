@@ -26,7 +26,6 @@ const fileArtifact = (path: string, at: number, label = nameOf(path)): FoyerArti
   label,
   detail: label === nameOf(path) ? "HTML file" : nameOf(path),
   at,
-  url: "",
   path,
   source: null,
 });
@@ -46,7 +45,7 @@ function artifactsOf(item: Item): ReadonlyArray<FoyerArtifact> {
   if (item.type === "proposed_plan") {
     const label = /^#+\s*(.+)$/m.exec(item.markdown)?.[1] ?? "Plan";
     return [
-      { key: `plan:${item.planId}`, kind: "plan", label, detail: "Proposed plan", at, url: "", path: "", source: null },
+      { key: `plan:${item.planId}`, kind: "plan", label, detail: "Proposed plan", at, path: "", source: null },
     ];
   }
   if (item.type !== "dynamic_tool") return [];
@@ -59,7 +58,6 @@ function artifactsOf(item: Item): ReadonlyArray<FoyerArtifact> {
         label: page.title,
         detail: "Page",
         at,
-        url: "",
         path: "",
         source: page,
       },

@@ -24,7 +24,6 @@ import type * as Navigation from "../navigation";
 import type * as ProjectFilter from "../projectFilter";
 import type * as ProjectIcon from "../projectIcon";
 import type * as Projects from "../projects";
-import type * as Providers from "../providers";
 import type * as Repository from "../repository";
 import type * as Schedules from "../schedules";
 import type * as Themes from "../themes";
@@ -55,7 +54,6 @@ import * as navigation from "../stubs/navigation";
 import * as projectFilter from "../stubs/projectFilter";
 import * as projectIcon from "../stubs/projectIcon";
 import * as projects from "../stubs/projects";
-import * as providers from "../stubs/providers";
 import * as repository from "../stubs/repository";
 import * as schedules from "../stubs/schedules";
 import * as themes from "../stubs/themes";
@@ -87,7 +85,6 @@ export const parity: [
   typeof ProjectFilter,
   typeof ProjectIcon,
   typeof Projects,
-  typeof Providers,
   typeof Repository,
   typeof Schedules,
   typeof Themes,
@@ -118,7 +115,6 @@ export const parity: [
   projectFilter,
   projectIcon,
   projects,
-  providers,
   repository,
   schedules,
   themes,

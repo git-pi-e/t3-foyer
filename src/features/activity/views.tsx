@@ -3,8 +3,8 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { nameOf, parentOf, shortFolder, type FileAct, type Touch } from "../../core/activity";
 import { plural, when } from "../../core/format";
-import { useLoadEarlier, useTurns } from "../../host/activity";
-import type { FoyerThreadRef, FoyerToolCalls, FoyerTurn } from "../../host/types";
+import { useLoadEarlier } from "../../host/activity";
+import type { FoyerThreadRef, FoyerToolCalls } from "../../host/types";
 import { Button, Empty, Icon, IconButton, useNow } from "../../ui/kit";
 import { ActTag, LongList } from "./parts";
 
@@ -165,59 +165,6 @@ export function Git({ acts, onOpen }: { readonly acts: ReadonlyArray<FileAct>; r
         Commands inside loops and conditions are left out, because nobody can say which of them ran.
       </p>
     </>
-  );
-}
-
-const TurnRow = memo(function TurnRow({
-  turn: { number, at, files, total },
-  now,
-  first,
-  onOpen,
-}: {
-  readonly turn: FoyerTurn;
-  readonly now: number;
-  readonly first: boolean;
-  readonly onOpen: OpenFile;
-}) {
-  return (
-    <li>
-      <details open={first}>
-        <summary>
-          <span className="fy-row-text">
-            <strong>Turn {number}</strong>
-            <span>
-              {plural(total, "file")} · {when(at, now)}
-            </span>
-          </span>
-        </summary>
-        <ul>
-          {files.map(({ path, added, removed }) => (
-            <li key={path}>
-              <button type="button" title={path} onClick={() => onOpen(path)}>
-                <span>{path}</span>
-                <small>
-                  +{added.toLocaleString()} −{removed.toLocaleString()}
-                </small>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {total > files.length ? <Empty>T3 lists the first {files.length} files of this turn.</Empty> : null}
-      </details>
-    </li>
-  );
-});
-
-export function Turns({ thread, onOpen }: { readonly thread: FoyerThreadRef; readonly onOpen: OpenFile }) {
-  const turns = useTurns(thread);
-  const now = useNow();
-  if (turns.length === 0) return <Empty>Each finished turn that changed files shows up here.</Empty>;
-  return (
-    <LongList rows={turns}>
-      {(turn) => (
-        <TurnRow key={turn.key} turn={turn} now={now} first={turn.key === turns[0]!.key} onOpen={onOpen} />
-      )}
-    </LongList>
   );
 }
 

@@ -95,7 +95,6 @@ export const CAPABILITIES = [
   { id: "navigation", label: "Navigation and new threads" },
   { id: "files", label: "Files" },
   { id: "schedules", label: "Scheduled tasks" },
-  { id: "providers", label: "Agents" },
   { id: "appearance", label: "Light and dark mode" },
   { id: "themes", label: "Themes" },
   { id: "projectIcon", label: "Project icons" },

@@ -317,18 +317,18 @@ select.fy-modes {
 }
 
 /* Everything that folds has the same arrow, which turns when it opens. */
-:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details) > summary {
+:is(.fy-disclosure, .fy-guides, .fy-dialog details) > summary {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   list-style: none;
 }
 
-:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details) > summary::-webkit-details-marker {
+:is(.fy-disclosure, .fy-guides, .fy-dialog details) > summary::-webkit-details-marker {
   display: none;
 }
 
-:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details) > summary::before {
+:is(.fy-disclosure, .fy-guides, .fy-dialog details) > summary::before {
   content: "";
   flex: none;
   width: 0.8rem;
@@ -340,7 +340,7 @@ select.fy-modes {
   transition: rotate 140ms ease-out;
 }
 
-:is(.fy-disclosure, .fy-guides, .fy-activity details, .fy-dialog details)[open] > summary::before {
+:is(.fy-disclosure, .fy-guides, .fy-dialog details)[open] > summary::before {
   rotate: 0deg;
 }
 
@@ -3248,25 +3248,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
 
 .fy-activity .fy-row-text > span {
   font-size: 0.75rem;
-}
-
-.fy-activity summary {
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.5rem;
-  cursor: pointer;
-}
-
-.fy-activity summary:hover {
-  background: var(--fy-soft);
-}
-
-.fy-activity summary > .fy-row-text {
-  display: inline-grid;
-  vertical-align: top;
-}
-
-.fy-activity details button {
-  font-size: 0.8125rem;
 }
 
 .fy-act-filter {
