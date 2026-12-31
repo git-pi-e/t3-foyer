@@ -2,6 +2,7 @@
 import type * as Activity from "../activity";
 import type * as AddProject from "../addProject";
 import type * as Artifacts from "../artifacts";
+import type * as BrowserProfiles from "../browserProfiles";
 import type * as Changes from "../changes";
 import type * as Decisions from "../decisions";
 import type * as Draft from "../draft";
@@ -31,6 +32,7 @@ import type * as Threads from "../threads";
 import * as activity from "../stubs/activity";
 import * as addProject from "../stubs/addProject";
 import * as artifacts from "../stubs/artifacts";
+import * as browserProfiles from "../stubs/browserProfiles";
 import * as changes from "../stubs/changes";
 import * as decisions from "../stubs/decisions";
 import * as draft from "../stubs/draft";
@@ -61,6 +63,7 @@ export const parity: [
   typeof Activity,
   typeof AddProject,
   typeof Artifacts,
+  typeof BrowserProfiles,
   typeof Changes,
   typeof Decisions,
   typeof Draft,
@@ -90,6 +93,7 @@ export const parity: [
   activity,
   addProject,
   artifacts,
+  browserProfiles,
   changes,
   decisions,
   draft,

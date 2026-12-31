@@ -118,12 +118,13 @@ export function foyerPlugin(options) {
       const [file, slot] = [...slotByFile].find(([, entry]) => entry.id === slotId);
       const original = JSON.stringify(file);
       const kernel = JSON.stringify(Path.join(foyerSrc, "kernel/slot.tsx"));
+      const wrap = slot.isFunction ? "wrapFunction" : "wrapSlot";
       return {
         code: [
           `import { ${slot.export} as Original } from ${original};`,
-          `import { wrapSlot } from ${kernel};`,
+          `import { ${wrap} } from ${kernel};`,
           `export * from ${original};`,
-          `export const ${slot.export} = /* @__PURE__ */ wrapSlot(${JSON.stringify(slotId)}, Original);`,
+          `export const ${slot.export} = /* @__PURE__ */ ${wrap}(${JSON.stringify(slotId)}, Original);`,
         ].join("\n"),
         map: null,
       };

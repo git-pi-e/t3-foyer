@@ -255,6 +255,13 @@ export const FEATURE_GROUPS: ReadonlyArray<{
         slots: ["document"],
         needs: ["edits", "family"],
       },
+      {
+        id: "linkProfiles",
+        label: "Links in a browser profile",
+        detail: "Right-click a link in a chat, then choose the profile of T3’s browser it opens in",
+        slots: ["linkMenu", "openLink"],
+        needs: ["browserProfiles"],
+      },
     ],
   },
   {

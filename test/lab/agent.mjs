@@ -248,6 +248,7 @@ async function prompt({ sessionId, prompt: blocks }) {
     if (half === "second") await sleep(1_500);
     await editFile(sessionId, folder, "programme.md", (old) => `${old}The ${half} half.\n`);
   }
+  if (/\[link\]/.test(text)) say(sessionId, "See [the map](https://gallery.example.com/map) and [the tickets](https://gallery.example.com/tickets).\n\n");
   if (/\[picture\]/.test(text)) {
     FS.writeFileSync(Path.join(folder, "floor.png"), floorPlan());
     say(sessionId, "![Floor plan](floor.png)\n\n");

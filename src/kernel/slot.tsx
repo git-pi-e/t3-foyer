@@ -20,7 +20,9 @@ export type SlotId =
   | "questions"
   | "document"
   | "message"
-  | "selection";
+  | "selection"
+  | "linkMenu"
+  | "openLink";
 
 type Props = Record<string, unknown>;
 
@@ -33,6 +35,8 @@ export interface SlotContribution {
   readonly inside?: ComponentType;
   /** Takes the original's place and may render it. The original returns if this one crashes. */
   readonly replace?: ComponentType<{ slotProps: Props; Original: ComponentType<Props> }>;
+  /** Takes the place of a function's call and may make it. Only for the slots that are functions. */
+  readonly call?: (original: (props: Props) => unknown, props: Props) => unknown;
 }
 
 export interface SlotFault {
@@ -166,6 +170,16 @@ export function wrapSlot<P extends object>(
   }
   FoyerSlot.displayName = `Foyer(${slot})`;
   return memo(FoyerSlot) as unknown as ComponentType<P>;
+}
+
+/** Wraps one upstream function that takes an object. Before Foyer arrives, or if its part fails, the call goes through as it came. */
+export function wrapFunction<Given, Result>(slot: SlotId, upstream: (given: Given) => Result): (given: Given) => Result {
+  const original = upstream as (props: Props) => unknown;
+  return (given) => {
+    const contribution = contributions.get(slot) ?? EMPTY;
+    const props = patched(slot, contribution, given as Props);
+    return (contribution.call ? contribution.call(original, props) : original(props)) as Result;
+  };
 }
 
 /** `?foyer=off` turns Foyer off on this device, and `?foyer=on` turns it back on. */

@@ -3,11 +3,11 @@
 // `foyer check` tests this list against the T3 release being built.
 // A slot or capability that no longer fits is switched off for that build, and the rest still ships.
 
-/** @typedef {{ id: string, module: string, export: string, label: string }} Slot */
+/** @typedef {{ id: string, module: string, export: string, label: string, isFunction?: boolean }} Slot */
 
 /**
- * One upstream component each.
- * The build swaps the module for a thin wrapper that renders the original and lets Foyer add to it.
+ * One upstream component each, or a function that takes one object.
+ * The build swaps the module for a thin wrapper that runs the original and lets Foyer add to it.
  * @type {Slot[]}
  */
 export const SLOTS = [
@@ -77,6 +77,20 @@ export const SLOTS = [
     export: "AssistantSelectionMenu",
     label: "Bar for selected words",
   },
+  {
+    id: "linkMenu",
+    module: "components/chat/externalLinkContextMenu",
+    export: "showExternalLinkContextMenu",
+    label: "Menu of a link",
+    isFunction: true,
+  },
+  {
+    id: "openLink",
+    module: "browser/openFileInPreview",
+    export: "openUrlInPreview",
+    label: "Links in T3’s browser",
+    isFunction: true,
+  },
 ];
 
 /**
@@ -105,6 +119,7 @@ export const CAPABILITIES = [
   { id: "family", label: "Subagents of a thread" },
   { id: "edits", label: "Recorded edits" },
   { id: "draft", label: "Pictures and notes in a message" },
+  { id: "browserProfiles", label: "Browser profiles" },
   { id: "fleet", label: "Fleet canvas" },
   { id: "fleetActions", label: "New sessions in Fleet" },
   { id: "fleetChat", label: "Chats in Fleet" },

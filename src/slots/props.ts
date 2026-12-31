@@ -100,6 +100,24 @@ export interface SelectionProps {
   readonly className?: string | undefined;
 }
 
+export interface LinkMenuItem {
+  readonly id: string;
+  readonly label: string;
+  readonly children?: ReadonlyArray<LinkMenuItem> | undefined;
+}
+
+/** What T3 hands to the function that opens the menu of a link. */
+export interface LinkMenuProps {
+  showContextMenu(items: ReadonlyArray<LinkMenuItem>, position: { readonly x: number; readonly y: number }): Promise<string | null>;
+  readonly openInPreview: (href: string) => Promise<void>;
+}
+
+/** What T3 hands to the function that opens an address in its own browser. */
+export interface OpenLinkProps {
+  readonly url: string;
+  readonly profileId?: string | undefined;
+}
+
 export interface DocumentProps {
   readonly text: string;
   readonly loading?: boolean | undefined;

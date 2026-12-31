@@ -748,6 +748,40 @@ await check("Escape closes Foyer's layers and never stops the agent behind them"
   await stop.waitFor({ state: "detached", timeout: 5_000 });
 });
 
+await check("a link opens in the browser profile that its menu offers, and Incognito leaves no trace", {}, async (page) => {
+  await openThread(page, "Weekend exhibitions");
+  await send(page, "[link] Where is the map?");
+  await page.keyboard.press("Enter");
+  const visited = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open("t3code:browser-history:v1");
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const [store] = request.result.objectStoreNames;
+            const all = request.result.transaction(store).objectStore(store).getAll();
+            all.onsuccess = () => {
+              request.result.close();
+              resolve(JSON.stringify(all.result));
+            };
+          };
+        }),
+    );
+  // Incognito first, so the visit that T3 does record proves that this looks in the right place.
+  for (const [link, profile] of [["the tickets", "Incognito"], ["the map", "Default"]]) {
+    await page.locator("main a", { hasText: link }).last().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in integrated browser" }).hover();
+    await page.getByRole("menuitem", { name: profile, exact: true }).click();
+    // T3 names the profile of a tab beside its address, unless it is the usual one.
+    if (profile === "Incognito") await page.locator('[data-workspace-area="panel"]').getByText(profile, { exact: true }).first().waitFor();
+    await page.waitForTimeout(1_500);
+  }
+  const history = await visited();
+  assert.ok(history.includes("gallery.example.com/map"), "T3 did not record the usual profile's visit");
+  assert.ok(!history.includes("gallery.example.com/tickets"), "The link opened in Incognito is in T3's history");
+});
+
 await check("a scheduled task shows in Loops and can run now", {}, async (page) => {
   await page.goto(new URL("/settings/scheduled-tasks", page.url()).href);
   await page.getByRole("button", { name: "New task" }).first().click();

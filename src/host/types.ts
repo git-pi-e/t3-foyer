@@ -250,6 +250,14 @@ export interface Navigation {
   readonly newThread: (project: FoyerProjectMember, prompt?: string) => Promise<NewThreadResult>;
 }
 
+/** One of the profiles of T3's browser, each with cookies and logins of its own. */
+export interface BrowserProfile {
+  readonly id: string;
+  readonly name: string;
+  /** Incognito, which forgets everything when T3 closes. */
+  readonly isPrivate: boolean;
+}
+
 export interface Themes {
   readonly active: string;
   readonly published: ReadonlyArray<{ readonly id: string; readonly label: string }>;

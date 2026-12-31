@@ -75,7 +75,7 @@ export function install(api: FleetApi): FleetBoard {
   document.body.append(dialog);
 
   const canvas = { api, dialog } as Unfinished;
-  // The speed measurement fills the board through this.
+  // The browser check reads the drawings through this.
   Object.assign(dialog, { canvas });
   const say = (text: string) => canvas.actions.notify(text);
   const slots = createSlots();

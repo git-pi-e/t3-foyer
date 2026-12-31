@@ -52,6 +52,7 @@ The names go when the thread's title needs the room. In a small window Context, 
 | Mark a place | Press ⌘⌥X, drag a box, and say what should change. The cut-out, its position and your note go into the message you are writing. It works on an enlarged picture too |
 | Same file warning | Appears in the header when two agents of the open thread change one file within five minutes, and names both |
 | Keep or undo in documents | Goes through each change agents made to a Markdown file. **Undo** puts back that one change and leaves the rest |
+| Links in a browser profile | Right-click a link in a chat, and **Open in integrated browser** leads to the profiles of T3's browser. The first one is your usual profile. A plain click works as before |
 
 What to know about them:
 
@@ -65,6 +66,7 @@ What to know about them:
 - The same file warning watches the open thread and up to 24 of its subagents. It leaves out changes it can only guess from a shell command.
 - A web page inside T3 keeps its pixels to itself, so a box on one sends its position and your note without a cut-out.
 - Changes in a document show in T3's rendered view, which the eye button opens. They come from the edits T3 has loaded for the thread, so they also work in a folder without Git. An edit made by a shell command is not among them.
+- T3's **Settings → Integrations** holds the browser profiles, and each has cookies and logins of its own. A link opened in Incognito stays out of T3's list of visited pages.
 - A change is only offered while the lines right around it are still as the agent left them, on the line where the recorded edits put it. If something else moved it, there has to be enough text around it that stands nowhere else in the file. Otherwise Undo could hit a place that only looks the same.
 - Undo saves nothing if the file changed in the meantime. It loads the new text instead.
 

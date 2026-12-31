@@ -34,6 +34,7 @@ export type FeatureId =
   | "clashWarnings"
   | "writtenQuestions"
   | "documentChanges"
+  | "linkProfiles"
   | "sidebarNav"
   | "sidebarCategories"
   | "sidebarProjects"
@@ -177,6 +178,7 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "clashWarnings",
   "writtenQuestions",
   "documentChanges",
+  "linkProfiles",
   "sidebarNav",
   "sidebarCategories",
   "sidebarProjects",
