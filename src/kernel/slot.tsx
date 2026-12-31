@@ -12,7 +12,6 @@ import {
 export type SlotId =
   | "layout"
   | "sidebarTop"
-  | "sidebarBottom"
   | "hero"
   | "header"
   | "composerBar"

@@ -84,7 +84,7 @@ test("a release switches off what it changed, and nothing else", () => {
   );
   // One hook is gone, and another gives back less.
   renameEverywhere("useQuietThreadShells", "useCalmThreads");
-  edit("hooks/useTheme.ts", (code) => code.replace("    setAppearanceMode,\n    setFollowSystem,", "    setFollowSystem,"));
+  edit("hooks/useTheme.ts", (code) => code.replace("    setTheme,\n    setAppearanceMode,", "    setAppearanceMode,"));
   // An attribute that only the stylesheet uses is no reason to switch anything off.
   edit("components/ChatView.tsx", (code) => code.replace("            data-chat-header\n", ""));
   // This one still fits on paper, and fails when it is used.
@@ -97,7 +97,7 @@ test("a release switches off what it changed, and nothing else", () => {
   assert.equal(status, 0, out);
   const { offSlots, offCapabilities } = JSON.parse(published());
   assert.deepEqual(offSlots.map(({ id }) => id), ["layout", "hero", "header", "composerBar"]);
-  assert.deepEqual(offCapabilities.map(({ id }) => id), ["threads", "appearance"]);
+  assert.deepEqual(offCapabilities.map(({ id }) => id), ["threads", "themes"]);
 });
 
 test("T3 Code works in that build, and Foyer's settings say what is off and what crashed", async (t) => {
@@ -114,7 +114,7 @@ test("T3 Code works in that build, and Foyer's settings say what is off and what
   await page.getByRole("button", { name: "Customize Foyer" }).last().click();
   await page.getByRole("tab", { name: "Health" }).click();
   const health = await page.getByRole("tabpanel").innerText();
-  for (const text of ["App layout", "New thread headline", "Chat header", "Composer controls", "Threads", "Light and dark mode", "Use useProjectGroups"]) {
+  for (const text of ["App layout", "New thread headline", "Chat header", "Composer controls", "Threads", "Themes", "Use useProjectGroups"]) {
     assert.ok(health.includes(text), `Health does not name ${text}:\n${health}`);
   }
   assert.deepEqual(errors.filter((error) => !error.includes("Use useProjectGroups")), []);
@@ -151,7 +151,7 @@ test("T3 Code and the rest of Foyer work when nothing that Foyer reads is there 
   const { page, context, errors } = await openLab({ config: { features: { cardLoops: true, cardNotes: true } } });
   t.after(() => context.close());
   await sendMessage(page, "Sent with nothing to read");
-  for (const part of [".fy-nav", ".fy-status", ".fy-modes"]) assert.ok(await page.locator(part).first().isVisible(), `${part} went away as well`);
+  for (const part of [".fy-nav", ".fy-modes"]) assert.ok(await page.locator(part).first().isVisible(), `${part} went away as well`);
   await page.getByRole("button", { name: "Customize Foyer" }).last().click();
   await page.getByRole("tab", { name: "Look", exact: true }).click();
   assert.deepEqual(errors, []);

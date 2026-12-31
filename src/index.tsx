@@ -9,7 +9,7 @@ import { patchAnswering, patchQuestions, QuestionNote } from "./features/review/
 import { SaveDecision, SaveSelection } from "./features/review/Save";
 import { HeaderControls } from "./features/header/Header";
 import { Hero } from "./features/home/Hero";
-import { SidebarBottom, SidebarTop } from "./features/sidebar/Sidebar";
+import { SidebarTop } from "./features/sidebar/Sidebar";
 import { contribute } from "./kernel/slot";
 import { hosting, RootHost } from "./Root";
 
@@ -18,7 +18,6 @@ export function start() {
   settleConfig();
   contribute("layout", { inside: () => <RootHost host="layout" /> });
   contribute("sidebarTop", { after: hosting("sidebarTop", SidebarTop) });
-  contribute("sidebarBottom", { before: hosting("sidebarBottom", SidebarBottom) });
   contribute("hero", { replace: Hero });
   contribute("header", { after: hosting("header", HeaderControls) });
   contribute("composerBar", { before: hosting("composerBar", ComposerModes) });

@@ -142,7 +142,7 @@
   box-shadow: inset 0 0 0 2px currentcolor;
 }
 
-:is(.fy-below, .fy-page, .fy-hero, .fy-popover, .fy-activity, .fy-dialog, .fy-sidebar-top, .fy-sidebar-bottom, .fy-header-controls, .fy-segmented)
+:is(.fy-below, .fy-page, .fy-hero, .fy-popover, .fy-activity, .fy-dialog, .fy-sidebar-top, .fy-header-controls, .fy-segmented)
   :is(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--ring, var(--fy-primary));
   outline-offset: 1px;
@@ -1884,8 +1884,7 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
     radial-gradient(140% 30% at 40% 104%, color-mix(in srgb, var(--fy-glow-5) var(--fy-glow), transparent), transparent);
 }
 
-.fy-sidebar-top,
-.fy-sidebar-bottom {
+.fy-sidebar-top {
   --fy-fg: var(--fy-safe-side-fg, var(--sidebar-foreground, #18181b));
   --fy-muted: var(--fy-safe-side-muted, var(--sidebar-muted-foreground, #71717a));
   --fy-base: var(--sidebar, white);
@@ -1907,15 +1906,25 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   display: none;
 }
 
-.fy-sidebar-bottom {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0.35rem var(--sidebar-content-inset, 0.5rem) 0;
-  border-top: 1px solid var(--fy-line);
-}
-
 .fy-nav {
   display: grid;
   gap: 1px;
+}
+
+.fy-nav-row {
+  display: grid;
+  align-items: center;
+}
+
+.fy-nav-row > * {
+  grid-area: 1 / 1;
+}
+
+.fy-nav-row > .fy-button-icon {
+  justify-self: end;
+  width: 1.75rem;
+  min-height: 1.75rem;
+  margin-inline-end: 0.125rem;
 }
 
 .fy-nav-item,
@@ -2443,50 +2452,6 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   display: inline;
   margin-inline-end: 0.4rem;
   vertical-align: -2px;
-}
-
-.fy-status {
-  display: flex;
-  align-items: center;
-  gap: 0.1rem;
-}
-
-/* In a narrow sidebar the second count wraps out of sight, so the buttons beside it always stay in the window. */
-.fy-status > :first-child {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  min-width: 0;
-  height: 1.875rem;
-  padding-inline: 0.55rem 0.3rem;
-  overflow: hidden;
-  line-height: 1.875rem;
-  border-radius: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 560;
-  white-space: nowrap;
-}
-
-.fy-status .fy-button-icon {
-  width: 1.75rem;
-  min-height: 1.75rem;
-}
-
-.fy-status > button:first-child:not(:disabled) {
-  cursor: pointer;
-}
-
-.fy-status > button:first-child:not(:disabled):hover {
-  background: var(--fy-hover);
-}
-
-.fy-status strong {
-  margin-inline-start: auto;
-  padding-inline-start: 0.5rem;
-  white-space: nowrap;
-  color: var(--fy-safe-side-accent, var(--fy-fg));
-  font-weight: 600;
 }
 
 /* Foyer's pages */

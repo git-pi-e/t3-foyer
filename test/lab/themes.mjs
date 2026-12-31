@@ -41,7 +41,6 @@ const TEXT = {
   "mode switch": ".fy-modes button:not(:disabled)",
   navigation: ".fy-nav-item > span",
   category: ".fy-category-title",
-  "status line": ".fy-status > button:first-child",
   "T3's thread list": '[data-slot="sidebar-content"] [data-thread-item]',
   "T3's composer row": "[data-chat-composer-form] button:not(:disabled, .fy-modes *)",
 };

@@ -39,9 +39,7 @@ export type FeatureId =
   | "sidebarProjects"
   | "categorySwipe"
   | "sidebarRouted"
-  | "sidebarStatus"
   | "nextWaiting"
-  | "sidebarAppearance"
   | "sidebarAurora"
   | "projectPage"
   | "openLoopsPage"
@@ -184,9 +182,7 @@ export const FEATURE_IDS: ReadonlyArray<FeatureId> = [
   "sidebarProjects",
   "categorySwipe",
   "sidebarRouted",
-  "sidebarStatus",
   "nextWaiting",
-  "sidebarAppearance",
   "sidebarAurora",
   "projectPage",
   "openLoopsPage",
@@ -230,7 +226,6 @@ export const PRESETS: ReadonlyArray<{
       headerUsage: true,
       writtenQuestions: true,
       sidebarNav: true,
-      sidebarStatus: true,
       nextWaiting: true,
       openLoopsPage: true,
       projectPage: true,

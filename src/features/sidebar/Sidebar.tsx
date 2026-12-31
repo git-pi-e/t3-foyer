@@ -3,9 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useConfig, type NavItem } from "../../core/config";
 import { useWorkspace } from "../../core/data";
 import { age, DAY, plural, webLink } from "../../core/format";
-import { inbox, inCategory, running } from "../../core/model";
+import { inCategory } from "../../core/model";
 import { openSettings, useUi } from "../../core/ui-state";
-import { useAppearance } from "../../host/appearance";
 import { useLocation, useNavigation } from "../../host/navigation";
 import type { FoyerView } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
@@ -13,7 +12,6 @@ import type { SidebarTopProps } from "../../slots/props";
 import { Empty, Icon, IconButton, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
 import { fleetFits, openFleet } from "../fleet/Fleet";
-import { useAsks } from "../review/asks";
 import { useNextWaiting } from "../review/next";
 import { useOnHome } from "../wallpaper/Wallpaper";
 import { useCategory, useCategorySteps, useCategorySync, useStepper } from "./category";
@@ -84,6 +82,22 @@ function NavButton({ item }: { readonly item: NavItem }) {
   );
 }
 
+/** Goes from one waiting thread to the next, so nobody has to look for them. */
+function NextButton() {
+  const next = useNextWaiting();
+  return next.thread ? <IconButton label={`Next waiting thread: ${next.thread.title} (⌘⌥J)`} icon="next" onClick={next.go} /> : null;
+}
+
+/** In the menu, or alone where the menu is off, so the settings stay reachable with every feature off. */
+function CustomizeButton() {
+  return (
+    <button type="button" className="fy-nav-item" onClick={() => openSettings()}>
+      <Icon name="customize" size={16} />
+      <span>Customize Foyer</span>
+    </button>
+  );
+}
+
 function Nav() {
   const { nav, features } = useConfig();
   const [more, setMore] = useState(false);
@@ -99,9 +113,19 @@ function Nav() {
     <nav aria-label="Foyer" className="fy-nav">
       {available
         .filter((item) => !item.more)
-        .map((item) => (
-          <NavButton key={item.id} item={item} />
-        ))}
+        .map((item) =>
+          item.target === "loops" && features.nextWaiting ? (
+            <div key={item.id} className="fy-nav-row">
+              <NavButton item={item} />
+              <Boundary name="next waiting thread">
+                <NextButton />
+              </Boundary>
+            </div>
+          ) : (
+            <NavButton key={item.id} item={item} />
+          ),
+        )}
+      <CustomizeButton />
       {extra.length > 0 ? (
         <button
           type="button"
@@ -266,67 +290,9 @@ export function SidebarTop({ slotProps }: { readonly slotProps: Record<string, u
   if (isSearching) return null;
   return (
     <div className="fy-sidebar-top">
-      <Boundary name="sidebar items">{features.sidebarNav ? <Nav /> : null}</Boundary>
+      <Boundary name="sidebar items">{features.sidebarNav ? <Nav /> : <CustomizeButton />}</Boundary>
       <Boundary name="sidebar categories">{features.sidebarCategories ? <Categories /> : null}</Boundary>
       <Boundary name="sidebar deliveries">{features.sidebarRouted ? <Routed /> : null}</Boundary>
-    </div>
-  );
-}
-
-function AppearanceButton() {
-  const { appearance, setAppearance } = useAppearance();
-  const next = appearance === "dark" ? "light" : "dark";
-  return (
-    <IconButton
-      label={`Switch to ${next} mode`}
-      icon={appearance === "dark" ? "sun" : "moon"}
-      onClick={() => setAppearance(next)}
-    />
-  );
-}
-
-function StatusButton() {
-  const { features, home } = useConfig();
-  const { threads } = useWorkspace();
-  const navigation = useNavigation();
-  const now = useNow();
-  const asks = useAsks(threads);
-  const issues = inbox(threads, home.days, now, asks).length;
-  const working = running(threads).length;
-  return (
-    <button
-      type="button"
-      disabled={!features.openLoopsPage}
-      onClick={() => navigation.openView({ page: "loops" })}
-    >
-      <span className="fy-dot" data-severity={issues > 0 ? "bad" : "good"} />
-      <span>{issues > 0 ? plural(issues, "issue") : "All clear"}</span>
-      {working > 0 ? <strong>{working} running</strong> : null}
-    </button>
-  );
-}
-
-/** Goes from one waiting thread to the next, so nobody has to look for them. */
-function NextButton() {
-  const next = useNextWaiting();
-  return next.thread ? <IconButton label={`Next waiting thread: ${next.thread.title} (⌘⌥J)`} icon="next" onClick={next.go} /> : null;
-}
-
-export function SidebarBottom() {
-  const { features } = useConfig();
-  return (
-    <div className="fy-sidebar-bottom">
-      <div className="fy-status">
-        <Boundary name="sidebar status" fallback={<span />}>
-          {features.sidebarStatus ? <StatusButton /> : <span />}
-        </Boundary>
-        <Boundary name="next waiting thread">{features.nextWaiting ? <NextButton /> : null}</Boundary>
-        <Boundary name="sidebar appearance">
-          {features.sidebarAppearance ? <AppearanceButton /> : null}
-        </Boundary>
-        {/* Always here, so the settings stay reachable with every feature off. */}
-        <IconButton label="Customize Foyer" icon="customize" onClick={() => openSettings()} />
-      </div>
     </div>
   );
 }

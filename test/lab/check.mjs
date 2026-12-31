@@ -91,9 +91,7 @@ const SURFACES = {
   sidebarCategories: ".fy-categories",
   sidebarRouted: ".fy-sidebar-top .fy-disclosure",
   t3Icons: '[data-slot="sidebar-inner"] svg.lucide[viewBox="0 0 256 256"]:not(.fy-icon)',
-  nextWaiting: '.fy-status [aria-label^="Next waiting thread"]',
-  sidebarStatus: ".fy-status > button:first-child:not([aria-label])",
-  sidebarAppearance: '.fy-status [aria-label^="Switch to"]',
+  nextWaiting: '.fy-nav [aria-label^="Next waiting thread"]',
   sidebarAurora: ":root[data-foyer-aurora]",
   fleet: '.fy-nav-item:has-text("Fleet")',
 };
@@ -1202,7 +1200,7 @@ await check("the shortcut and the button go from one waiting thread to the next"
   await page.getByRole("button", { name: /^Hemp/ }).waitFor();
   const title = () => page.locator("[data-chat-header]").innerText();
   const seen = new Set();
-  const button = page.locator('.fy-status [aria-label^="Next waiting thread"]');
+  const button = page.locator('.fy-nav [aria-label^="Next waiting thread"]');
   for (let step = 0; step < 2; step += 1) {
     const before = await title();
     if (step === 0) await page.keyboard.press("ControlOrMeta+Alt+KeyJ");

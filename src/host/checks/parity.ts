@@ -1,7 +1,6 @@
 // Proves that each stub can stand in for its capability.
 import type * as Activity from "../activity";
 import type * as AddProject from "../addProject";
-import type * as Appearance from "../appearance";
 import type * as Artifacts from "../artifacts";
 import type * as Changes from "../changes";
 import type * as Decisions from "../decisions";
@@ -31,7 +30,6 @@ import type * as Threads from "../threads";
 
 import * as activity from "../stubs/activity";
 import * as addProject from "../stubs/addProject";
-import * as appearance from "../stubs/appearance";
 import * as artifacts from "../stubs/artifacts";
 import * as changes from "../stubs/changes";
 import * as decisions from "../stubs/decisions";
@@ -62,7 +60,6 @@ import * as threads from "../stubs/threads";
 export const parity: [
   typeof Activity,
   typeof AddProject,
-  typeof Appearance,
   typeof Artifacts,
   typeof Changes,
   typeof Decisions,
@@ -92,7 +89,6 @@ export const parity: [
 ] = [
   activity,
   addProject,
-  appearance,
   artifacts,
   changes,
   decisions,

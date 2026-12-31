@@ -175,7 +175,7 @@ function FoyerRoot({ inLayout }: { readonly inLayout: boolean }) {
 
 // The layout is the natural home for the root.
 // If a T3 release takes that slot away, the first of the others on screen carries it instead.
-const HOSTS = ["layout", "sidebarBottom", "sidebarTop", "header", "composerBar"] as const;
+const HOSTS = ["layout", "sidebarTop", "header", "composerBar"] as const;
 type Host = (typeof HOSTS)[number];
 
 const present = new Map<Host, number>();

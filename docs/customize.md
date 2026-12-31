@@ -1,6 +1,6 @@
 # Make Foyer yours
 
-Open **Customize Foyer**, the sliders button at the bottom of the sidebar. It stays there even with every feature off.
+Open **Customize Foyer** in the menu at the top of the sidebar. It stays there even with every feature off.
 
 | Tab | What you change there |
 | --- | --- |

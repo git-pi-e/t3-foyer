@@ -24,12 +24,6 @@ export const SLOTS = [
     label: "Sidebar, under search",
   },
   {
-    id: "sidebarBottom",
-    module: "components/sidebar/SidebarChrome",
-    export: "SidebarChromeFooter",
-    label: "Sidebar footer",
-  },
-  {
     id: "hero",
     module: "components/chat/DraftHeroHeadline",
     export: "DraftHeroHeadline",
@@ -95,7 +89,6 @@ export const CAPABILITIES = [
   { id: "navigation", label: "Navigation and new threads" },
   { id: "files", label: "Files" },
   { id: "schedules", label: "Scheduled tasks" },
-  { id: "appearance", label: "Light and dark mode" },
   { id: "themes", label: "Themes" },
   { id: "projectIcon", label: "Project icons" },
   { id: "markdown", label: "Markdown preview" },

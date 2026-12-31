@@ -96,16 +96,14 @@ What to know about it:
 
 | Part | What it does |
 | --- | --- |
-| Navigation | Links to pages, projects, notes folders or web addresses |
+| Navigation | Links to pages, projects, notes folders or web addresses. **Customize Foyer** below them opens the settings, and stays when this is off |
 | More tools | Items marked **In More** under **Customize → Sidebar items**. No switch |
 | Categories | Group your projects, and see the threads of one group at a time. The name of the category is the title of the list. Click it for all names and **New category**, or hold the mouse button, slide to a name and let go. Drag a name to move it, or press ⌥ and an arrow key. Right-click it to rename it, give it an icon or a colour, or remove it |
 | Category dots | One dot for each category in their order, with a ring for All. Point at one to read its name and click to go there. An amber dot has a thread that waits for you. With fewer than three places to go there are no dots. Part of Categories, no switch |
 | Swipe between categories | Two fingers sideways on the sidebar go to the next category, like workspaces in a browser. ⌘⌥[ and ⌘⌥] do the same |
 | Add projects | The plus in a category lists all your projects, to tick in or out. **New project** opens T3's own dialog for a folder, a new folder or a Git address, and the project then joins the category. Part of Categories, no switch |
 | Routed | Threads that an agent or a schedule started |
-| Next waiting thread | The button beside the status line, and ⌘⌥J, go to the next thread that waits for your answer |
-| Status line | Issues and running threads. It opens Open Loops |
-| Light and dark button | Switches T3's appearance |
+| Next waiting thread | The button beside Open Loops, and ⌘⌥J, go to the next thread that waits for your answer |
 | Sidebar tint | Soft colour from the theme |
 
 A category sets T3's own project filter, so the threads are T3's own rows. With one project in the category, a new thread starts there. With more, T3 asks for the project. A thread you open from elsewhere joins the list, and a click on the category takes it out again.
