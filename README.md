@@ -18,12 +18,12 @@ An unofficial [custom frontend](https://github.com/pingdotgg/t3code/blob/main/do
 
 ## Install
 
-You need T3 Code. Foyer is one 85 MB download, so this takes about a minute.
+You need T3 Code. Foyer is one 85 MB download.
 
 <table>
 <tr>
-<th width="50%">You do it</th>
-<th width="50%">Your agent does it</th>
+<th>You do it</th>
+<th>Your agent does it</th>
 </tr>
 <tr>
 <td valign="top">
@@ -33,17 +33,13 @@ You need T3 Code. Foyer is one 85 MB download, so this takes about a minute.
 Mac and Linux:
 
 ```sh
-curl -fsSL \
-  https://github.com/git-pi-e/t3-foyer/raw/main/install.sh \
-  | sh
+curl -fsSL https://github.com/git-pi-e/t3-foyer/raw/main/install.sh | sh
 ```
 
 Windows, in PowerShell:
 
 ```powershell
-irm `
-  https://github.com/git-pi-e/t3-foyer/raw/main/install.ps1 |
-  iex
+irm https://github.com/git-pi-e/t3-foyer/raw/main/install.ps1 | iex
 ```
 
 </td>
@@ -51,11 +47,7 @@ irm `
 
 **1. Paste this into a T3 Code thread**
 
-```text
-Install Foyer for me:
-https://github.com/git-pi-e/t3-foyer
-Follow its AGENTS.md.
-```
+> Install Foyer for me. Follow AGENTS.md in github.com/git-pi-e/t3-foyer
 
 </td>
 </tr>
