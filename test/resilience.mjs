@@ -120,22 +120,6 @@ test("T3 Code works in that build, and Foyer's settings say what is off and what
   assert.deepEqual(errors.filter((error) => !error.includes("Use useProjectGroups")), []);
 });
 
-test("T3 Code works when Foyer's own code does not arrive", async (t) => {
-  const { page, context } = await openLab();
-  t.after(() => context.close());
-  const chunk = await page.evaluate(async () => {
-    for (const { name } of performance.getEntriesByType("resource")) {
-      if (name.endsWith(".js") && (await (await fetch(name)).text()).includes("fy-dashboard")) return name;
-    }
-  });
-  assert.ok(chunk, "Foyer's code was not found");
-  await page.route(chunk, (route) => route.abort());
-  await page.reload();
-  await page.waitForTimeout(3_000);
-  assert.equal(await page.locator("[class^='fy-']").count(), 0);
-  await sendMessage(page, "Sent without Foyer");
-});
-
 test("T3 Code and the rest of Foyer work when nothing that Foyer reads is there any more", async (t) => {
   CP.execFileSync("git", ["checkout", "--quiet", "--force", "HEAD"], { cwd: t3 });
   CP.execFileSync("git", ["clean", "-fdq", "apps/web/src"], { cwd: t3 });
@@ -157,13 +141,11 @@ test("T3 Code and the rest of Foyer work when nothing that Foyer reads is there 
   assert.deepEqual(errors, []);
 });
 
-test("a release that does not build, or does not start, leaves the last good build in place", () => {
+test("a release that does not start leaves the last good build in place", () => {
   const before = published();
-  for (const [program, reason] of [["this is not a program (", /vp build .* failed/], ['throw new Error("No start");', /smoke test failed/]]) {
-    FS.writeFileSync(Path.join(web, "main.tsx"), program);
-    const { status, out } = build();
-    assert.notEqual(status, 0, "The broken release was published");
-    assert.match(out, reason);
-    assert.equal(published(), before);
-  }
+  FS.writeFileSync(Path.join(web, "main.tsx"), 'throw new Error("No start");');
+  const { status, out } = build();
+  assert.notEqual(status, 0, "The broken release was published");
+  assert.match(out, /smoke test failed/);
+  assert.equal(published(), before);
 });

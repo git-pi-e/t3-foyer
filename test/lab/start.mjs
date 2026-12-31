@@ -8,7 +8,7 @@ import * as Path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Zlib from "node:zlib";
 
-import { installThemes, THEMES } from "../../engine/themes.mjs";
+import { installThemes } from "../../engine/themes.mjs";
 import { base, cli, env, lab, startThread, t3 } from "./cli.mjs";
 
 const here = Path.dirname(fileURLToPath(import.meta.url));
@@ -41,28 +41,10 @@ FS.writeFileSync(
   }),
 );
 
-// Copies of the user's own themes, so the theme check covers them too.
+// Copies of the user's own themes, for looking around in the lab.
 const themes = Path.join(OS.homedir(), ".t3/userdata/themes");
 if (FS.existsSync(themes)) FS.cpSync(themes, Path.join(base, "userdata/themes"), { recursive: true });
 installThemes(Path.join(base, "userdata/themes"));
-
-// A theme whose own picture shows through its page colour, in both appearances. Its bands are as uneven as clouds.
-const { colors: day, variants } = THEMES[0].file;
-const seeThrough = (dark) => {
-  const [page, veil] = dark ? ["#000", "#0000008c"] : ["#fff", "#ffffffa6"];
-  return [
-    `:root { --theme-background-image: repeating-linear-gradient(20deg, #5b7f92 0 90px, #e8eef0 90px 200px); }`,
-    `html[data-theme-id] { background: linear-gradient(${veil} 0 0), ${page} var(--theme-background-image) !important; --background: transparent !important; }`,
-    `body, #root, [data-workspace-area="conversation"], [data-chat-header], [data-slot="sidebar-inner"] { background: transparent !important; }`,
-    `[data-slot="sidebar-container"] { background: ${veil} !important; }`,
-  ].join("\n");
-};
-for (const [appearance, colors] of [["light", day], ["dark", variants.dark.colors ?? variants.dark]]) {
-  FS.writeFileSync(
-    Path.join(base, "userdata/themes", `see-through-${appearance}.json`),
-    JSON.stringify({ version: 1, name: `See-through ${appearance}`, appearance, colors, css: seeThrough(appearance === "dark") }),
-  );
-}
 
 /** Three rooms in plain colours, as a PNG file. */
 function floorMap() {
@@ -84,13 +66,8 @@ function floorMap() {
   return Buffer.concat([start, chunk("IHDR", head), chunk("IDAT", Zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-// One guide with everything a README can hold, so the Context panel has more to draw than a heading.
-const VISITING_GUIDE = `---
-title: Visiting guide
-owner: Ada
----
-
-# Visiting guide
+// A guide with two pictures and two kinds of link, and long enough to scroll.
+const VISITING_GUIDE = `# Visiting guide
 
 How the gallery map is put together. Go to [the rooms](#rooms), or read [the project's own page](../README.md).
 
@@ -98,48 +75,9 @@ How the gallery map is put together. Go to [the rooms](#rooms), or read [the pro
 
 ## Rooms
 
-| Room | Opens | Prints |
-| --- | --- | ---: |
-| North hall | 10:00 | 24 |
-| Print room | 11:00 | 12 |
-
-<table>
-<tr>
-<th width="50%">Weekdays</th>
-<th width="50%">Weekends</th>
-</tr>
-<tr>
-<td valign="top">
-
-**Quiet hours** last until noon.
-
-</td>
-<td valign="top">
-
-Open late, with <kbd>guided</kbd> tours.
-
 <img src="images/map.png" width="120" alt="Small map">
 
-</td>
-</tr>
-</table>
-
-## Before the opening
-
-- [x] Hang the prints
-- [ ] Print the map
-
-\`\`\`sh
-npm run map -- --floor ground
-\`\`\`
-
-<details>
-<summary>Why the map is a picture</summary>
-
-It is drawn by hand, and saved as \`docs/images/map.png\`.
-
-</details>
-`;
+${Array.from({ length: 30 }, (_, index) => `Room ${index + 1} opens at ten.\n`).join("\n")}`;
 
 const PROJECTS = {
   "Gallery Guide": "Next: check this weekend’s exhibition dates before updating the map.",
@@ -219,7 +157,7 @@ for (const title of Object.keys(PROJECTS)) {
 cli("project", "add", Path.join(lab, "vault"), "--title", "Vault");
 const THREADS = [
   ["gallery-guide", "Museum map filters", "Add filters to the museum map"],
-  ["gallery-guide", "Write the gallery guide", "[edit] [page] Write the gallery guide"],
+  ["gallery-guide", "Write the gallery guide", "[page] Write the gallery guide"],
   ["gallery-guide", "Weekend exhibitions", "List weekend exhibitions"],
   ["trail-notes", "Packing list", "[tools] [shell] Draft a packing list"],
   ["trail-notes", "Sync the route file", "[fail] Sync the route file"],

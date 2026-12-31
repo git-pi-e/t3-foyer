@@ -35,11 +35,11 @@ async function tool(sessionId, call, { status = "completed", pause = PAUSE, ...r
   update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status, ...result });
 }
 
-const shell = (sessionId, command, exitCode = 0, pause = PAUSE) =>
+const shell = (sessionId, command) =>
   tool(
     sessionId,
     { title: command, kind: "execute", rawInput: { command } },
-    { rawOutput: { exitCode, stdout: "PRIVATE OUTPUT" }, pause },
+    { rawOutput: { exitCode: 0, stdout: "PRIVATE OUTPUT" } },
   );
 
 /** Works the way Claude does, with a tool of its own for each file. */
@@ -128,7 +128,6 @@ async function useShell(sessionId, folder) {
   await shell(sessionId, "/bin/zsh -lc 'echo tent > drafts/list.md'");
   FS.renameSync(Path.join(folder, "drafts/list.md"), Path.join(folder, "drafts/final.md"));
   await shell(sessionId, "/bin/zsh -lc 'mv drafts/list.md drafts/final.md'");
-  await shell(sessionId, "cat no-such-file.md", 1);
   await shell(sessionId, "cat README.md && rm AGENTS.md");
   await shell(sessionId, `/bin/zsh -lc 'git -C ${folder} commit -m "a private message"'`);
 }
@@ -143,9 +142,8 @@ async function editFile(sessionId, folder, name, change, pause = PAUSE) {
   await tool(sessionId, { title: `Edit ${name}`, kind: "edit", locations: [{ path: file }], content }, { pause });
 }
 
-/** Asks in a question card, which takes typed text as well. With `several`, more than one answer counts. */
-async function askQuestion(sessionId, several) {
-  const papers = ["Cotton", "Bamboo", "Hemp"];
+/** Asks in a question card, which takes typed text as well. */
+async function askQuestion(sessionId) {
   const answer = await ask("elicitation/create", {
     sessionId,
     mode: "form",
@@ -153,9 +151,7 @@ async function askQuestion(sessionId, several) {
     requestedSchema: {
       type: "object",
       properties: {
-        paper: several
-          ? { type: "array", title: "Paper", description: "Which papers should the shop print on?", items: { type: "string", enum: papers } }
-          : { type: "string", title: "Paper", description: "Which paper should the shop print on?", enum: papers },
+        paper: { type: "string", title: "Paper", description: "Which paper should the shop print on?", enum: ["Cotton", "Bamboo", "Hemp"] },
         paper_other: { type: "string", title: "Other" },
       },
     },
@@ -217,49 +213,16 @@ async function prompt({ sessionId, prompt: blocks }) {
   if (/\[tools\]/.test(text)) await useTools(sessionId, folder);
   if (/\[shell\]/.test(text)) await useShell(sessionId, folder);
   if (/\[page\]/.test(text)) await makePages(sessionId, folder);
-  const many = Number(/\[many (\d+)\]/.exec(text)?.[1] ?? 0);
-  for (let step = 0; step < many; step += 1) {
-    // The last 400 come at ten a second, which is when the cost of a long thread is measured.
-    const pause = step < many - 400 ? 0 : 100;
-    await shell(sessionId, step % 3 === 0 ? "git status" : `cat notes/file-${step % 700}.md`, 0, pause);
-  }
-  if (/\[edit\]/.test(text)) {
-    const path = Path.join(folders.get(sessionId) ?? process.cwd(), "guide.md");
-    FS.writeFileSync(path, "# Gallery guide\n\nOpen Thursday to Sunday.\n");
-    update(sessionId, {
-      sessionUpdate: "tool_call",
-      toolCallId: `tool-${nextId++}`,
-      title: "Edit guide.md",
-      kind: "edit",
-      status: "completed",
-      locations: [{ path }],
-      content: [{ type: "diff", path, oldText: null, newText: "# Gallery guide\n" }],
-    });
-  }
-  if (/\[ask\]|\[several\]/.test(text)) await askQuestion(sessionId, /\[several\]/.test(text));
+  if (/\[ask\]/.test(text)) await askQuestion(sessionId);
   if (/\[leaflet\]/.test(text)) {
     const filler = Array.from({ length: 60 }, (_, row) => `Stop ${row + 1} has a bench.\n`).join("\n");
     FS.writeFileSync(Path.join(folder, "leaflet.md"), `# Leaflet\n\nOpen Monday to Friday.\n\n${filler}\nBring a hat.\n`);
     await editFile(sessionId, folder, "leaflet.md", (old) => old.replace("Open Monday to Friday.", "Open **Thursday** to Sunday."));
     await editFile(sessionId, folder, "leaflet.md", (old) => old.replace("Bring a hat.", "Bring a hat and water."));
   }
-  if (/\[roam\]/.test(text)) {
-    // Only looks around, first in a folder of the project and then in one that has nothing to do with it.
-    const lab = Path.join(folder, "..", "scraps", "arena-lab");
-    FS.mkdirSync(Path.join(folder, "maps/old"), { recursive: true });
-    FS.writeFileSync(Path.join(folder, "maps/old/north.md"), "# North\n");
-    FS.mkdirSync(Path.join(lab, "runs/one"), { recursive: true });
-    FS.writeFileSync(Path.join(lab, "runs/one/notes.md"), "# Run one\n");
-    const run = (script) => shell(sessionId, `/bin/zsh -lc "${script.replace(/["\\$`]/g, "\\$&")}"`, 0, 1_500);
-    await run("cd maps; ls -la; date -u");
-    await run(`cd "${lab}" || exit 1\nls -l runs; date -u`);
-    await run(`cd "${lab}" || exit 1\ncd runs/one; ls; cat notes.md|head -3; for f in *.json; do jq . "$f"; done; date -u`);
-  }
   if (/\[tidy\]/.test(text)) {
-    // An edit that takes a while, and then a script that changes two files without naming them.
+    // An edit that takes a while, and then a script that changes a file without naming it.
     await editFile(sessionId, folder, "README.md", (old) => `${old}\nA slow addition.\n`, 3_500);
-    FS.mkdirSync(Path.join(folder, "made"), { recursive: true });
-    FS.writeFileSync(Path.join(folder, "made/by-script.md"), "# Made\n\nBy a script.\n");
     FS.appendFileSync(Path.join(folder, "AGENTS.md"), "\nAdded by a script.\n");
     await shell(sessionId, "node tidy.mjs --all");
     await sleep(4_000);

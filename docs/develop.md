@@ -71,22 +71,13 @@ None of these open a window or touch `~/.t3/userdata`.
 
 - `npm test` runs the unit tests.
 - `node test/resilience.mjs` changes a copy of T3's source the way a later release might. It builds Foyer for that copy, and sends a message in the result.
-- `node test/lab/run.mjs <build folder> check themes` starts throwaway T3 servers with demo projects and a scripted agent that uses no real model, and splits the suites over them.
+- `node test/lab/run.mjs <build folder> check` starts throwaway T3 servers with demo projects and a scripted agent that uses no real model, and splits the checks over them.
 
 The suites for `run.mjs`:
 
 - `check` uses every feature in a headless browser. `LAB_ONLY='^a box'` runs only the checks with that in their name.
-- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_ONLY=activity`, `fleet` or `work` measures that part alone.
 - `pictures` takes the screenshots for the documentation.
 
-## Speed
-
-`node test/lab/perf.mjs <build folder> --json run.json` measures Foyer against the same build with Foyer switched off: the start, an idle window, the common actions, memory, and a reply that streams. It takes about four minutes and starts its own lab.
-
-`node test/lab/perf.mjs --compare before.json after.json` lists what changed by more than two runs of one build differ. Measure before a change and after it, and keep the change only if a count fell.
-
-- Counts, such as elements restyled or components drawn, hold to about 1%. Trust these.
-- Times on the main thread move by 10 to 30% with whatever else the computer does. Wall-clock times are only a hint.
-- To find where a count comes from, start a lab with a build made with `FOYER_SOURCEMAP=1`, and record the page in Chrome's Performance panel. It then names the file and line.
-
 `node test/lab/start.mjs <build folder>` keeps one server up, for looking around or running a suite by itself.
+
+To find what makes the page slow, start a lab with a build made with `FOYER_SOURCEMAP=1`, and record the page in Chrome's Performance panel. It then names the file and line.

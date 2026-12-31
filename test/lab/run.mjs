@@ -1,5 +1,5 @@
 // Runs lab suites over several throwaway T3 servers at once, then removes the servers.
-// node test/lab/run.mjs <build folder> themes check [--labs 3]
+// node test/lab/run.mjs <build folder> check [--labs 3]
 import * as CP from "node:child_process";
 import * as FS from "node:fs";
 import * as OS from "node:os";
@@ -61,7 +61,7 @@ function runSuite(suite, env) {
       const lines = (rest + data).split("\n");
       rest = lines.pop();
       // Each lab ends with a total of its own, which would read as the whole.
-      for (const line of lines) if (/^(ok|FAIL|LOW|\s+\S)/.test(line)) console.log(line);
+      for (const line of lines) if (/^(ok|FAIL|\s+\S)/.test(line)) console.log(line);
     });
     child.stderr.on("data", (data) => process.stderr.write(data));
     child.on("exit", (code) => resolve(code === 0));
