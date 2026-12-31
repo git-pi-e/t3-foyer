@@ -31,8 +31,18 @@ function readPath(input: unknown): string | null {
   return typeof path === "string" ? path : null;
 }
 
+/**
+ * Codex starts a shell for each command, and Claude goes on in the last one.
+ * One thread can hold both. Only the item's id says who made it, and an id of another kind leaves it open.
+ */
+function shellOf(id: string): ToolCall["shell"] {
+  const [, agent] = /^turn-item:provider:(codex|claudeAgent):/.exec(id) ?? [];
+  return agent === "codex" ? "fresh" : agent === "claudeAgent" ? "kept" : undefined;
+}
+
+/** A step that ended well, or one that is still at it. */
 function toolCallOf(item: Item): ToolCall | null {
-  if (item.status !== "completed") return null;
+  if (item.status !== "completed" && item.status !== "running") return null;
   const call = {
     id: item.id,
     run: item.runId ?? "",
@@ -43,7 +53,7 @@ function toolCallOf(item: Item): ToolCall | null {
   if (item.type === "command_execution") {
     // Claude only gives a number when a command failed, so no number means it worked.
     // T3 also guesses from words such as "not found" in the output, but a file that was read can hold those.
-    return (item.exitCode ?? 0) === 0 ? { ...call, command: item.input } : null;
+    return (item.exitCode ?? 0) === 0 ? { ...call, command: item.input, shell: shellOf(item.id) } : null;
   }
   if (item.type === "file_change") {
     if (item.changes && item.changes.length > 0) {
@@ -53,7 +63,7 @@ function toolCallOf(item: Item): ToolCall | null {
       };
     }
     // T3 writes one of these in place of a name when the agent gave none.
-    if (/^(\w+ result|file change|generated-image|apply_patch|patch|edit|write|create|delete)$/i.test(item.fileName)) {
+    if (/^(\w+ result|file|file change|generated-image|apply_patch|patch|edit|write|create|delete)$/i.test(item.fileName)) {
       return null;
     }
     return { ...call, files: [{ operation: item.operation ?? "write", path: item.fileName }] };
@@ -80,24 +90,31 @@ function remembered(item: Item): ToolCall | null {
 /** False in the stand-in for this file, so a build without the data shows no empty history. */
 export const knowsActivity = () => true;
 
-/** The finished tool calls in the part of a thread that T3 has loaded, oldest first. */
+const sameCalls = (left: ReadonlyArray<ToolCall>, right: ReadonlyArray<ToolCall>) =>
+  left.length === right.length && left.every((call, index) => call === right[index]);
+
+/** The tool calls in the part of a thread that T3 has loaded, oldest first. */
 export function useToolCalls(thread: FoyerThreadRef): FoyerToolCalls {
   const ref = refOf(thread);
   const rows = useQuietThreadVisibleTurnItems(ref);
   const { hasMoreHistory } = useThreadHistory(ref);
-  const before = useRef<ReadonlyArray<ToolCall>>([]);
+  // A command can outlive its turn, such as a server left running. That is no longer what the agent is on.
+  const working = useThreadOutline(ref)?.projection.runs.find(({ completedAt }) => completedAt === null)?.id ?? null;
+  const before = useRef<Pick<FoyerToolCalls, "calls" | "running">>({ calls: [], running: [] });
   return useMemo(() => {
-    let found: ReadonlyArray<ToolCall> = rows.flatMap(({ item }) => remembered(item) ?? []);
-    // T3 also reports each step as it starts, and nothing here has changed by then.
-    const last = before.current;
-    if (found.length === last.length && found.every((call, index) => call === last[index])) found = last;
-    before.current = found;
+    const ofStatus = (status: Item["status"], run: string | null) =>
+      rows.flatMap(({ item }) => (item.status === status && (run === null || item.runId === run) ? (remembered(item) ?? []) : []));
+    // The same lists as long as nothing in them changed, so the panel only works when there is something new.
+    const keep = (next: ReadonlyArray<ToolCall>, last: ReadonlyArray<ToolCall>) => (sameCalls(next, last) ? last : next);
+    const found = keep(ofStatus("completed", null), before.current.calls);
+    const running = keep(working === null ? [] : ofStatus("running", working), before.current.running);
+    before.current = { calls: found, running };
     // T3 sends a finished turn as its first step and a count of the others.
     const folded = rows.flatMap(({ item, sourceItemId }) =>
       item.deferredWork ? [{ anchor: sourceItemId, steps: item.deferredWork.itemCount }] : [],
     );
-    return { calls: found, folded, more: hasMoreHistory };
-  }, [rows, hasMoreHistory]);
+    return { calls: found, running, folded, more: hasMoreHistory };
+  }, [rows, hasMoreHistory, working]);
 }
 
 /**
@@ -130,6 +147,11 @@ export function useLoadEarlier() {
     });
     return result._tag === "Success" && result.value._tag !== "error";
   };
+}
+
+/** Whether another agent started this thread as its helper. */
+export function useHelper(thread: FoyerThreadRef): boolean {
+  return useQuietThreadShell(refOf(thread))?.lineage.relationshipToParent === "subagent";
 }
 
 /** The thread's own checkout, or null when it works in the project folder. */

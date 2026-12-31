@@ -4,26 +4,34 @@ import { useState } from "react";
 import type { Act, FileAct } from "../../core/activity";
 import { Button } from "../../ui/kit";
 
-const ACTS: Record<Act, { readonly label: string; readonly severity?: string }> = {
-  read: { label: "Read" },
-  edit: { label: "Edit", severity: "warn" },
-  create: { label: "Create", severity: "good" },
-  write: { label: "Write", severity: "good" },
-  delete: { label: "Delete", severity: "bad" },
-  move: { label: "Move", severity: "ask" },
-  git: { label: "Git" },
+const ACTS: Record<Act, { readonly label: string; readonly now: string; readonly severity?: string }> = {
+  read: { label: "Read", now: "Reading" },
+  edit: { label: "Edit", now: "Editing", severity: "warn" },
+  create: { label: "Create", now: "Writing", severity: "good" },
+  write: { label: "Write", now: "Writing", severity: "good" },
+  delete: { label: "Delete", now: "Deleting", severity: "bad" },
+  move: { label: "Move", now: "Moving", severity: "ask" },
+  git: { label: "Git", now: "Git" },
+  visit: { label: "Folder", now: "Running" },
+  changed: { label: "Changed", now: "Changing", severity: "warn" },
 };
 
-/** What happened, with a question mark when it was only read off a shell command. */
-export function ActTag({ act }: { readonly act: FileAct }) {
-  const { label, severity } = ACTS[act.act];
+/** What happened, with a question mark when it was only read off a shell command. `now` is for a step that hasn't ended. */
+export function ActTag({ act, now = false }: { readonly act: FileAct; readonly now?: boolean }) {
+  const { label, now: doing, severity } = ACTS[act.act];
   return (
     <em
       className="fy-tag fy-act"
       data-severity={severity}
-      title={act.guessed ? "Worked out from a shell command, so it may be wrong" : undefined}
+      title={
+        act.act === "changed"
+          ? `Git sees ${act.label} here. No step names this file, so a script changed it, or someone else`
+          : act.guessed
+            ? "Worked out from a shell command, so it may be wrong"
+            : undefined
+      }
     >
-      {label}
+      {now ? doing : label}
       {act.guessed ? "?" : ""}
     </em>
   );

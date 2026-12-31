@@ -103,6 +103,7 @@ export const CAPABILITIES = [
   { id: "artifacts", label: "Thread artifacts" },
   { id: "activity", label: "Live activity" },
   { id: "repository", label: "Git check for Compare" },
+  { id: "changes", label: "Changed files" },
   { id: "usage", label: "Cache and tokens" },
   { id: "replies", label: "Text of the last reply" },
   { id: "decisions", label: "Answers to question cards" },

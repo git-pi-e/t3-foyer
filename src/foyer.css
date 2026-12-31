@@ -3102,6 +3102,11 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   white-space: nowrap;
 }
 
+.fy-act-folder > h3[data-lit] {
+  border-radius: 0.4rem;
+  background: var(--fy-hover);
+}
+
 .fy-act-folder > h3 > span {
   min-width: 0;
   overflow: hidden;
@@ -3144,10 +3149,67 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* Only the colour behind the row comes and goes. The name on it has to stay readable. */
+.fy-activity .fy-tree button {
+  transition: background-color 240ms ease-out;
+}
+
 .fy-tree button[data-lit] {
-  background: var(--fy-hover);
-  box-shadow: inset 2px 0 0 var(--fy-primary);
-  animation: fy-appear 240ms ease-out;
+  background: color-mix(in oklab, var(--fy-hover) 55%, transparent);
+}
+
+/*
+ * What the agent is on right now. Only this moves, and what it just finished stays still.
+ * The light runs along the edge, because behind the name it would make the name hard to read.
+ */
+:is(.fy-tree button, .fy-act-folder > h3)[data-now] {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--fy-primary) 10%, var(--fy-hover));
+  box-shadow: inset 3px 0 0 var(--fy-primary);
+}
+
+:is(.fy-tree button, .fy-act-folder > h3)[data-now]::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--fy-primary) 50%, transparent);
+  content: "";
+  animation: fy-sweep 1.5s ease-in-out infinite;
+}
+
+.fy-tree button[data-now] > svg {
+  animation: fy-breathe 1.5s ease-in-out infinite;
+}
+
+@keyframes fy-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes fy-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.fy-act-others {
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0.5rem 0.2rem;
+  border-top: 1px solid var(--fy-line);
+  font-size: 0.8125rem;
+  font-weight: 620;
+}
+
+.fy-act-others > span {
+  display: block;
+  color: var(--fy-muted);
+  font-size: 0.75rem;
+  font-weight: 450;
 }
 
 /* A tag's text is matched to its tint on the plain panel, so a lit row must not show through it. */
@@ -3536,6 +3598,16 @@ main[data-foyer-wall="home"] [data-slot="composer-context-strip"] {
   .fy-category-dots button::before {
     animation: none !important;
     transition: none !important;
+  }
+
+  /* The bar at the side and the word on the row still say it. */
+  :is(.fy-tree button, .fy-act-folder > h3)[data-now]::before,
+  .fy-tree button[data-now] > svg {
+    animation: none !important;
+  }
+
+  :is(.fy-tree button, .fy-act-folder > h3)[data-now]::before {
+    background: none;
   }
 }
 

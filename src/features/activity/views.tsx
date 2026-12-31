@@ -12,14 +12,16 @@ type OpenFile = (path: string) => void;
 
 function About({ act, now, times = 1 }: { readonly act: FileAct; readonly now: number; readonly times?: number }) {
   const git = act.act === "git";
-  const folder = shortFolder(git ? act.path : parentOf(act.path));
+  // A folder has a slash at the end.
+  const path = act.path.replace(/\/$/, "");
+  const folder = shortFolder(git ? path : parentOf(path));
   return (
     <>
-      <Icon name={git ? "branch" : "file"} size={15} />
+      <Icon name={git ? "branch" : path === act.path ? "file" : "folder"} size={15} />
       <span className="fy-row-text">
-        <strong>{git ? act.label : nameOf(act.path)}</strong>
+        <strong>{git ? act.label : nameOf(path)}</strong>
         <span>
-          {folder || (git && act.guessed ? "Folder not known" : "Project folder")} · {when(act.at, now)}
+          {folder || (git && act.guessed ? "Folder not known" : "Project folder")} · {act.act === "changed" ? act.label : when(act.at, now)}
           {times > 1 ? ` · ${times} times` : ""}
         </span>
       </span>
@@ -58,21 +60,35 @@ const TouchedRow = memo(function TouchedRow({
 
 export function Touched({
   files,
+  changed,
   onHistory,
   onOpen,
 }: {
   readonly files: ReadonlyArray<Touch>;
+  /** Files that Git sees a change in, although no step named them. */
+  readonly changed: ReadonlyArray<FileAct>;
   readonly onHistory: OpenFile;
   readonly onOpen: OpenFile;
 }) {
   const now = useNow();
-  if (files.length === 0) return <Empty>No files yet. They show up here while the agent works.</Empty>;
+  const others = useMemo(() => changed.toSorted((a, b) => b.at - a.at || a.path.localeCompare(b.path)), [changed]);
+  if (files.length === 0 && others.length === 0) return <Empty>No files yet. They show up here while the agent works.</Empty>;
   return (
-    <LongList rows={files}>
-      {({ last, times }) => (
-        <TouchedRow key={last.path} act={last} times={times} now={now} onHistory={onHistory} onOpen={onOpen} />
-      )}
-    </LongList>
+    <>
+      <LongList rows={files}>
+        {({ last, times }) => (
+          <TouchedRow key={last.path} act={last} times={times} now={now} onHistory={onHistory} onOpen={onOpen} />
+        )}
+      </LongList>
+      {others.length > 0 ? (
+        <>
+          <p className="fy-act-others">
+            Changed in Git <span>By a script, or by someone else. No step names them.</span>
+          </p>
+          <LongList rows={others}>{(act) => <LogRow key={act.path} act={act} now={now} onOpen={onOpen} />}</LongList>
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -85,11 +101,12 @@ const LogRow = memo(function LogRow({
   readonly now: number;
   readonly onOpen: OpenFile;
 }) {
-  if (act.act === "git") {
+  if (act.act === "git" || act.path.endsWith("/")) {
     return (
       <li>
         <div>
           <About act={act} now={now} />
+          {act.act === "git" ? null : <ActTag act={act} />}
         </div>
       </li>
     );
@@ -145,8 +162,7 @@ export function Git({ acts, onOpen }: { readonly acts: ReadonlyArray<FileAct>; r
       {rows.length === 0 ? <Empty>No Git commands yet.</Empty> : null}
       <LongList rows={rows}>{(act) => <LogRow key={act.key} act={act} now={now} onOpen={onOpen} />}</LongList>
       <p className="fy-faint">
-        Commands with variables in them, or joined by anything but <code>&amp;&amp;</code>, are left out. What they did can’t be told
-        for certain.
+        Commands inside loops and conditions are left out, because nobody can say which of them ran.
       </p>
     </>
   );

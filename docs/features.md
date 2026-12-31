@@ -74,7 +74,7 @@ A panel beside the chat that follows the open thread. Open it from the header or
 
 | View | What it shows |
 | --- | --- |
-| Files | The project's folders. A file lights up when the agent reads, edits, creates, moves or deletes it. **Follow** opens the folders on the way and closes them ten seconds later. Folders you open stay open |
+| Files | The project's folders. The file the agent is on moves and says what is happening, such as **Editing**. What it just finished stays lit for ten seconds. **Follow** opens the folders the agent goes to with `cd`, and the ones on the way to a file, and closes them ten seconds later. Folders you open stay open |
 | Touched | Every file of the thread, newest first. Click one for its history |
 | Log | Every step with its time. Click one to open the file in T3's panel |
 | Git | The Git commands the agent ran, and in which folder |
@@ -83,8 +83,9 @@ A panel beside the chat that follows the open thread. Open it from the header or
 What to know about it:
 
 - A question mark, as in **Read?**, means it was worked out from a shell command.
-- Work outside the project counts as well. Files shows a section for each repository or folder where the agent changed something, and the other views give the full path. T3 opens those files, but does not edit them.
-- Commands joined with `&&` are read one by one. Failed commands are left out, and so are commands with variables or joined in any other way, because nobody can say for certain what they did.
+- **Changed** means Git sees a change that no step names, as after a script or `git apply`. It can also be your own work or another agent's. The panel looks at the project and at up to six repositories the agent worked in, and the mark goes away once the change is committed.
+- Work outside the project counts as well. Files shows a section for each repository or folder the agent went to or changed something in, and the other views give the full path. T3 opens those files, but does not edit them.
+- Shell commands are read one by one, also when they are joined, piped or spread over several lines. Failed commands are left out, and so is what stands inside loops and conditions or needs a file pattern, because nobody can say for certain what they did.
 - Command output, file contents and Git arguments such as commit messages never show up here.
 - T3 sends only the latest part of a long thread. **Include more** fetches the rest.
 - For a thread in its own worktree, it shows that worktree.

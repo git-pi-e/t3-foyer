@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { allActs, touchedFiles, unnamedCommands } from "../../core/activity";
-import { useOpenFile, useToolCalls, useWorktree } from "../../host/activity";
+import { allSteps, currentActs, touchedFiles, unexplained, unnamedCommands } from "../../core/activity";
+import { useHelper, useOpenFile, useToolCalls, useWorktree } from "../../host/activity";
+import { useFolder } from "../../host/files";
 import type { FoyerThreadRef } from "../../host/types";
 import { Boundary } from "../../kernel/slot";
 import { Empty, Icon, IconButton, Segmented, Switch } from "../../ui/kit";
 import { useLive } from "./live";
 import { answerShortcut, setPanel, usePanel, type ActivityTab } from "./store";
 import { Folders } from "./Folders";
+import { useWorkplaces } from "./places";
 import { Earlier, Git, Log, Touched, Turns } from "./views";
 
 const TABS: ReadonlyArray<{ readonly value: ActivityTab; readonly label: string }> = [
@@ -35,10 +37,22 @@ function Panel({
 }) {
   const { tab, follow } = usePanel();
   const root = useWorktree(thread) ?? projectRoot;
-  const { calls, folded, more } = useToolCalls(thread);
-  const acts = useMemo(() => allActs(calls, root), [calls, root]);
+  const { calls, running, folded, more } = useToolCalls(thread);
+  const helper = useHelper(thread);
+  const names = useFolder(thread.environmentId, root, "").data?.map(({ name }) => name).join("\n");
+  const reading = useMemo(() => ({ helper, top: names === undefined ? null : new Set(names.split("\n")) }), [helper, names]);
+  const steps = useMemo(() => allSteps(calls, root, reading), [calls, root, reading]);
+  const current = useMemo(() => currentActs(calls, running, root, reading), [calls, running, root, reading]);
+  const acts = useMemo(() => steps.filter(({ act }) => act !== "visit"), [steps]);
+  const { outside, placeOf, changed: seen, watchers } = useWorkplaces(thread.environmentId, root, steps, calls.length);
+  const changed = useMemo(() => unexplained(acts, seen), [acts, seen]);
   const touched = useMemo(() => touchedFiles(acts), [acts]);
-  const live = useLive(acts);
+  // In the tree a change counts for more than a read of the same file.
+  const marked = useMemo(() => touchedFiles([...acts, ...changed]), [acts, changed]);
+  const live = useLive(
+    useMemo(() => [...changed, ...steps], [changed, steps]),
+    current,
+  );
   const unread = useMemo(() => unnamedCommands(calls, acts), [calls, acts]);
   const openFile = useOpenFile();
   const [file, setFile] = useState<string | null>(null);
@@ -76,6 +90,7 @@ function Panel({
           setPanel({ tab: next });
         }}
       />
+      {watchers}
       <div className="fy-activity-body">
         <Boundary
           key={tab}
@@ -89,15 +104,18 @@ function Panel({
             thread={`${thread.environmentId}:${thread.id}`}
             environmentId={thread.environmentId}
             root={root}
+            steps={steps}
+            outside={outside}
+            placeOf={placeOf}
             acts={acts}
             unread={unread}
-            touched={touched}
+            touched={marked}
             live={live}
             follow={follow}
             onFile={onOpen}
           />
         ) : tab === "touched" ? (
-          <Touched files={touched} onOpen={onOpen} onHistory={onHistory} />
+          <Touched files={touched} changed={changed} onOpen={onOpen} onHistory={onHistory} />
         ) : tab === "log" ? (
           <Log acts={acts} file={file} onClear={() => setFile(null)} onOpen={onOpen} />
         ) : tab === "git" ? (

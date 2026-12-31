@@ -243,6 +243,27 @@ async function prompt({ sessionId, prompt: blocks }) {
     await editFile(sessionId, folder, "leaflet.md", (old) => old.replace("Open Monday to Friday.", "Open **Thursday** to Sunday."));
     await editFile(sessionId, folder, "leaflet.md", (old) => old.replace("Bring a hat.", "Bring a hat and water."));
   }
+  if (/\[roam\]/.test(text)) {
+    // Only looks around, first in a folder of the project and then in one that has nothing to do with it.
+    const lab = Path.join(folder, "..", "scraps", "arena-lab");
+    FS.mkdirSync(Path.join(folder, "maps/old"), { recursive: true });
+    FS.writeFileSync(Path.join(folder, "maps/old/north.md"), "# North\n");
+    FS.mkdirSync(Path.join(lab, "runs/one"), { recursive: true });
+    FS.writeFileSync(Path.join(lab, "runs/one/notes.md"), "# Run one\n");
+    const run = (script) => shell(sessionId, `/bin/zsh -lc "${script.replace(/["\\$`]/g, "\\$&")}"`, 0, 1_500);
+    await run("cd maps; ls -la; date -u");
+    await run(`cd "${lab}" || exit 1\nls -l runs; date -u`);
+    await run(`cd "${lab}" || exit 1\ncd runs/one; ls; cat notes.md|head -3; for f in *.json; do jq . "$f"; done; date -u`);
+  }
+  if (/\[tidy\]/.test(text)) {
+    // An edit that takes a while, and then a script that changes two files without naming them.
+    await editFile(sessionId, folder, "README.md", (old) => `${old}\nA slow addition.\n`, 3_500);
+    FS.mkdirSync(Path.join(folder, "made"), { recursive: true });
+    FS.writeFileSync(Path.join(folder, "made/by-script.md"), "# Made\n\nBy a script.\n");
+    FS.appendFileSync(Path.join(folder, "AGENTS.md"), "\nAdded by a script.\n");
+    await shell(sessionId, "node tidy.mjs --all");
+    await sleep(4_000);
+  }
   if (/\[elsewhere\]/.test(text)) {
     // A repository beside the project, and a plain folder.
     const other = Path.join(folder, "..", "poster-shop");

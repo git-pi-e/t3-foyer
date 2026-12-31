@@ -88,7 +88,8 @@ const ACTIVITY = {
 };
 const TREE = {
   follow: ".fy-act-follow",
-  "file name": ".fy-activity [data-path]:not([data-lit]) > span",
+  "file name": ".fy-activity [data-path]:not([data-lit], [data-now]) > span",
+  "current file name": ".fy-activity [data-path][data-now] > span:not(.fy-tree-arrow)",
   "lit file name": ".fy-activity [data-path][data-lit] > span",
   "lit tag": ".fy-activity [data-lit] .fy-act",
 };
@@ -273,6 +274,9 @@ const openActivity = (tab) => async (page) => {
   await page.evaluate(() => {
     const row = document.querySelector(".fy-activity [data-path='README.md']");
     if (row) row.dataset.lit = "";
+    // Another one is the file at work.
+    const now = document.querySelector(".fy-activity [data-path='AGENTS.md'], .fy-activity [data-path='drafts']");
+    if (now) now.dataset.now = "";
   });
 };
 

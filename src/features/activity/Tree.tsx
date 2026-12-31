@@ -39,6 +39,7 @@ const Row = memo(function Row({
   folder,
   open,
   lit,
+  now,
   reveal,
   last,
   count,
@@ -49,6 +50,8 @@ const Row = memo(function Row({
   readonly folder: boolean;
   readonly open: boolean;
   readonly lit: boolean;
+  /** What the agent is doing to it right now. */
+  readonly now: FileAct | undefined;
   /** Goes up when this row should scroll into view. */
   readonly reveal: number;
   readonly last: FileAct | undefined;
@@ -67,6 +70,7 @@ const Row = memo(function Row({
       type="button"
       data-path={path}
       data-lit={lit ? "" : undefined}
+      data-now={now ? "" : undefined}
       data-gone={gone ? "" : undefined}
       aria-expanded={folder ? open : undefined}
       disabled={gone}
@@ -76,8 +80,8 @@ const Row = memo(function Row({
       <span className="fy-tree-arrow">{folder ? <Icon name={open ? "down" : "right"} size={13} /> : null}</span>
       <Icon name={folder ? "folder" : "file"} size={15} />
       <span>{nameOf(path)}</span>
-      {last ? <ActTag act={last} /> : null}
-      {count ? <small title="Files this thread touched in here">{count}</small> : null}
+      {now ? <ActTag act={now} now /> : last ? <ActTag act={last} /> : null}
+      {count ? <small title="Files touched or changed in here">{count}</small> : null}
     </button>
   );
 });
@@ -107,12 +111,14 @@ function Level({ tree, folder }: { readonly tree: Tree; readonly folder: string 
   const names = new Set(entries.map(({ path }) => path));
   // A file or folder on the way to a lit file that this listing has never heard of.
   const missing = [...tree.live.lit.keys()]
-    .filter((path) => folder === "" || path.startsWith(`${folder}/`))
+    .filter((path) => folder === "" || (path.startsWith(`${folder}/`) && path.length > folder.length + 1))
     .map((path) => {
       const next = path.indexOf("/", folder === "" ? 0 : folder.length + 1);
       return next < 0 ? path : path.slice(0, next);
     })
     .filter((path) => !names.has(path));
+  // One that is being written right now shows before it is there.
+  const coming = [...new Set(missing.filter((path) => [...tree.live.current.values()].some((act) => `${act.path}/`.startsWith(`${path}/`) && act.act !== "delete")))];
   const asked = missing.filter((path) => tree.last.get(path)?.act !== "delete").join("\n");
   useEffect(() => {
     if (asked !== "") refresh();
@@ -125,6 +131,7 @@ function Level({ tree, folder }: { readonly tree: Tree; readonly folder: string 
   const rows = [
     ...entries.filter(({ name }) => name !== ".git"),
     ...deleted.map((path) => ({ path, name: nameOf(path), folder: false })),
+    ...coming.map((path) => ({ path, name: nameOf(path), folder: !tree.live.current.has(path) })),
   ].sort(foldersFirst);
   if (rows.length === 0) return <Empty>This folder is empty.</Empty>;
   // In a huge folder, the files this thread touched are never the ones left out.
@@ -135,16 +142,19 @@ function Level({ tree, folder }: { readonly tree: Tree; readonly folder: string 
   return (
     <ul className="fy-tree">
       {shown.map(({ path, folder: isFolder }) => {
-        const open = isFolder && tree.isOpen(path);
+        const open = isFolder && names.has(path) && tree.isOpen(path);
+        // A folder the agent went to is noted with a slash at the end.
+        const noted = isFolder ? `${path}/` : path;
         return (
           <li key={path}>
             <Row
               path={path}
               folder={isFolder}
               open={open}
-              lit={tree.live.lit.has(path)}
-              reveal={tree.follow && tree.live.latest === path ? tree.live.pulse : 0}
-              last={isFolder ? undefined : tree.last.get(path)}
+              lit={tree.live.lit.has(noted)}
+              now={tree.live.current.get(noted)}
+              reveal={tree.follow && tree.live.latest === noted ? tree.live.pulse : 0}
+              last={tree.last.get(noted)}
               count={isFolder && !open ? tree.inside.get(path) : undefined}
               onToggle={tree.toggle}
               onFile={tree.onFile}

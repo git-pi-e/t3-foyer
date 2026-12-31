@@ -1084,6 +1084,68 @@ await check("activity shows work in other folders, under the repository it belon
   await page.locator("[data-workspace-area='panel']", { hasText: "Spring poster" }).waitFor();
 });
 
+await check("activity follows an agent that only looks around, into any folder", opened("tree"), async (page) => {
+  startThread("trail-notes", "Look at the runs", "Look around");
+  await openThread(page, "Look at the runs");
+  await activity(page).locator('button[data-path="README.md"]').first().waitFor();
+  await send(page, "[roam] Compare the runs");
+  await page.keyboard.press("Enter");
+  // A cd inside the project opens that folder.
+  await activity(page).locator('button[data-path="maps/old"]').waitFor({ timeout: 20_000 });
+  assert.equal(await activity(page).locator('button[data-path="maps"]').getAttribute("data-lit"), "");
+  // One that leaves it brings the other folder in, before any file there was named.
+  const lab = activity(page).locator(".fy-act-folder", { has: page.locator("h3", { hasText: "arena-lab" }) });
+  await lab.locator('button[data-path="runs"]').waitFor({ timeout: 20_000 });
+  const file = lab.locator('button[data-path="runs/one/notes.md"]');
+  await file.locator(".fy-act", { hasText: "Read?" }).waitFor({ timeout: 20_000 });
+  assert.equal(await file.getAttribute("data-lit"), "");
+  assert.ok(
+    await file.evaluate((row) => {
+      const place = row.getBoundingClientRect();
+      const view = row.closest(".fy-activity-body").getBoundingClientRect();
+      return place.top >= view.top - 1 && place.bottom <= view.bottom + 1;
+    }),
+    "The file the agent is on is out of sight",
+  );
+  assert.equal(await activity(page).locator(".fy-act-folder h3", { hasText: "one" }).count(), 0, "A folder inside another got a section");
+  await shoot(page, "activity-roam");
+  await activityTab(page, "Log");
+  assert.deepEqual(await logRows(page), ["notes.md Read?"]);
+});
+
+await check("activity marks the file at work, and finds what a script changed", opened("tree"), async (page) => {
+  startThread("paper-shop", "Tidy the shop", "Look around");
+  await openThread(page, "Tidy the shop");
+  const row = (path) => activity(page).locator(`button[data-path="${path}"]`).first();
+  await row("README.md").waitFor();
+  await send(page, "[tidy] Tidy up");
+  await page.keyboard.press("Enter");
+  // While the edit runs, its file moves and says so.
+  await activity(page).locator('button[data-path="README.md"][data-now]').waitFor({ timeout: 20_000 });
+  assert.match(await row("README.md").innerText(), /Editing|Writing/);
+  assert.equal(await row("README.md").evaluate((button) => getComputedStyle(button, "::before").animationName), "fy-sweep");
+  assert.equal(await activity(page).locator("[data-now]").count(), 1, "More than one file is marked as current");
+  await shoot(page, "activity-now");
+  // Afterwards it is only lit.
+  await row("README.md").locator(".fy-act", { hasText: /^(Edit|Write)$/ }).waitFor({ timeout: 20_000 });
+  assert.equal(await row("README.md").getAttribute("data-now"), null);
+  assert.equal(await row("README.md").getAttribute("data-lit"), "");
+  // Nothing named these two, so Git has to tell.
+  await row("AGENTS.md").locator(".fy-act", { hasText: "Changed" }).waitFor({ timeout: 20_000 });
+  assert.equal(await row("AGENTS.md").getAttribute("data-lit"), "");
+  // Git names a folder of new files as a whole, and it opens to show them.
+  await row("made").locator(".fy-act", { hasText: "Changed" }).waitFor();
+  await row("made/by-script.md").waitFor();
+  await shoot(page, "activity-changed");
+  await activityTab(page, "Touched");
+  const others = activity(page).locator(".fy-act-others ~ ul li");
+  assert.deepEqual((await others.locator("strong").allInnerTexts()).toSorted(), ["AGENTS.md", "made"]);
+  assert.match(await others.filter({ hasText: "AGENTS.md" }).innerText(), /Project folder · \+2 −0/);
+  await shoot(page, "activity-touched-changed");
+  await activityTab(page, "Log");
+  assert.ok(!(await logRows(page)).some((line) => /made|AGENTS/.test(line)), "The log names a step that never was");
+});
+
 await check("activity reads shell commands, and leaves out what it cannot be sure of", opened("log"), async (page) => {
   await openThread(page, "Museum map filters");
   await send(page, "[shell] Work on the drafts");

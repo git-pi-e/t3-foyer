@@ -165,10 +165,20 @@ export interface FoyerThreadPlace {
 
 export interface FoyerToolCalls {
   readonly calls: ReadonlyArray<ToolCall>;
+  /** Steps of the turn at work that have started and not ended. */
+  readonly running: ReadonlyArray<ToolCall>;
   /** Finished turns whose steps T3 has not sent yet, oldest first. */
   readonly folded: ReadonlyArray<{ readonly anchor: string; readonly steps: number }>;
   /** Older turns exist that the chat has not loaded at all. */
   readonly more: boolean;
+}
+
+export interface FoyerChanges {
+  /** False for a folder that is under no repository. */
+  readonly repository: boolean;
+  /** The top of the checkout, which every path starts from. */
+  readonly folder: string;
+  readonly files: ReadonlyArray<{ readonly path: string; readonly added: number; readonly removed: number }>;
 }
 
 export interface FoyerTurn {

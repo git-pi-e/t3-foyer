@@ -3,6 +3,7 @@ import type * as Activity from "../activity";
 import type * as AddProject from "../addProject";
 import type * as Appearance from "../appearance";
 import type * as Artifacts from "../artifacts";
+import type * as Changes from "../changes";
 import type * as Decisions from "../decisions";
 import type * as Draft from "../draft";
 import type * as Edits from "../edits";
@@ -33,6 +34,7 @@ import * as activity from "../stubs/activity";
 import * as addProject from "../stubs/addProject";
 import * as appearance from "../stubs/appearance";
 import * as artifacts from "../stubs/artifacts";
+import * as changes from "../stubs/changes";
 import * as decisions from "../stubs/decisions";
 import * as draft from "../stubs/draft";
 import * as edits from "../stubs/edits";
@@ -64,6 +66,7 @@ export const parity: [
   typeof AddProject,
   typeof Appearance,
   typeof Artifacts,
+  typeof Changes,
   typeof Decisions,
   typeof Draft,
   typeof Edits,
@@ -94,6 +97,7 @@ export const parity: [
   addProject,
   appearance,
   artifacts,
+  changes,
   decisions,
   draft,
   edits,

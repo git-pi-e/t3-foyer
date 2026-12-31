@@ -1,8 +1,14 @@
 // Which files an agent read or changed, and which Git commands it ran, worked out from its tool calls.
-// Shell commands are read by a short list of rules.
+// Shell commands are read by a short list of rules, and shell.ts takes them apart first.
 // A command that could mean two things gives nothing, because a wrong file is worse than a missing one.
 
-export type Act = "read" | "edit" | "create" | "write" | "delete" | "move" | "git";
+import { readScript, type Chain, type Node, type Word } from "./shell.ts";
+
+/**
+ * `visit` is a folder the agent went to. Only the Files view shows it.
+ * `changed` is a file that Git sees a change in, although no step named it.
+ */
+export type Act = "read" | "edit" | "create" | "write" | "delete" | "move" | "git" | "visit" | "changed";
 
 /** A tool call that finished without an error. The host layer makes these from T3's own items. */
 export interface ToolCall {
@@ -11,6 +17,8 @@ export interface ToolCall {
   readonly run: string;
   readonly at: number;
   readonly command: string | null;
+  /** Whether each command gets a shell of its own, or finds the one the last command left. Missing when that is not known. */
+  readonly shell?: "fresh" | "kept" | undefined;
   readonly files: ReadonlyArray<{
     readonly operation: string;
     readonly path: string;
@@ -26,9 +34,10 @@ export interface FileAct {
   /**
    * Relative to the project, or a full path when it lies outside.
    * For Git it is the folder the command ran in, and empty means the project.
+   * For a visit it is the folder with a slash at the end.
    */
   readonly path: string;
-  /** The Git command without its arguments, because those can hold private text. */
+  /** The Git command without its arguments, because those can hold private text. For a changed file, its lines. */
   readonly label: string;
   /** Read from a shell command, so the agent never said it in as many words. */
   readonly guessed: boolean;
@@ -98,110 +107,8 @@ export function placeIn(root: string, path: string, folder = ""): string | null 
   return parts.length > (drive ? 1 : 0) ? `${drive ? "" : "/"}${parts.join("/")}` : null;
 }
 
-interface Words {
-  readonly words: ReadonlyArray<string>;
-  /** An unquoted `*`, `?` or bracket, which the shell would have replaced. */
-  readonly pattern: boolean;
-  /** Where the one `>` or `>>` stands, or -1. */
-  readonly redirect: number;
-}
-
 export const isAbsolute = (path: string) => /^(?:\/|[A-Za-z]:[\\/])/.test(path);
 const isWindows = (root: string) => /^[A-Za-z]:[\\/]/.test(root);
-
-/** Splits one simple command. Anything with a second command or a variable in it gives null. */
-function split(line: string, windows: boolean): Words | null {
-  const words: string[] = [];
-  let word = "";
-  let started = false;
-  let quote = "";
-  let pattern = false;
-  let redirect = -1;
-  const finish = () => {
-    if (started) words.push(word);
-    word = "";
-    started = false;
-  };
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index]!;
-    if (quote === "'") {
-      if (char === "'") quote = "";
-      else word += char;
-      continue;
-    }
-    if (char === "$" || char === "`" || char === "\0") return null;
-    if (quote === '"') {
-      if (char === '"') quote = "";
-      else if (!windows && char === "\\" && /["\\$`]/.test(line[index + 1] ?? "")) word += line[(index += 1)];
-      else word += char;
-      continue;
-    }
-    if (/[;|&<\n\r]/.test(char)) return null;
-    // The rest of the line is a comment, and its words are no files.
-    if (char === "#" && !started) break;
-    if (char === "'" || char === '"') {
-      quote = char;
-      started = true;
-    } else if (char === "\\" && !windows) {
-      if (index + 1 >= line.length) return null;
-      word += line[(index += 1)];
-      started = true;
-    } else if (/\s/.test(char)) {
-      finish();
-    } else if (char === ">") {
-      // `2>` belongs to a stream and not to a file the command was meant to write.
-      if (redirect >= 0 || (started && /^\d+$/.test(word))) return null;
-      finish();
-      if (line[index + 1] === ">") index += 1;
-      redirect = words.length;
-    } else {
-      if (/[*?()[\]{}]/.test(char)) pattern = true;
-      word += char;
-      started = true;
-    }
-  }
-  if (quote !== "") return null;
-  finish();
-  return { words, pattern, redirect };
-}
-
-/**
- * The commands of a line that are joined with nothing but `&&`, or null for any other kind of line.
- * Only a line that succeeded gets here, and then each of them ran and worked.
- */
-function chained(line: string, windows: boolean): ReadonlyArray<string> | null {
-  const parts: string[] = [];
-  let from = 0;
-  let quote = "";
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index]!;
-    if (quote === "'") {
-      if (char === "'") quote = "";
-      continue;
-    }
-    if (char === "`" || (char === "$" && line[index + 1] === "(")) return null;
-    if (char === "\\" && !windows) {
-      index += 1;
-    } else if (quote === '"') {
-      if (char === '"') quote = "";
-    } else if (char === "'" || char === '"') {
-      quote = char;
-    } else if (char === "#" && (index === 0 || /\s/.test(line[index - 1]!))) {
-      break;
-    } else if (char === "&" && line[index + 1] === "&") {
-      parts.push(line.slice(from, index));
-      index += 1;
-      from = index + 1;
-    } else if (char === ">" && line[index + 1] === "&") {
-      // As in `2>&1`, which joins two outputs and no commands.
-      index += 1;
-    } else if (/[;|&<\n\r()]/.test(char) || (/[{}]/.test(char) && /^\s?[{}]\s?$/.test(line.slice(Math.max(0, index - 1), index + 2)))) {
-      // Braces that stand alone hold a group of commands. Within a word they are part of it, as in stash@{0}.
-      return null;
-    }
-  }
-  return quote === "" ? [...parts, line.slice(from)] : null;
-}
 
 const GIT_WITH_VALUE = new Set(["-c", "--config-env", "--namespace", "--exec-path"]);
 const GIT_FLAGS = new Set(
@@ -261,9 +168,44 @@ function targetOf(from: string, to: string): string | null {
   return /[^.]\.\w+$/.test(last) || !name.includes(".") ? to : null;
 }
 
-function shellSteps({ words, redirect }: Words, windows: boolean): ReadonlyArray<Step> {
-  const [program = "", ...args] = words;
-  const read = () => each("read", filesAfter(args, "-- -n -l -w -c -Path -LiteralPath"));
+/** The files a search looks in. Folders and patterns are left out, so only names with an ending count. */
+function searchedFiles(args: ReadonlyArray<string>): ReadonlyArray<string> {
+  const rest: string[] = [];
+  let given = false;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]!;
+    if (arg === "--") {
+      rest.push(...args.slice(index + 1));
+      break;
+    }
+    if (!arg.startsWith("-") || arg === "-") {
+      rest.push(arg);
+    } else if (/^-\w*[ef]$/.test(arg) || arg === "--regexp" || arg === "--file") {
+      given = true;
+      index += 1;
+    } else if (/^-\w*[ABCmgtTdjM]$/.test(arg) || /^--(?:i?glob|type|type-not|max-count|context|after-context|before-context|max-depth|sort)$/.test(arg)) {
+      index += 1;
+    }
+  }
+  return (given ? rest : rest.slice(1)).filter((file) => /[^./]\.[\w-]+$/.test(file));
+}
+
+/** The files `jq` reads, or null when a flag could change their meaning. */
+function queriedFiles(args: ReadonlyArray<string>): ReadonlyArray<string> | null {
+  const rest: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]!;
+    if (arg === "--arg" || arg === "--argjson") index += 2;
+    else if (arg === "--indent") index += 1;
+    else if (/^-[rcsenSMCja]+$/.test(arg) || /^--(?:raw-output|compact-output|slurp|exit-status|sort-keys|tab)$/.test(arg)) continue;
+    else if (arg.startsWith("-")) return null;
+    else rest.push(arg);
+  }
+  return rest.slice(1);
+}
+
+function shellSteps(program: string, args: ReadonlyArray<string>, windows: boolean): ReadonlyArray<Step> {
+  const read = () => each("read", filesAfter(args, "-- -n -l -w -c -b -A -e -ba -N -R -Path -LiteralPath"));
   switch (program) {
     case "cat":
     case "bat":
@@ -278,17 +220,31 @@ function shellSteps({ words, redirect }: Words, windows: boolean): ReadonlyArray
       return windows ? read() : [];
     case "head":
     case "tail": {
-      const rest = args.join(" ").replace(/^-(?:[nc] ?)?[+-]?\d+ /, "");
-      const counted = rest === args.join(" ") ? 0 : /^-[nc]$/.test(args[0]!) ? 2 : 1;
-      const file = args.length === counted + 1 ? args[counted]! : "-";
-      return file.startsWith("-") ? [] : [["read", file]];
+      const counted = /^-[nc]$/.test(args[0] ?? "") ? 2 : /^(?:-(?:[nc])?[+-]?|\+)\d+$/.test(args[0] ?? "") ? 1 : 0;
+      if (counted === 2 && !/^[+-]?\d+$/.test(args[1] ?? "")) return [];
+      return each("read", filesAfter(args.slice(counted), "-- -q -v"));
     }
     case "sed": {
-      const [flag, script = "", file = "-"] = args;
-      if (args.length !== 3 || file.startsWith("-")) return [];
-      if (flag === "-n") return script.endsWith("p") ? [["read", file]] : [];
-      return flag === "-i" ? [["edit", file]] : [];
+      if (args[0] === "-n") return /p\}?$/.test(args[1] ?? "") && !/w\s*\S+/.test(args[1]!) ? each("read", filesAfter(args.slice(2), "--")) : [];
+      // The sed of macOS takes an ending for the backup, which is empty when none is wanted.
+      const from = args[0] !== "-i" ? 0 : args[1] === "" ? 2 : 1;
+      return from > 0 && !args[from]?.startsWith("-") ? each("edit", filesAfter(args.slice(from + 1), "--")) : [];
     }
+    case "perl":
+      return /^-\w*i$/.test(args[0] ?? "") && args[1] === "-e"
+        ? each("edit", filesAfter(args.slice(3), "--"))
+        : /^-\w*pi\w*e$|^-\w*i\w*pe$/.test(args[0] ?? "")
+          ? each("edit", filesAfter(args.slice(2), "--"))
+          : [];
+    case "grep":
+    case "egrep":
+    case "fgrep":
+    case "rg":
+      return each("read", searchedFiles(args));
+    case "jq":
+      return each("read", queriedFiles(args));
+    case "tee":
+      return each("write", filesAfter(args, "-- -a"));
     case "touch":
       return each("write", filesAfter(args, "--"));
     case "mkdir":
@@ -301,7 +257,7 @@ function shellSteps({ words, redirect }: Words, windows: boolean): ReadonlyArray
     case "Move-Item":
     case "cp":
     case "Copy-Item": {
-      const files = filesAfter(args, "-- -Path -LiteralPath -Destination");
+      const files = filesAfter(args, "-- -f -n -p -a -r -R -Path -LiteralPath -Destination");
       if (files?.length !== 2) return [];
       const [from, to] = files as [string, string];
       const moved = program === "mv" || program === "Move-Item";
@@ -311,59 +267,202 @@ function shellSteps({ words, redirect }: Words, windows: boolean): ReadonlyArray
         ...(end === null ? [] : [[moved ? "move" : "write", end] as const]),
       ];
     }
-    case "echo":
-    case "printf":
-      return redirect >= 0 && words.length === redirect + 1 ? [["write", words[redirect]!]] : [];
     default:
       return [];
   }
 }
 
-const SHELLS = /^(?:.*\/)?(?:sh|bash|zsh|dash|ksh)$/;
+/** Marks a word that only the shell could have filled in. No path can hold it, so such a file is left out. */
+const UNKNOWN = "\0";
+const MOST_NESTED = 4;
 
-/** `away` means the shell has left the project folder, so a relative name could be anywhere. */
-function commandFound(command: string, root: string, away: boolean): ReadonlyArray<Found> {
-  if (command.length > MAX_COMMAND) return [];
-  const windows = isWindows(root);
-  // Hiding or joining the error output changes nothing about the files.
-  const read = (line: string) => split(line.trim().replace(/(?:\s+2>(?:&1|\s*\/dev\/null))+$/, ""), windows);
-  const whole = read(command);
-  if (whole !== null && SHELLS.test(whole.words[0] ?? "")) {
-    const [, flag, script] = whole.words;
-    const plain = whole.words.length === 3 && (flag === "-c" || flag === "-lc") && !SHELLS.test(read(script!)?.words[0] ?? "");
-    return plain ? commandFound(script!, root, away) : [];
-  }
-  // Where the shell is. Null once that cannot be told.
-  let folder: string | null = away ? null : "";
-  // A line that reads as one command is one, whatever signs it holds.
-  const parts = whole !== null ? [command] : (chained(command.trim(), windows) ?? []);
-  return parts.flatMap((part) => {
-    const parsed = read(part);
-    const [program = "", target = ""] = parsed?.words ?? [];
-    if (program === "cd" || /^\s*(?:cd|chdir|sl|Set-Location|pushd|popd|source|eval|\.)(?:\s|$)/i.test(part)) {
-      const known = program === "cd" && parsed!.words.length === 2 && !parsed!.pattern && !target.startsWith("-");
-      folder = known && (folder !== null || isAbsolute(target)) ? placeIn(root, target, folder ?? "") : null;
-      return [];
-    }
-    return parsed === null || program === "" ? [] : oneFound(parsed, root, folder, windows);
-  });
+/** Where a script stands while it is read. */
+interface Stand {
+  /** The folder, as FileAct writes one, or null once that cannot be told. */
+  folder: string | null;
+  vars: Map<string, string>;
 }
 
-function oneFound(parsed: Words, root: string, folder: string | null, windows: boolean): ReadonlyArray<Found> {
-  const program = parsed.words[0]!;
-  if (program === "git") {
-    if (parsed.redirect >= 0) return [];
-    const args = parsed.words.slice(1);
-    const placed = args[0] === "-C" && isAbsolute(args[1] ?? "");
-    return gitFound(args, root, folder ?? "").map((found) =>
-      folder === null && !placed ? { ...found, path: "", guessed: true } : found,
-    );
+/** Reads one script. A question it cannot answer costs the one command, and never makes up a file. */
+class ScriptReader {
+  readonly found: Found[] = [];
+  readonly root: string;
+  readonly windows: boolean;
+  readonly home: string | null;
+
+  constructor(root: string) {
+    this.root = root;
+    this.windows = isWindows(root);
+    this.home = /^\/(?:Users|home)\/[^/]+/.exec(root)?.[0] ?? null;
   }
-  if (parsed.pattern || (parsed.redirect >= 0 && program !== "echo" && program !== "printf")) return [];
-  return shellSteps(parsed, windows).flatMap(([act, file]) => {
-    const path = folder === null && !isAbsolute(file) ? null : placeIn(root, file, folder ?? "");
-    return path ? [{ act, path, label: "", guessed: true }] : [];
-  });
+
+  stand(folder: string | null): Stand {
+    return { folder, vars: new Map(this.home === null ? [] : [["HOME", this.home]]) };
+  }
+
+  private textOf({ pieces, fixed }: Word, { folder, vars }: Stand): string {
+    let text = "";
+    for (const piece of pieces) {
+      if (typeof piece === "string") {
+        text += piece;
+        continue;
+      }
+      const value =
+        piece.name === "PWD" && folder !== null ? (isAbsolute(folder) ? folder : `${this.root}/${folder}`) : vars.get(piece.name);
+      // Without quotes, the shell would split the value or match it against files.
+      text += value === undefined || (!piece.quoted && /[\s*?[]/.test(value)) ? UNKNOWN : value;
+    }
+    if (this.home !== null && (text === "~" || text.startsWith("~/"))) text = `${this.home}${text.slice(1)}`;
+    return fixed ? text : `${text}${UNKNOWN}`;
+  }
+
+  private file(act: Act, path: string, { folder }: Stand) {
+    if (/^\/dev\//.test(path) || (folder === null && !isAbsolute(path))) return;
+    const place = placeIn(this.root, path, folder ?? "");
+    if (place) this.found.push({ act, path: place, label: "", guessed: true });
+  }
+
+  private visit(folder: string) {
+    if (folder !== "") this.found.push({ act: "visit", path: `${folder}/`, label: "", guessed: false });
+  }
+
+  script(text: string, stand: Stand, depth = 0): boolean {
+    const chains = text.length > MAX_COMMAND || depth > MOST_NESTED ? null : readScript(text, this.windows);
+    if (chains === null) return false;
+    this.chains(chains, stand, depth);
+    return true;
+  }
+
+  private chains(chains: ReadonlyArray<Chain>, stand: Stand, depth: number) {
+    for (const { links, background } of chains) {
+      // Nobody can say how far a command in the background got.
+      if (background) continue;
+      const either = links.findIndex(({ sign }) => sign === "||");
+      if (either < 0) {
+        for (const { node } of links) this.node(node, stand, depth);
+        continue;
+      }
+      // `cd web || exit 1` can only have worked, or nothing after it would have run.
+      if (either === links.length - 1 && leaves(links[either]!.node)) {
+        for (const { node } of links.slice(0, either)) this.node(node, stand, depth);
+        continue;
+      }
+      // Otherwise the first command may have failed. It did run, which is all that counts for Git.
+      const before = this.found.length;
+      this.node(links[0]!.node, { folder: stand.folder, vars: new Map(stand.vars) }, depth);
+      this.found.push(...this.found.splice(before).filter(({ act }) => act === "git"));
+      if (links.some(({ node }) => moves(node))) stand.folder = null;
+      stand.vars = this.stand(null).vars;
+    }
+  }
+
+  private node(node: Node, stand: Stand, depth: number) {
+    const own = (): Stand => ({ folder: stand.folder, vars: new Map(stand.vars) });
+    if (node.kind === "command") this.command(node, stand, depth);
+    else if (node.kind === "pipe") for (const part of node.parts) this.node(part, own(), depth);
+    else if (node.kind === "group") this.chains(node.body, node.apart ? own() : stand, depth);
+    else {
+      for (const word of node.writes) this.file("write", this.textOf(word, stand), stand);
+      if (node.moves) stand.folder = null;
+      stand.vars = this.stand(null).vars;
+    }
+  }
+
+  private command({ words, writes, reads }: Extract<Node, { kind: "command" }>, stand: Stand, depth: number) {
+    let texts = words.map((word) => this.textOf(word, stand));
+    const set = texts.findIndex((text) => !/^[A-Za-z_]\w*=/.test(text));
+    if (set !== 0) {
+      const assigned = set < 0 ? texts : texts.slice(0, set);
+      texts = set < 0 ? [] : texts.slice(set);
+      // Before a command, a variable is only there for that command.
+      if (texts.length === 0) for (const text of assigned) this.assign(text, stand);
+    }
+    if (texts[0] === "export") for (const text of texts.slice(1)) if (text.includes("=")) this.assign(text, stand);
+    for (const word of reads) this.file("read", this.textOf(word, stand), stand);
+    texts = unwrapped(texts);
+    const [name = "", ...args] = texts;
+    const program = name.replace(/^\/(?:usr\/|opt\/|bin\/)(?:.*\/)?/, "");
+    if (SHELLS.test(name)) {
+      const flag = args.findIndex((arg) => /^-\w*c$/.test(arg));
+      const script = flag < 0 ? undefined : args[flag + 1];
+      if (script !== undefined && !script.includes(UNKNOWN)) this.script(script, this.stand(stand.folder), depth + 1);
+    } else if (program === "git") {
+      this.git(args, stand);
+    } else if (MOVES_FOLDER.test(program)) {
+      this.move(program, args, stand);
+    } else {
+      for (const [act, path] of shellSteps(program, args, this.windows)) this.file(act, path, stand);
+    }
+    for (const word of writes) this.file("write", this.textOf(word, stand), stand);
+  }
+
+  private assign(text: string, stand: Stand) {
+    const at = text.indexOf("=");
+    if (text.includes(UNKNOWN)) stand.vars.delete(text.slice(0, at));
+    else stand.vars.set(text.slice(0, at), text.slice(at + 1));
+  }
+
+  private move(program: string, args: ReadonlyArray<string>, stand: Stand) {
+    const targets = args.filter((arg) => !/^-[LP-]$/.test(arg));
+    const target = targets.length === 0 ? (this.home ?? UNKNOWN) : targets[0]!;
+    const known = program === "cd" && targets.length < 2 && !target.startsWith("-") && (stand.folder !== null || isAbsolute(target));
+    stand.folder = known ? placeIn(this.root, target, stand.folder ?? "") : null;
+    if (stand.folder !== null) this.visit(stand.folder);
+  }
+
+  private git(args: ReadonlyArray<string>, { folder }: Stand) {
+    const placed = args[0] === "-C" && isAbsolute(args[1] ?? "");
+    for (const found of gitFound(args, this.root, folder ?? "")) {
+      if (folder === null && !placed) this.found.push({ ...found, path: "", guessed: true });
+      else {
+        if (found.path !== (folder ?? "")) this.visit(found.path);
+        this.found.push(found);
+      }
+    }
+  }
+}
+
+const SHELLS = /^(?:.*\/)?(?:sh|bash|zsh|dash|ksh)$/;
+const MOVES_FOLDER = /^(?:cd|chdir|sl|Set-Location|pushd|popd|source|eval|\.)$/i;
+const LEAVES = /^(?:exit|return|break|continue)$/;
+
+const firstWord = (node: Node): string => {
+  const piece = node.kind === "command" ? node.words[0]?.pieces[0] : undefined;
+  return typeof piece === "string" ? piece : "";
+};
+
+/** Whether nothing after `node` runs. */
+function leaves(node: Node): boolean {
+  if (node.kind === "group") return !node.apart && node.body.at(-1) !== undefined && leaves(node.body.at(-1)!.links.at(-1)!.node);
+  return LEAVES.test(firstWord(node));
+}
+
+/** Whether `node` could leave the shell in another folder. */
+function moves(node: Node): boolean {
+  if (node.kind === "group") return !node.apart && node.body.some(({ links }) => links.some((link) => moves(link.node)));
+  return node.kind === "maybe" ? node.moves : MOVES_FOLDER.test(firstWord(node));
+}
+
+/** The command that a command such as `timeout` or `env` starts. */
+function unwrapped(texts: ReadonlyArray<string>): string[] {
+  let rest = [...texts];
+  for (;;) {
+    const [name = "", next = ""] = rest;
+    if (/^(?:command|exec|nohup|sudo|builtin)$/.test(name) && !next.startsWith("-")) rest = rest.slice(1);
+    else if (name === "timeout" && /^\d/.test(next)) rest = rest.slice(2);
+    else if (name === "direnv" && next === "exec") rest = rest.slice(3);
+    else if (name === "env" && next !== "" && !next.startsWith("-")) {
+      const from = rest.findIndex((text, index) => index > 0 && !/^[A-Za-z_]\w*=/.test(text));
+      rest = from < 0 ? [] : rest.slice(from);
+    } else return rest;
+  }
+}
+
+function commandFound(command: string, root: string, from: Where): { readonly found: ReadonlyArray<Found>; readonly to: Where } {
+  const reader = new ScriptReader(root);
+  const stand = reader.stand(from);
+  const read = reader.script(command, stand);
+  return { found: reader.found, to: read ? stand.folder : roughlyAfter(command, root, from) };
 }
 
 function filesFound(files: ToolCall["files"], root: string): ReadonlyArray<Found> {
@@ -380,55 +479,201 @@ function filesFound(files: ToolCall["files"], root: string): ReadonlyArray<Found
   });
 }
 
-const known = new WeakMap<
-  ToolCall,
-  { readonly root: string; readonly away: boolean; readonly acts: ReadonlyArray<FileAct> }
->();
+/** A folder the way FileAct writes one, or null when nobody can say where the shell is. */
+type Where = string | null;
+
+interface Work {
+  readonly root: string;
+  readonly from: Where;
+  /** Where the shell is afterwards. */
+  readonly to: Where;
+  readonly steps: ReadonlyArray<FileAct>;
+}
+/** One entry for each place a shell could have started in, which is hardly ever more than two. */
+const known = new WeakMap<ToolCall, Work[]>();
 
 /** What one tool call did, seen from `root`. Each call is worked out once and then remembered. */
-export function actsOf(call: ToolCall, root: string, away = false): ReadonlyArray<FileAct> {
-  const before = known.get(call);
-  if (before?.root === root && before.away === away) return before.acts;
-  const found =
-    root === "" ? [] : call.command === null ? filesFound(call.files, root) : commandFound(call.command, root, away);
-  const acts = found
+function workOf(call: ToolCall, root: string, from: Where): Work {
+  const before = known.get(call)?.filter((work) => work.root === root) ?? [];
+  const last = before.find((work) => work.from === from);
+  if (last) return last;
+  const { found, to } =
+    root === ""
+      ? { found: [], to: from }
+      : call.command === null
+        ? { found: filesFound(call.files, root), to: from }
+        : commandFound(call.command, root, from);
+  const steps = found
     .slice(0, MAX_PATHS)
     .map((entry, index) => ({ ...entry, key: `${call.id}:${index}`, run: call.run, at: call.at }));
-  known.set(call, { root, away, acts });
-  return acts;
+  const work = { root, from, to, steps };
+  known.set(call, [...before, work]);
+  return work;
 }
+
+const isVisit = ({ act }: FileAct) => act === "visit";
+
+/** The files and Git commands of one tool call, for a shell that starts in `from`. */
+export const actsOf = (call: ToolCall, root: string, from: Where = ""): ReadonlyArray<FileAct> =>
+  workOf(call, root, from).steps.filter((step) => !isVisit(step));
 
 const MOVES = /(?:^|[\s;&|('"])(?:cd|pushd|popd|Set-Location)(?:\s+("[^"]*"|'[^']*'|[^\s;&|)'"]+)|(?=$|[\s;&|)'"]))/g;
 
-/** Whether the shell is outside the project folder once `command` is done. */
-function isAway(command: string, root: string, before: boolean): boolean {
-  let away = before;
+/** Where the shell is after a command that could not be read. Only the project itself is certain enough. */
+function roughlyAfter(command: string, root: string, from: Where): Where {
+  let to = from;
   for (const [, target = ""] of command.matchAll(MOVES)) {
     const folder = target.replace(/^["']|["']$/g, "");
-    away = !(isAbsolute(folder) && within(root, folder) === "");
+    to = isAbsolute(folder) && within(root, folder) === "" ? "" : null;
   }
-  return away;
+  return to;
 }
 
 /**
- * Everything a thread did, oldest first.
- * T3 does not say which folder a command ran in, and some agents keep one shell for the whole thread.
- * So once a command has moved elsewhere, only full paths are trusted until it moves back.
+ * Codex names the folder for each command, and T3 does not pass it on.
+ * The files it edited come with their full paths, so they show which folder a short path belongs to.
  */
-export function allActs(calls: ReadonlyArray<ToolCall>, root: string): ReadonlyArray<FileAct> {
-  let away = false;
+class Folders {
+  /** For each name in a full path, the folders it was seen in. */
+  private readonly homes = new Map<string, Set<string>>();
+  private readonly places = new Set<string>();
+  private readonly top: ReadonlySet<string> | null;
+
+  constructor(top: ReadonlySet<string> | null) {
+    this.top = top;
+  }
+
+  learn(path: string) {
+    const parts = path.split("/");
+    parts.forEach((name, index) => {
+      const folder = parts.slice(0, index).join("/");
+      this.places.add(folder === "" ? name : `${folder}/${name}`);
+      const homes = this.homes.get(name);
+      if (homes) homes.add(folder);
+      else this.homes.set(name, new Set([folder]));
+    });
+  }
+
+  /** The folder that every one of these short paths fits in, or null when there is none or more than one. */
+  of(paths: ReadonlyArray<string>): Where {
+    let found: Where = null;
+    for (const path of paths) {
+      const folder = this.ofOne(path);
+      if (folder === null || (found !== null && found !== folder)) return null;
+      found = folder;
+    }
+    return found ?? "";
+  }
+
+  private ofOne(path: string): Where {
+    const [first = ""] = path.split("/");
+    const homes = [...(this.homes.get(first) ?? [])];
+    if (homes.length === 0) return this.top === null || this.top.has(first) ? "" : null;
+    // Of several, the one with the longest part of the path in it.
+    for (let part = path; part !== ""; part = parentOf(part)) {
+      const fitting = homes.filter((home) => this.places.has(home === "" ? part : `${home}/${part}`));
+      if (fitting.length > 0) return fitting.length === 1 ? fitting[0]! : fitting.includes("") ? "" : null;
+    }
+    return null;
+  }
+}
+
+export interface Reading {
+  /** A helper of Claude starts each command where its parent was, so there every command stands for itself. */
+  readonly helper?: boolean;
+  /** The names right inside the project folder, once they are known. */
+  readonly top?: ReadonlySet<string> | null;
+}
+
+/**
+ * Everything a thread did, oldest first, with the folders its agent went to.
+ * T3 does not say which folder a command ran in, and agents differ in what a `cd` means for the next one.
+ * Where that is not known, only full paths are trusted until a command moves back to the project.
+ */
+export function allSteps(
+  calls: ReadonlyArray<ToolCall>,
+  root: string,
+  { helper = false, top = null }: Reading = {},
+): ReadonlyArray<FileAct> {
+  let where: Where = "";
+  const folders = new Folders(top);
   return calls.flatMap((call) => {
-    const acts = actsOf(call, root, away);
-    if (call.command !== null) away = isAway(call.command, root, away);
-    return acts;
+    if (call.shell === "fresh") {
+      const { steps } = workOf(call, root, "");
+      const short = steps.filter(({ act, path }) => act !== "git" && !isAbsolute(path)).map(({ path }) => path.replace(/\/$/, ""));
+      const from = folders.of(short);
+      return from === "" ? steps : workOf(call, root, from).steps;
+    }
+    if (helper && call.command !== null) return workOf(call, root, null).steps;
+    const { to, steps } = workOf(call, root, where);
+    if (call.command === null) {
+      for (const { act, path } of steps) if (act !== "delete" && !isAbsolute(path)) folders.learn(path);
+      return steps;
+    }
+    // Claude keeps a folder of the project. Once outside, it may go back to any folder it began in.
+    where = to === "" || (call.shell === "kept" && to !== null && !isAbsolute(to)) ? to : null;
+    return steps;
   });
 }
+
+/** The files and Git commands of a thread, oldest first. */
+export const allActs = (calls: ReadonlyArray<ToolCall>, root: string, reading?: Reading): ReadonlyArray<FileAct> =>
+  allSteps(calls, root, reading).filter((step) => !isVisit(step));
+
+const idOf = ({ key }: FileAct) => key.slice(0, key.lastIndexOf(":"));
+
+/**
+ * What the agent is busy with right now, out of the steps that have started and not ended.
+ * A command counts for the files it names. One that names none counts for the folder it works in.
+ */
+export function currentActs(
+  calls: ReadonlyArray<ToolCall>,
+  running: ReadonlyArray<ToolCall>,
+  root: string,
+  reading?: Reading,
+): ReadonlyArray<FileAct> {
+  if (running.length === 0) return [];
+  const ids = new Set(running.map(({ id }) => id));
+  const steps = allSteps([...calls, ...running], root, reading).filter((step) => ids.has(idOf(step)) && step.act !== "git");
+  return running.flatMap(({ id }) => {
+    const own = steps.filter((step) => idOf(step) === id);
+    const files = own.filter((step) => !isVisit(step));
+    return files.length > 0 ? files : own.slice(-1);
+  });
+}
+
+const CHANGES: ReadonlySet<Act> = new Set<Act>(["edit", "create", "write", "delete", "move"]);
+
+/** The changes Git sees that no step of the thread explains. A step that named the file says more. */
+export function unexplained(acts: ReadonlyArray<FileAct>, changed: ReadonlyArray<FileAct>): ReadonlyArray<FileAct> {
+  const named = new Set(acts.flatMap(({ act, path }) => (CHANGES.has(act) ? [path, ...foldersOf(path).map((folder) => `${folder}/`)] : [])));
+  return changed.filter(({ path }) => !named.has(path));
+}
+
+/**
+ * Where a file of a checkout lies below `folder`, or null when it lies elsewhere in it.
+ * Git gives the real path of the checkout, so a folder opened through a link looks foreign, and then it is the top itself.
+ * A folder with nothing but new files comes as one name with a slash at the end, and keeps it.
+ */
+export function ownChange(folder: string, checkout: string, name: string): string | null {
+  const inside = within(checkout, folder) ?? "";
+  return inside === "" ? name : below(inside, name);
+}
+
+/** The folders of the project that an agent went to or changed a file in, without what was only guessed. */
+export const foldersInside = (steps: ReadonlyArray<FileAct>): ReadonlyArray<string> => [
+  ...new Set(
+    steps
+      .filter(({ act, path, guessed }) => (act === "visit" || CHANGES.has(act)) && !guessed && !isAbsolute(path))
+      .map(({ path }) => parentOf(path)),
+  ),
+];
 
 /** How many commands may have changed files without saying which, such as a build or a checkout. */
 export function unnamedCommands(calls: ReadonlyArray<ToolCall>, acts: ReadonlyArray<FileAct>): number {
   const named = new Set(acts.flatMap(({ act, key }) => (act === "git" ? [] : [key.slice(0, key.lastIndexOf(":"))])));
   // One part of a joined line can be named while another, such as a build, is not.
-  return calls.filter(({ id, command }) => command !== null && (!named.has(id) || command.includes("&&"))).length;
+  return calls.filter(({ id, command }) => command !== null && (!named.has(id) || /&&|[;|\n]/.test(command))).length;
 }
 
 export interface Touch {
@@ -459,10 +704,10 @@ export const below = (folder: string, path: string) => (path.startsWith(`${folde
 /** A folder as people write it. */
 export const shortFolder = (path: string) => path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
 
-/** The folders outside the project where an agent changed a file, in the order it first did. */
-export const foldersOutside = (acts: ReadonlyArray<FileAct>): ReadonlyArray<string> => [
+/** The folders outside the project that an agent went to or changed a file in, in the order it first did. */
+export const foldersOutside = (steps: ReadonlyArray<FileAct>): ReadonlyArray<string> => [
   ...new Set(
-    acts
+    steps
       // Reading a file somewhere is no work there, and a guess would open folders that nobody changed.
       .filter(({ act, path, guessed }) => act !== "git" && act !== "read" && !guessed && isAbsolute(path))
       .map(({ path }) => parentOf(path)),
