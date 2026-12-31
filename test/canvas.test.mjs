@@ -345,8 +345,8 @@ test("a card says what its thread does, then its error, its last words, its bran
   assert.equal(lineOf(talking(), detailOf({ type: "file_change", fileName: "src/a/calendar.tsx" }), "Running"), "Editing calendar.tsx");
   assert.equal(lineOf(talking(), detailOf({ type: "dynamic_tool", toolName: "read_page" }), "Running"), "read page");
   assert.equal(lineOf(talking({ source: { lastError: "It\nbroke" } }), null, "Failed"), "It broke");
-  const words = detailOf({ type: "assistant_message", text: "## Done\n\n**All** of `it`." }, { type: "command_execution" });
-  assert.equal(lineOf(talking(), words, "Done"), "Done All of it.");
+  const words = detailOf({ type: "assistant_message", text: "## Done\n\n**All** of `it`, see [the page](index.html).\n\n![A picture](a.png)" }, { type: "command_execution" });
+  assert.equal(lineOf(talking(), words, "Done"), "Done All of it, see the page.");
   assert.equal(lineOf(talking(), null, "Done"), "Branch main");
   assert.equal(lineOf(talking({ branch: null, runningSubagentCount: 1 }), null, "Waiting"), "1 subagent running");
 });

@@ -5,10 +5,12 @@ import type { Card, State } from "../types";
 
 const LONGEST = 200;
 
-/** One line without the marks of Markdown. A message can be very long, so only its start is looked at. */
+/** One line without the marks of Markdown and without pictures. A link is its text. A message can be very long, so only its start is looked at. */
 function brief(text: string): string {
   const line = text
     .slice(0, 4 * LONGEST)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/```\w*|\*\*|`|^\s*#+\s/gm, "")
     .replace(/\s+/g, " ")
     .trim();
