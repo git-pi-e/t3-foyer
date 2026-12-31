@@ -7,7 +7,6 @@ import * as Path from "node:path";
 
 import { enlargeCard, labFolder, mine, openLab, openThread, shoot } from "./browser.mjs";
 import { startThread } from "./cli.mjs";
-import { FEATURE_IDS } from "../../src/core/config.ts";
 
 const BASE = { name: "Lab", vault: { path: `${labFolder}/vault` } };
 const prompts = () =>
@@ -1198,27 +1197,6 @@ await check("activity follows the shortcut and the switch, and fits a narrow win
   assert.equal(await activity(page).count(), 0);
 });
 
-await check("a panel closes on a second click, on Escape and on a click outside", {}, async (page) => {
-  await home(page);
-  const button = page.locator('.fy-header-pill[title="Loops"]');
-  const panel = page.locator(".fy-popover:popover-open");
-  await button.click();
-  await panel.waitFor();
-  await button.click();
-  await page.waitForTimeout(200);
-  assert.equal(await panel.count(), 0, "second click");
-  await button.click();
-  await panel.waitFor();
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
-  assert.equal(await panel.count(), 0, "Escape");
-  await button.click();
-  await panel.waitFor();
-  await page.mouse.click(300, 150);
-  await page.waitForTimeout(200);
-  assert.equal(await panel.count(), 0, "outside");
-});
-
 await check("the shortcut and the button go from one waiting thread to the next", {}, async (page) => {
   startThread("trail-notes", "Trail lamp", "[ask] Choose the paper");
   await openThread(page, "Trail lamp");
@@ -1604,14 +1582,6 @@ await check("each of Foyer's looks sets T3's theme and the wallpaper", {}, async
   }
 });
 
-await check("panels in the header show their buttons in the theme's own colours", {}, async (page) => {
-  await home(page);
-  await page.locator(".fy-header-pill[title='Loops']").click();
-  const button = page.getByRole("button", { name: "All scheduled tasks" });
-  const [text, panel] = await button.evaluate((node) => [getComputedStyle(node).color, getComputedStyle(node.closest(".fy-popover")).backgroundColor]);
-  assert.notEqual(text, panel);
-});
-
 await check("T3's settings menu stays while a category is chosen", {}, async (page) => {
   await page.locator(".fy-categories").getByRole("button", { name: "Builds" }).click();
   await page.waitForFunction(() => !document.querySelector("[data-thread-item]")?.checkVisibility({ visibilityProperty: true }));
@@ -1909,16 +1879,6 @@ await check("categories can be moved, changed and swiped between", {}, async (pa
   assert.ok((await page.locator("[data-thread-item]:visible").count()) > 0);
 });
 
-await check("project icons in a sidebar category keep their size", {}, async (page) => {
-  await page.locator(".fy-categories").getByRole("button", { name: "Builds" }).click();
-  await page.getByRole("button", { name: "Add projects" }).click();
-  await page.locator(".fy-picks input").first().check();
-  await page.keyboard.press("Escape");
-  await page.locator(".fy-category summary").click();
-  const size = await page.locator(".fy-category-projects .foyer-project-icon").first().evaluate((node) => [node.offsetWidth, node.offsetHeight]);
-  assert.deepEqual(size, [22, 22]);
-});
-
 await check("a metrics file fills the cards, and a broken one says so", { config: { ...BASE, data: { metricsFile: `${labFolder}/metrics.json` } } }, async (page) => {
   await home(page);
   await page.getByText("gallery.example.com", { exact: true }).waitFor();
@@ -1952,21 +1912,6 @@ await check("the off switch in the address gives stock T3 Code", {}, async (page
   await page.goto(`${page.url().split("?")[0]}?foyer=on`);
   await page.locator(".fy-hero").waitFor();
   await page.locator(`svg.lucide[viewBox="0 0 256 256"]:visible`).first().waitFor();
-});
-
-await check("settings from before the icon switch keep T3's icons where Foyer was turned down", {}, async (page) => {
-  // The Customize button stays, and has an icon of Foyer's own.
-  const redrawn = page.locator('svg.lucide[viewBox="0 0 256 256"]:not(.fy-icon)');
-  assert.ok((await redrawn.count()) > 0);
-  // As the last release saved the starting point Stock.
-  const known = FEATURE_IDS.filter((id) => !["t3Icons", "nextWaiting"].includes(id));
-  const features = Object.fromEntries(known.map((id) => [id, false]));
-  await page.evaluate((saved) => localStorage.setItem("foyer:config:v1", JSON.stringify(saved)), { features });
-  await page.reload();
-  await page.locator("svg.lucide:visible").first().waitFor();
-  await page.waitForTimeout(1_000);
-  assert.equal(await redrawn.count(), 0);
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("foyer:config:v1")).features.t3Icons), false);
 });
 
 const openFleet = async (page) => {

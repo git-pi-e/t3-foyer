@@ -302,7 +302,7 @@ export const THEMES = Object.entries(PALETTES).map(([id, { name, light, dark }])
   },
 }));
 
-export const themesFolder = () =>
+const themesFolder = () =>
   Path.join(process.env.T3CODE_HOME ?? Path.join(OS.homedir(), ".t3"), "userdata/themes");
 
 const isOurs = (file) => {
@@ -327,9 +327,9 @@ export function installThemes(folder = themesFolder()) {
   });
 }
 
-export function removeThemes(folder = themesFolder()) {
+export function removeThemes() {
   return THEMES.filter(({ id }) => {
-    const target = Path.join(folder, `${id}.json`);
+    const target = Path.join(themesFolder(), `${id}.json`);
     if (!FS.existsSync(target) || !isOurs(target)) return false;
     FS.rmSync(target);
     return true;

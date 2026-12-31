@@ -255,7 +255,7 @@ export const PRESETS: ReadonlyArray<{
 
 const FLEET: NavItem = { id: "fleet", label: "Fleet", icon: "fleet", target: "fleet", value: "", more: false };
 
-export const DEFAULT_CONFIG: FoyerConfig = {
+const DEFAULT_CONFIG: FoyerConfig = {
   version: 1,
   name: "",
   subtitle: "What are you curious about today?",

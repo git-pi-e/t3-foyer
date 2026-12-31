@@ -7,7 +7,8 @@ import * as OS from "node:os";
 import * as Path from "node:path";
 import { test } from "node:test";
 
-const cli = Path.resolve(import.meta.dirname, "../bin/build.mjs");
+const root = Path.resolve(import.meta.dirname, "..");
+const cli = Path.join(root, "bin/build.mjs");
 const VERSION = "9.9.9";
 
 function sandbox() {
@@ -31,18 +32,18 @@ function sandbox() {
   for (const name of ["FOYER_TARGET", "FOYER_T3_VERSION", "T3CODE_HOME"]) delete env[name];
   const runFrom = (folder) => (...args) =>
     CP.spawnSync(process.execPath, [Path.join(folder, "bin/build.mjs"), ...args], { env, encoding: "utf8" });
-  const run = Object.assign(runFrom(Path.dirname(Path.dirname(cli))), { from: runFrom });
-  const build = (folder, name) => {
+  const run = Object.assign(runFrom(root), { from: runFrom });
+  const build = (folder, name, marker = { t3: name }) => {
     FS.mkdirSync(folder, { recursive: true });
-    FS.writeFileSync(Path.join(folder, ".foyer-build.json"), JSON.stringify({ t3: name, offSlots: [], offCapabilities: [] }));
+    FS.writeFileSync(Path.join(folder, ".foyer-build.json"), JSON.stringify({ offSlots: [], offCapabilities: [], ...marker }));
     FS.writeFileSync(Path.join(folder, "index.html"), name);
   };
-  return { home, target, state, run, build };
+  const page = () => FS.readFileSync(Path.join(target, "index.html"), "utf8");
+  return { home, target, state, run, build, page };
 }
 
 /** What the tool calls the state of the source it builds from. */
 function sourceHash() {
-  const root = Path.resolve(import.meta.dirname, "..");
   const hash = Crypto.createHash("sha256");
   const visit = (path) => {
     if (FS.statSync(path).isDirectory()) return FS.readdirSync(path).sort().forEach((name) => visit(Path.join(path, name)));
@@ -52,56 +53,32 @@ function sourceHash() {
   return hash.digest("hex").slice(0, 16);
 }
 
-test("rollback swaps the last two builds", () => {
-  const { target, state, run, build } = sandbox();
-  build(target, "new");
-  build(Path.join(state, "previous"), "old");
-  assert.equal(run("rollback").status, 0);
-  assert.equal(FS.readFileSync(Path.join(target, "index.html"), "utf8"), "old");
-  assert.equal(run("rollback").status, 0);
-  assert.equal(FS.readFileSync(Path.join(target, "index.html"), "utf8"), "new");
-});
-
-test("automatic updates do not bring back a build someone went back from", () => {
-  const { home, target, state, run, build } = sandbox();
-  FS.mkdirSync(Path.join(home, ".t3/userdata"), { recursive: true });
+test("rollback swaps the last two builds, and automatic updates do not bring back the one someone left", () => {
+  const { target, state, run, build, page } = sandbox();
   const update = () => run("update", "--if-needed");
   build(Path.join(state, "previous"), "old");
-  build(target, VERSION);
-  const marker = Path.join(target, ".foyer-build.json");
-  FS.writeFileSync(marker, JSON.stringify({ t3: VERSION, source: sourceHash(), offSlots: [], offCapabilities: [] }));
+  build(target, "new", { t3: VERSION, source: sourceHash() });
   assert.match(update().stdout, /already matches/);
   assert.equal(run("rollback").status, 0);
   assert.match(update().stdout, /You went back from this build/);
-  assert.equal(FS.readFileSync(Path.join(target, "index.html"), "utf8"), "old");
+  assert.equal(page(), "old");
+  assert.equal(run("rollback").status, 0);
+  assert.equal(page(), "new");
 });
 
 test("a folder that Foyer did not make is never replaced", () => {
-  const { target, state, run, build } = sandbox();
+  const { target, state, run, build, page } = sandbox();
   FS.mkdirSync(target, { recursive: true });
   FS.writeFileSync(Path.join(target, "index.html"), "someone else's");
   build(Path.join(state, "previous"), "old");
   const result = run("rollback");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /was not made by Foyer/);
-  assert.equal(FS.readFileSync(Path.join(target, "index.html"), "utf8"), "someone else's");
+  assert.equal(page(), "someone else's");
 });
 
-test("automatic updates leave another frontend alone", () => {
-  const { home, run } = sandbox();
-  FS.mkdirSync(Path.join(home, ".t3/userdata"), { recursive: true });
-  FS.writeFileSync(
-    Path.join(home, ".t3/userdata/desktop-settings.json"),
-    JSON.stringify({ customFrontend: { directory: "/somewhere/else" } }),
-  );
-  const result = run("update", "--if-needed", "--if-shown");
-  assert.equal(result.status, 0);
-  assert.match(result.stdout, /showing another frontend/);
-});
-
-test("the background job reads the last commit, not the files being edited", () => {
+test("the background job leaves another frontend alone, and reads the last commit, not the files being edited", () => {
   const { home, state, run } = sandbox();
-  const root = Path.resolve(import.meta.dirname, "..");
   const copy = Path.join(home, "foyer");
   const git = (...args) => CP.execFileSync("git", ["-C", copy, "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args]);
   for (const name of ["bin", "engine", "src", "package.json"]) {
@@ -110,12 +87,13 @@ test("the background job reads the last commit, not the files being edited", () 
   git("init", "-q");
   git("add", ".");
   git("commit", "-qm", "Start");
-  FS.writeFileSync(Path.join(copy, "bin/build.mjs"), `${FS.readFileSync(cli, "utf8")}\nconsole.log("an edit");`);
+  FS.writeFileSync(Path.join(copy, "bin/build.mjs"), FS.readFileSync(cli, "utf8").replace("showing another frontend", "running an unfinished edit"));
   FS.mkdirSync(Path.join(home, ".t3/userdata"), { recursive: true });
+  FS.writeFileSync(Path.join(home, ".t3/userdata/desktop-settings.json"), JSON.stringify({ customFrontend: { directory: "/somewhere/else" } }));
   const result = run.from(copy)("update", "--if-needed", "--if-shown");
-  // The outer process runs the edited tool, and the inner one that does the work runs the commit.
-  assert.equal(result.stdout.match(/showing another frontend/g)?.length, 1);
-  assert.equal(result.stdout.match(/an edit/g)?.length, 1);
+  assert.equal(result.status, 0);
+  // The edited tool would say something else.
+  assert.match(result.stdout, /^T3 Code is showing another frontend/);
   assert.equal(FS.existsSync(Path.join(state, "lock")), false);
 });
 
@@ -128,15 +106,26 @@ test("two builds cannot run at once, and a dead lock is ignored", () => {
   assert.match(run("rollback").stderr, /no earlier build/);
 });
 
-test("the launch agent is a valid file with lasting paths", { skip: process.platform !== "darwin" }, () => {
+test("installing the themes keeps other people's files, and removing takes only Foyer's", () => {
+  const { home, run } = sandbox();
+  const folder = Path.join(home, ".t3/userdata/themes");
+  const mine = { "foyer-orbit.json": '{"name":"My own Orbit"}', "moonlight.json": '{"name":"Moonlight"}' };
+  FS.mkdirSync(folder, { recursive: true });
+  for (const [name, text] of Object.entries(mine)) FS.writeFileSync(Path.join(folder, name), text);
+  const found = () => Object.fromEntries(FS.readdirSync(folder).sort().map((name) => [name, FS.readFileSync(Path.join(folder, name), "utf8")]));
+  assert.match(run("themes", "install").stdout, /Installed Foyer Coast\n[\s\S]*Left foyer-orbit\.json alone/);
+  assert.deepEqual(Object.keys(found()), ["foyer-coast.json", "foyer-orbit.json", "foyer-valley.json", "foyer.json", "moonlight.json"]);
+  assert.equal(run("themes", "remove").status, 0);
+  assert.deepEqual(found(), mine);
+});
+
+test("the launch agent runs this folder's tool when T3 Code changes, and goes away again", { skip: process.platform !== "darwin" }, () => {
   const { home, run } = sandbox();
   const result = run("auto-update", "on");
   assert.equal(result.status, 0, result.stderr);
   const file = Path.join(home, "Library/LaunchAgents/com.foyer.t3-frontend.plist");
-  CP.execFileSync("/usr/bin/plutil", ["-lint", file]);
   const agent = JSON.parse(CP.execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", file], { encoding: "utf8" }));
-  assert.deepEqual(agent.ProgramArguments, ["/bin/sh", Path.join(Path.dirname(cli), "build"), "update", "--if-needed", "--if-shown"]);
-  assert.ok(!agent.EnvironmentVariables.PATH.includes("fnm_multishells"));
+  assert.deepEqual(agent.ProgramArguments, ["/bin/sh", Path.join(root, "bin/build"), "update", "--if-needed", "--if-shown"]);
   assert.match(agent.WatchPaths[0], /T3 & Code\.app/);
   assert.match(FS.readFileSync(Path.join(home, "launchctl.log"), "utf8"), /bootstrap/);
   assert.equal(run("auto-update", "off").status, 0);

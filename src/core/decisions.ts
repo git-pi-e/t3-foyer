@@ -28,7 +28,7 @@ const LONGEST = 600;
 const short = (text: string) => (text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` : text);
 
 /** Agents send one answer as text and several as a list. */
-export function answerText(value: unknown): string {
+function answerText(value: unknown): string {
   if (typeof value === "string") return value.trim();
   if (Array.isArray(value)) return value.map(answerText).filter(Boolean).join(", ");
   if (typeof value === "object" && value !== null) return answerText((value as { answers?: unknown }).answers);

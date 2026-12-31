@@ -250,12 +250,10 @@ function writeViteConfig() {
       `import base from "./vite.config";`,
       `import { foyerPlugin } from ${plugin};`,
       `const plan = JSON.parse(FS.readFileSync(process.env.FOYER_PLAN!, "utf8"));`,
-      `const extra = process.env.FOYER_TEST_PLUGIN;`,
-      `const plugins = [...(extra ? [(await import(extra)).default(plan)] : []), foyerPlugin(plan)];`,
       `export default ((env) => mergeConfig(`,
       `  (typeof base === "function" ? base(env) : base) as UserConfig,`,
-      // FOYER_SOURCEMAP=1 is for test/lab/perf.mjs, which then names functions by their source file.
-      `  { plugins, build: { outDir: plan.outDir, sourcemap: process.env.FOYER_SOURCEMAP === "1" } },`,
+      // With FOYER_SOURCEMAP=1, a browser's profiler names functions by their source file.
+      `  { plugins: [foyerPlugin(plan)], build: { outDir: plan.outDir, sourcemap: process.env.FOYER_SOURCEMAP === "1" } },`,
       `)) satisfies UserConfigFnObject;`,
       "",
     ].join("\n"),

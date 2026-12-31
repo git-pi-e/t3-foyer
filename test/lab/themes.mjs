@@ -440,8 +440,6 @@ for (const [theme, appearance] of THEMES.filter(([id], index) => id.includes(onl
   const needed = (name) =>
     name.startsWith("T3's") && stock.has(name) ? Math.min(4.5, stock.get(name) - 0.15) : EASIER.has(name) ? 3 : 4.5;
   for (const wallpaper of WALLPAPERS) {
-    // Random themes only need the two cases that differ most.
-    if (theme.startsWith("random-") && !["none", "auto"].includes(wallpaper)) continue;
     await twice(`${theme} ${appearance}, ${wallpaper}`, () => homeText(theme, appearance, wallpaper, needed));
   }
 }

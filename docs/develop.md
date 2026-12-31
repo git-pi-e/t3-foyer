@@ -51,20 +51,14 @@ Check it out somewhere and run `node engine/import-fleet.mjs <that folder>`. The
 None of these open a window or touch `~/.t3/userdata`.
 
 - `npm test` runs the unit tests.
-- `node test/resilience.mjs` breaks copies of T3's source in seven ways, and builds Foyer against each.
+- `node test/resilience.mjs` changes a copy of T3's source the way a later release might. It builds Foyer for that copy, and sends a message in the result.
 - `node test/lab/run.mjs <build folder> check themes` starts throwaway T3 servers with demo projects and a scripted agent that uses no real model, and splits the suites over them.
 
 The suites for `run.mjs`:
 
 - `check` uses every feature in a headless browser. `LAB_ONLY='^a box'` runs only the checks with that in their name.
-- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_FUZZ=14` adds that many themes with random colours, and `LAB_ONLY=activity`, `fleet` or `work` measures that part alone.
-- `matrix` takes away each connection point in turn, or makes it crash, and then sends a message. It only means something with the build below.
+- `themes` measures text contrast in every built-in theme, in Foyer's own, and in copies of yours. `LAB_ONLY=activity`, `fleet` or `work` measures that part alone.
 - `pictures` takes the screenshots for the documentation.
-
-```sh
-FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
-  FOYER_TARGET=/tmp/foyer-faults/build bin/build
-```
 
 ## Speed
 
@@ -74,8 +68,6 @@ FOYER_TEST_PLUGIN=$PWD/test/lab/faults.mjs FOYER_STATE=/tmp/foyer-faults/state \
 
 - Counts, such as elements restyled or components drawn, hold to about 1%. Trust these.
 - Times on the main thread move by 10 to 30% with whatever else the computer does. Wall-clock times are only a hint.
-- A build made with `FOYER_SOURCEMAP=1` names the file and line of the slowest functions. Compare such a build only with another one like it.
+- To find where a count comes from, start a lab with a build made with `FOYER_SOURCEMAP=1`, and record the page in Chrome's Performance panel. It then names the file and line.
 
 `node test/lab/start.mjs <build folder>` keeps one server up, for looking around or running a suite by itself.
-
-`test/lab/desktop.mjs` opens the real desktop app on the demo data. It refuses to run on a Mac, because a second T3 Code window full of invented threads looks like lost history. Use a contained Linux machine for it.

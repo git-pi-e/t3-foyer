@@ -1,158 +1,169 @@
-// Breaks copies of T3 Code in ways a future release might, then builds Foyer against them.
-// Each case must still build, still start, and switch off only the part that lost its footing.
-// Run after `bin/build`: node test/resilience.mjs [--at-once 2]
+// Builds Foyer for a copy of T3 Code that changed the way a later release might, and then uses the result.
+// Most of the changes are in one copy, so that a few builds and one lab are enough. It takes a few minutes.
+// node test/resilience.mjs
 import assert from "node:assert/strict";
 import * as CP from "node:child_process";
 import * as FS from "node:fs";
+import * as OS from "node:os";
 import * as Path from "node:path";
+import { after, test } from "node:test";
+
+import { CAPABILITIES } from "../engine/contract.mjs";
+import { moduleFile } from "../engine/plugin.mjs";
 
 const root = Path.resolve(import.meta.dirname, "..");
-const work = "/tmp/foyer-resilience";
-const source = Path.join(root, ".upstream/t3code");
-const flag = process.argv.indexOf("--at-once");
-const atOnce = flag < 0 ? 2 : Number(process.argv[flag + 1]);
+const work = FS.realpathSync(FS.mkdtempSync(Path.join(OS.tmpdir(), "foyer-resilience-")));
+const t3 = Path.join(work, "t3code");
+const web = Path.join(t3, "apps/web/src");
+const target = Path.join(work, "build");
+const labHome = Path.join(work, "lab");
+Object.assign(process.env, { LAB_HOME: labHome, LAB_PORT: "4350", LAB_ORIGIN: "http://127.0.0.1:4350" });
+// The lab reads its address as it loads.
+const { openLab } = await import("./lab/browser.mjs");
 
-/** One copy of T3 Code, with the ways a case may change it. */
-class Copy {
-  constructor(index) {
-    this.folder = Path.join(work, `copy-${index}`);
-    this.t3 = Path.join(this.folder, "t3code");
-    this.web = Path.join(this.t3, "apps/web/src");
-    this.target = Path.join(this.folder, "published");
-    if (!FS.existsSync(this.t3)) {
-      FS.mkdirSync(this.folder, { recursive: true });
-      CP.execFileSync("git", ["clone", "--quiet", "--no-hardlinks", source, this.t3]);
-    }
+let lab;
+after(async () => {
+  if (lab?.exitCode === null) {
+    const ended = new Promise((resolve) => lab.on("exit", resolve));
+    lab.kill();
+    await ended;
   }
+  FS.rmSync(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+});
 
-  edit(file, change) {
-    const path = Path.join(this.web, file);
-    const before = FS.readFileSync(path, "utf8");
-    const after = change(before);
-    assert.notEqual(after, before, `The edit to ${file} did nothing`);
-    FS.writeFileSync(path, after);
-  }
+function edit(file, change) {
+  const path = Path.join(web, file);
+  const before = FS.readFileSync(path, "utf8");
+  const changed = change(before);
+  assert.notEqual(changed, before, `The edit to ${file} did nothing`);
+  FS.writeFileSync(path, changed);
+}
 
-  renameEverywhere(from, to) {
-    const files = CP.execFileSync("git", ["grep", "-lw", from, "--", "apps/web/src"], { cwd: this.t3, encoding: "utf8" });
-    for (const file of files.trim().split("\n")) {
-      const path = Path.join(this.t3, file);
-      // Import paths keep the old file name.
-      const code = FS.readFileSync(path, "utf8").replaceAll(new RegExp(`(?<!/)\\b${from}\\b`, "g"), to);
-      FS.writeFileSync(path, code);
-    }
-  }
-
-  reset() {
-    CP.execFileSync("git", ["checkout", "--quiet", "--force", "HEAD"], { cwd: this.t3 });
-    CP.execFileSync("git", ["clean", "-fdq", "apps/web/src", "packages"], { cwd: this.t3 });
-  }
-
-  update() {
-    const env = {
-      ...process.env,
-      FOYER_UPSTREAM: this.t3,
-      FOYER_STATE: Path.join(this.folder, "state"),
-      FOYER_TARGET: this.target,
-    };
-    const child = CP.spawn(process.execPath, [Path.join(root, "bin/build.mjs"), "update"], { env });
-    let out = "";
-    for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => (out += data));
-    return new Promise((resolve) => child.on("close", (status) => resolve({ status, out })));
-  }
-
-  build() {
-    return FS.readFileSync(Path.join(this.target, ".foyer-build.json"), "utf8");
+function renameEverywhere(from, to) {
+  const files = CP.execFileSync("git", ["grep", "-lw", from, "--", "apps/web/src"], { cwd: t3, encoding: "utf8" });
+  // Import paths keep the old file name.
+  for (const file of files.trim().split("\n")) {
+    edit(Path.relative("apps/web/src", file), (code) => code.replaceAll(new RegExp(`(?<![\\w.]/)\\b${from}\\b`, "g"), to));
   }
 }
 
-const CASES = [
-  {
-    name: "a wrapped component is renamed",
-    change: (copy) => copy.renameEverywhere("DraftHeroHeadline", "NewThreadHeadline"),
-    off: ["hero"],
-  },
-  {
-    name: "a wrapped component moves to another file",
-    change: (copy) => {
-      FS.renameSync(
-        Path.join(copy.web, "components/chat/ChatHeader.tsx"),
-        Path.join(copy.web, "components/chat/ThreadHeader.tsx"),
-      );
-      copy.edit("components/ChatView.tsx", (code) => code.replaceAll("chat/ChatHeader", "chat/ThreadHeader"));
-    },
-    off: ["header"],
-  },
-  {
-    name: "a prop Foyer reads is renamed",
-    change: (copy) => {
-      copy.edit("components/chat/ComposerControlsBar.tsx", (code) =>
-        code.replaceAll("multipleModelSelections", "modelTeam"),
-      );
-      copy.edit("components/chat/ChatComposer.tsx", (code) =>
-        code.replace("multipleModelSelections={multipleModelSelections}\n        onMultiple", "modelTeam={multipleModelSelections}\n        onMultiple"),
-      );
-    },
-    off: ["composerBar"],
-  },
-  {
-    name: "a data hook disappears",
-    change: (copy) => copy.renameEverywhere("useQuietThreadShells", "useCalmThreads"),
-    off: ["threads"],
-  },
-  {
-    name: "a data hook changes its result",
-    change: (copy) =>
-      copy.edit("hooks/useTheme.ts", (code) => code.replace("    setAppearanceMode,\n    setFollowSystem,", "    setFollowSystem,")),
-    off: ["appearance"],
-  },
-  {
-    name: "a styling hook is dropped from the markup",
-    change: (copy) => copy.edit("components/ChatView.tsx", (code) => code.replace("            data-chat-header\n", "")),
-    off: [],
-  },
-];
+function build(foyer = root) {
+  const env = { ...process.env, FOYER_UPSTREAM: t3, FOYER_STATE: Path.join(work, "state"), FOYER_TARGET: target };
+  const { status, stdout, stderr } = CP.spawnSync(process.execPath, [Path.join(foyer, "bin/build.mjs")], { env, encoding: "utf8" });
+  return { status, out: stdout + stderr };
+}
+const published = () => FS.readFileSync(Path.join(target, ".foyer-build.json"), "utf8");
 
-async function survives(copy, { name, change, off }) {
-  change(copy);
-  const { status, out } = await copy.update();
+/** T3's own work: a message typed in a new thread reaches the agent. */
+async function sendMessage(page, text) {
+  await page.locator('a[aria-label="T3 Code home"]').first().click();
+  await page.waitForURL((url) => url.pathname.startsWith("/draft"));
+  await page.locator("[data-chat-composer-form] [contenteditable=true]").first().click();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+  const log = Path.join(labHome, "prompts.log");
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (FS.existsSync(log) && FS.readFileSync(log, "utf8").includes(text)) return;
+    await page.waitForTimeout(250);
+  }
+  assert.fail("The agent never received the message");
+}
+
+test("a release switches off what it changed, and nothing else", () => {
+  CP.execFileSync("git", ["-c", "advice.detachedHead=false", "clone", "--quiet", "--no-hardlinks", Path.join(root, ".upstream/t3code"), t3]);
+  // Two components get other names. The settings live beside the first one.
+  renameEverywhere("AppSidebarLayout", "WindowLayout");
+  renameEverywhere("DraftHeroHeadline", "NewThreadHeadline");
+  // One moves to another file.
+  FS.renameSync(Path.join(web, "components/chat/ChatHeader.tsx"), Path.join(web, "components/chat/ThreadHeader.tsx"));
+  edit("components/ChatView.tsx", (code) => code.replaceAll("chat/ChatHeader", "chat/ThreadHeader"));
+  // A prop gets another name.
+  edit("components/chat/ComposerControlsBar.tsx", (code) => code.replaceAll("multipleModelSelections", "modelTeam"));
+  edit("components/chat/ChatComposer.tsx", (code) =>
+    code.replace("multipleModelSelections={multipleModelSelections}\n        onMultiple", "modelTeam={multipleModelSelections}\n        onMultiple"),
+  );
+  // One hook is gone, and another gives back less.
+  renameEverywhere("useQuietThreadShells", "useCalmThreads");
+  edit("hooks/useTheme.ts", (code) => code.replace("    setAppearanceMode,\n    setFollowSystem,", "    setFollowSystem,"));
+  // An attribute that only the stylesheet uses is no reason to switch anything off.
+  edit("components/ChatView.tsx", (code) => code.replace("            data-chat-header\n", ""));
+  // This one still fits on paper, and fails when it is used.
+  renameEverywhere("useEnvironmentProviders", "useProviders");
+  edit("state/environments.ts", (code) =>
+    `${code}\nexport function useEnvironmentProviders(): ReturnType<typeof useProviders> {\n  throw new Error("Use useProviders");\n}\n`,
+  );
+
+  const { status, out } = build();
   assert.equal(status, 0, out);
-  const build = JSON.parse(copy.build());
-  const lost = [...build.offSlots, ...build.offCapabilities].map(({ id }) => id);
-  assert.deepEqual(lost.sort(), [...off].sort());
-  return `${name}: ${off.length === 0 ? "nothing switched off" : `only ${off.join(", ")} off`}`;
-}
+  const { offSlots, offCapabilities } = JSON.parse(published());
+  assert.deepEqual(offSlots.map(({ id }) => id), ["layout", "hero", "header", "composerBar"]);
+  assert.deepEqual(offCapabilities.map(({ id }) => id), ["threads", "appearance"]);
+});
 
-/** A release that cannot build at all must leave the published frontend as it was. */
-async function keepsLastBuild(copy) {
-  if (!FS.existsSync(copy.target)) {
-    FS.mkdirSync(copy.target);
-    FS.writeFileSync(Path.join(copy.target, ".foyer-build.json"), "{}");
+test("T3 Code works in that build, and Foyer's settings say what is off and what crashed", async (t) => {
+  lab = CP.spawn(process.execPath, [Path.join(root, "test/lab/start.mjs"), target]);
+  await new Promise((resolve, reject) => {
+    lab.stdout.on("data", (data) => String(data).includes("ready ") && resolve());
+    lab.on("exit", () => reject(new Error("The lab did not start")));
+  });
+  const { page, context, errors } = await openLab({ config: { features: { sidebarAgents: true } } });
+  t.after(() => context.close());
+  await sendMessage(page, "Sent from the changed release");
+  // The crash takes the list of agents with it, and the rest of the sidebar stays.
+  assert.ok(await page.locator(".fy-nav").isVisible());
+  await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+  await page.getByRole("tab", { name: "Health" }).click();
+  const health = await page.getByRole("tabpanel").innerText();
+  for (const text of ["App layout", "New thread headline", "Chat header", "Composer controls", "Threads", "Light and dark mode", "Use useProviders"]) {
+    assert.ok(health.includes(text), `Health does not name ${text}:\n${health}`);
   }
-  const before = copy.build();
-  FS.writeFileSync(Path.join(copy.web, "main.tsx"), "this is not a program (");
-  const { status } = await copy.update();
-  assert.notEqual(status, 0, "The broken release was published");
-  assert.equal(copy.build(), before, "The last good build changed");
-  return "a release that cannot build leaves the last good build in place";
-}
+  assert.deepEqual(errors.filter((error) => !error.includes("Use useProviders")), []);
+});
 
-const waiting = [keepsLastBuild, ...CASES.map((entry) => (copy) => survives(copy, entry))];
-let failures = 0;
-await Promise.all(
-  Array.from({ length: atOnce }, async (_, index) => {
-    const copy = new Copy(index);
-    for (let work = waiting.shift(); work; work = waiting.shift()) {
-      copy.reset();
-      try {
-        console.log(`ok    ${await work(copy)}`);
-      } catch (error) {
-        failures += 1;
-        console.log(`FAIL  ${String(error.message).split("\n").slice(0, 14).join("\n")}`);
-      }
+test("T3 Code works when Foyer's own code does not arrive", async (t) => {
+  const { page, context } = await openLab();
+  t.after(() => context.close());
+  const chunk = await page.evaluate(async () => {
+    for (const { name } of performance.getEntriesByType("resource")) {
+      if (name.endsWith(".js") && (await (await fetch(name)).text()).includes("fy-dashboard")) return name;
     }
-  }),
-);
-FS.rmSync(work, { recursive: true, force: true });
-console.log(failures === 0 ? "\nAll cases held." : `\n${failures} failed.`);
-process.exitCode = failures === 0 ? 0 : 1;
+  });
+  assert.ok(chunk, "Foyer's code was not found");
+  await page.route(chunk, (route) => route.abort());
+  await page.reload();
+  await page.waitForTimeout(3_000);
+  assert.equal(await page.locator("[class^='fy-']").count(), 0);
+  await sendMessage(page, "Sent without Foyer");
+});
+
+test("T3 Code and the rest of Foyer work when nothing that Foyer reads is there any more", async (t) => {
+  CP.execFileSync("git", ["checkout", "--quiet", "--force", "HEAD"], { cwd: t3 });
+  CP.execFileSync("git", ["clean", "-fdq", "apps/web/src"], { cwd: t3 });
+  // Each file of the host layer asks T3 for something it does not have, so its stand-in takes over.
+  const foyer = Path.join(work, "foyer");
+  for (const name of ["bin", "engine", "src", "package.json"]) FS.cpSync(Path.join(root, name), Path.join(foyer, name), { recursive: true });
+  for (const { id } of CAPABILITIES) FS.appendFileSync(moduleFile(Path.join(foyer, "src/host"), id), '\nexport { gone } from "~/gone";\n');
+  const { status, out } = build(foyer);
+  assert.equal(status, 0, out);
+  const { offSlots, offCapabilities } = JSON.parse(published());
+  assert.deepEqual([offSlots.length, offCapabilities.length], [0, CAPABILITIES.length]);
+
+  const { page, context, errors } = await openLab({ config: { features: { cardLoops: true, cardNotes: true, sidebarAgents: true } } });
+  t.after(() => context.close());
+  await sendMessage(page, "Sent with nothing to read");
+  for (const part of [".fy-nav", ".fy-status", ".fy-modes"]) assert.ok(await page.locator(part).first().isVisible(), `${part} went away as well`);
+  await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  assert.deepEqual(errors, []);
+});
+
+test("a release that does not build, or does not start, leaves the last good build in place", () => {
+  const before = published();
+  for (const [program, reason] of [["this is not a program (", /vp build .* failed/], ['throw new Error("No start");', /smoke test failed/]]) {
+    FS.writeFileSync(Path.join(web, "main.tsx"), program);
+    const { status, out } = build();
+    assert.notEqual(status, 0, "The broken release was published");
+    assert.match(out, reason);
+    assert.equal(published(), before);
+  }
+});

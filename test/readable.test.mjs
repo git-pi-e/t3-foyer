@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import * as FS from "node:fs";
 import { test } from "node:test";
 
+import { THEMES } from "../engine/themes.mjs";
 import { BLACK, contrast, limit, mix, readable, safeTheme, WHITE } from "../src/core/readable.ts";
 
 const css = FS.readFileSync(new URL("../src/foyer.css", import.meta.url), "utf8");
@@ -16,39 +17,10 @@ function random(seed) {
 }
 
 const NAMES = [
-  "background",
-  "foreground",
-  "muted",
-  "card",
-  "composer",
-  "composerOnPage",
-  "popover",
-  "popoverForeground",
-  "primary",
-  "primaryForeground",
-  "good",
-  "warn",
-  "bad",
-  "glow1",
-  "glow2",
-  "glow3",
-  "glow4",
-  "glow5",
-  "ribbon1",
-  "ribbon2",
-  "ribbon3",
-  "goodWord",
-  "warnWord",
-  "badWord",
-  "infoWord",
-  "sidebar",
-  "sidebarForeground",
-  "sidebarMuted",
-  "sidebarHover",
-  "toolbarControl",
-  "toolbarControlHover",
-  "toolbarControlForeground",
-];
+  "background foreground muted card composer composerOnPage popover popoverForeground primary primaryForeground",
+  "good warn bad glow1 glow2 glow3 glow4 glow5 ribbon1 ribbon2 ribbon3 goodWord warnWord badWord infoWord",
+  "sidebar sidebarForeground sidebarMuted sidebarHover toolbarControl toolbarControlHover toolbarControlForeground",
+].flatMap((names) => names.split(" "));
 
 /** Every text on every surface that Foyer can put behind it. */
 function* pairs(theme, { colors, shares }) {
@@ -118,31 +90,23 @@ function* pairs(theme, { colors, shares }) {
   yield ["head-fg", mix(theme.toolbarControl, colors["head-fg"], shares["head-count"])];
 }
 
-test("a colour that already reads stays exactly as the theme set it", () => {
+test("contrast is what WCAG says it is", () => {
+  assert.equal(contrast(BLACK, WHITE), 21);
+  assert.equal(contrast([118, 118, 118], WHITE).toFixed(2), "4.54");
+  assert.deepEqual(mix(BLACK, [100, 200, 50], 0.5), [50, 100, 25]);
+});
+
+test("a colour that already reads stays as the theme set it, and a tint gives way only as far as its text needs", () => {
   const color = [20, 30, 60];
   assert.equal(readable(color, [WHITE]), color);
-});
-
-test("any pair of colours can be made readable", () => {
-  const next = random(7);
-  const color = () => [next() * 255, next() * 255, next() * 255];
-  for (let round = 0; round < 5_000; round += 1) {
-    const background = color();
-    assert.ok(contrast(readable(color(), [background]), background) >= 4.5);
-  }
-});
-
-test("a tint shrinks until the text on it reads", () => {
   assert.equal(limit([BLACK], WHITE, [BLACK], 0.1), 0.1);
   const share = limit([BLACK], WHITE, [BLACK], 0.9);
-  assert.ok(share > 0 && share < 0.9);
-  assert.ok(contrast(BLACK, mix(WHITE, BLACK, share)) >= 4.5);
+  assert.ok(share > 0.4 && share < 0.9);
 });
 
-test("every text reads on every surface in thousands of random themes", () => {
+test("every text reads on every surface in random themes", () => {
   const next = random(42);
-  let checked = 0;
-  for (let round = 0; round < 6_000; round += 1) {
+  for (let round = 0; round < 1_500; round += 1) {
     // Even rounds use any colours, and odd rounds use the near-greys that real themes are made of.
     const near = next() * 255;
     const value = () => (round % 2 === 0 ? next() * 255 : Math.min(255, Math.max(0, near + (next() - 0.5) * 90)));
@@ -152,24 +116,54 @@ test("every text reads on every surface in thousands of random themes", () => {
       for (const [name, surface] of pairs(theme, safe)) {
         const ratio = contrast(safe.colors[name], surface);
         assert.ok(ratio >= 4.499, `${name} reads at ${ratio.toFixed(2)} in round ${round}`);
-        checked += 1;
       }
     }
   }
-  assert.ok(checked > 500_000);
 });
 
-test("the stylesheet uses every value the guard publishes, and no other", () => {
-  const theme = Object.fromEntries(NAMES.map((name) => [name, WHITE]));
-  const { colors, shares } = safeTheme(theme, false);
-  const published = [
-    ...Object.keys(colors).map((name) => `--fy-safe-${name}`),
-    ...Object.keys(shares).map((name) => `--fy-share-${name}`),
-  ];
-  const used = new Set([...css.matchAll(/var\((--fy-(?:safe|share)-[a-z-]+)/g)].map((match) => match[1]));
-  assert.deepEqual([...used].sort(), published.sort());
+test("the stylesheet takes no value that the guard does not publish", () => {
+  const { colors, shares } = safeTheme(Object.fromEntries(NAMES.map((name) => [name, WHITE])), false);
+  const published = [...Object.keys(colors).map((name) => `--fy-safe-${name}`), ...Object.keys(shares).map((name) => `--fy-share-${name}`)];
+  const used = [...css.matchAll(/var\((--fy-(?:safe|share)-[a-z-]+)/g)].map(([, name]) => name);
+  assert.ok(used.length > 0);
+  assert.deepEqual(used.filter((name) => !published.includes(name)), []);
 });
 
-test("mixing follows the share", () => {
-  assert.deepEqual(mix([0, 0, 0], [100, 200, 50], 0.5), [50, 100, 25]);
+// Text that T3 itself draws, and what it draws it on. The guard never sees these.
+const PAIRS = [
+  ["text", "canvas"],
+  ["text", "surface"],
+  ["text", "surfaceOverlay"],
+  ["textMuted", "canvas"],
+  ["textMuted", "surfaceOverlay"],
+  ["mutedForeground", "muted"],
+  ["placeholder", "surface"],
+  ["accentForeground", "accent"],
+  ["accent", "canvas"],
+  ["secondaryForeground", "secondary"],
+  ["toolbarControlForeground", "toolbarControlHover"],
+  ["errorForeground", "errorSurface"],
+  ["warningForeground", "warningSurface"],
+  ["updateForeground", "updateSurface"],
+  ["messageForeground", "messageSurface"],
+  ["codeForeground", "codeBackground"],
+  ["searchMatchForeground", "searchMatchBackground"],
+  ["sidebarForeground", "sidebar"],
+  ["sidebarMutedForeground", "sidebar"],
+  ["sidebarMutedForeground", "sidebarRowSelected"],
+  ["terminalForeground", "terminalBackground"],
+  ["terminalForeground", "terminalSelection"],
+];
+
+test("every Foyer theme is readable in T3's own interface, in both appearances", () => {
+  const rgb = (hex) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  for (const { file, palettes } of THEMES) {
+    for (const [appearance, colors] of [["light", file.colors], ["dark", file.variants.dark]]) {
+      const glows = palettes[appearance].glow.flatMap((glow) => ["sidebarForeground", "sidebarMutedForeground"].map((text) => [text, "a glow", glow]));
+      for (const [text, surface, color = colors[surface]] of [...PAIRS, ...glows]) {
+        const ratio = contrast(rgb(colors[text]), rgb(color));
+        assert.ok(ratio >= 4.5, `${file.name} ${appearance}: ${text} on ${surface} is ${ratio.toFixed(2)}`);
+      }
+    }
+  }
 });

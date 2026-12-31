@@ -1,23 +1,28 @@
+// What Home and the sidebar show, worked out from threads, projects and settings.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { greeting, joinPath, slug, webLink, when } from "../src/core/format.ts";
+import { greeting, webLink, when } from "../src/core/format.ts";
 import {
   activity,
+  addedProject,
+  categoryStep,
+  filterKeys,
   inbox,
   modelTrends,
+  movedNotes,
   nextStep,
   nextStepFrom,
+  nextWaiting,
   parseMetrics,
   projectBars,
+  projectNamed,
   readyToReview,
-  running,
   sparkline,
   swarmPrompt,
   workspaceOf,
   writableFolder,
 } from "../src/core/model.ts";
-import { lastOf } from "../src/core/once.ts";
 
 const NOW = Date.parse("2026-12-24T16:00:00");
 const HOUR = 3_600_000;
@@ -57,10 +62,12 @@ const project = (key, root = `/Users/me/${key}`) => ({
 });
 const swarm = (prompt) => ({ swarm: { count: 3, prompt } });
 
-test("requests lead the inbox and never expire", () => {
+test("requests lead the inbox and never expire, and failures leave it once they are old, settled or snoozed", () => {
   const items = inbox(
     [
       thread("old failure", { state: "failed", updatedAt: NOW - 30 * DAY }),
+      thread("settled failure", { state: "failed", settled: true }),
+      thread("snoozed stop", { state: "interrupted", snoozed: true }),
       thread("failure", { state: "failed" }),
       thread("old question", { state: "input", updatedAt: NOW - 90 * DAY, settled: true }),
       thread("approval", { state: "approval" }),
@@ -70,15 +77,6 @@ test("requests lead the inbox and never expire", () => {
     NOW,
   );
   assert.deepEqual(items.map((item) => item.thread.id), ["approval", "old question", "failure"]);
-});
-
-test("settled and snoozed failures leave the inbox", () => {
-  const items = inbox(
-    [thread("a", { state: "failed", settled: true }), thread("b", { state: "interrupted", snoozed: true })],
-    7,
-    NOW,
-  );
-  assert.equal(items.length, 0);
 });
 
 test("only unread, unsettled threads are ready to review", () => {
@@ -102,43 +100,16 @@ test("activity counts a project's threads across its machines", () => {
   assert.deepEqual(projectBars(entries, 7, NOW).items.map(({ label, value }) => [label, value]), [["a", 2]]);
 });
 
-test("the last answer is kept for the same values, and worked out again for any other", () => {
-  let runs = 0;
-  const total = lastOf((list, extra = 0) => {
-    runs += 1;
-    return { sum: list.reduce((sum, value) => sum + value, extra) };
-  });
-  const list = [1, 2];
-  const first = total(list);
-  assert.equal(total(list), first, "the same object for the same list");
-  assert.equal(runs, 1);
-  // A list with the same numbers is another list, because nobody says it was not edited.
-  assert.notEqual(total([1, 2]), first);
-  assert.deepEqual(total(list, 5), { sum: 8 });
-  // One more value is another question, also when it is the default.
-  assert.deepEqual(total(list), { sum: 3 });
-  assert.equal(runs, 4);
-});
-
-test("everyone gets the same workspace until a list is replaced", () => {
-  const projects = [project("a"), project("b")];
-  const threads = [thread("1"), thread("2", { projectRef: "m:b", state: "failed" })];
+test("nothing draws again while the lists are the same, and nothing old is shown once one is replaced", () => {
+  const projects = [project("a")];
+  const threads = [thread("1"), thread("2", { state: "failed" })];
   const first = workspaceOf(projects, threads);
   assert.equal(workspaceOf(projects, threads), first);
-  assert.equal(first.projectOf(threads[1]).key, "b");
   assert.equal(inbox(threads, 7, NOW), inbox(threads, 7, NOW));
-  // A thread that changes arrives in a new list, and then nothing old may be handed out.
   const later = [thread("1", { state: "approval" }), threads[1]];
-  const second = workspaceOf(projects, later);
-  assert.notEqual(second, first);
-  assert.equal(second.projects.find(({ project: { key } }) => key === "a").threads[0].state, "approval");
+  assert.equal(workspaceOf(projects, later).projects[0].threads[0].state, "approval");
   assert.deepEqual(inbox(later, 7, NOW).map(({ thread: { id } }) => id), ["1", "2"]);
-  assert.deepEqual(inbox(threads, 7, NOW).map(({ thread: { id } }) => id), ["2"]);
-  // The clock and the written questions count as well.
   assert.equal(inbox(threads, 7, NOW + 30 * DAY).length, 0);
-  assert.deepEqual(inbox([thread("1")], 7, NOW, new Map([["m:1", "Blue or green?"]])).map(({ tag }) => tag), ["Question"]);
-  assert.equal(running(later), running(later));
-  assert.deepEqual(running([thread("w", { state: "working" })]).map(({ id }) => id), ["w"]);
 });
 
 test("trends place each thread on its local day and compare with the window before", () => {
@@ -149,6 +120,7 @@ test("trends place each thread on its local day and compare with the window befo
   );
   assert.deepEqual(items[0].points, [0, 0, 0, 0, 0, 1, 1]);
   assert.equal(items[0].delta, "+1 vs before");
+  for (const points of [[], [4], [0, 0]]) assert.doesNotMatch(sparkline(points), /NaN/, "A line without a rise still draws");
 });
 
 test("the next step comes from a Next line, a Next section or an open box", () => {
@@ -162,10 +134,10 @@ test("the next step comes from a Next line, a Next section or an open box", () =
 
 test("the user's own next step wins over the vault and the last thread", () => {
   const notes = { nextStep: "Mine", nextStepAt: 5 };
-  assert.equal(nextStep(notes, "Vault", [thread("t")]).source, "note");
-  assert.equal(nextStep(undefined, "Vault", [thread("t")]).source, "vault");
+  assert.equal(nextStep(notes, "Vault", [thread("t")]).text, "Mine");
+  assert.equal(nextStep(undefined, "Vault", [thread("t")]).text, "Vault");
   assert.equal(nextStep(undefined, "", [thread("t")]).text, "Pick up “t”");
-  assert.equal(nextStep(undefined, "", []).source, "none");
+  assert.equal(nextStep(undefined, "", []).text, "");
 });
 
 test("swarm mode leaves commands and empty prompts alone", () => {
@@ -199,10 +171,12 @@ test("a folder is writable only inside a project on this machine", () => {
   assert.equal(writableFolder(entries, "m", ""), null);
 });
 
-test("sparklines handle flat, single and empty series", () => {
-  assert.equal(sparkline([]), "");
-  assert.equal(sparkline([4]), "M0.0 14.0L100.0 14.0");
-  assert.equal(sparkline([0, 1]), "M0.0 26.0L100.0 2.0");
+test("the greeting follows the clock, and only what is from today shows a time", () => {
+  assert.equal(greeting(" Ada ", new Date(2026, 0, 1, 9)), "Good morning, Ada.");
+  assert.equal(greeting("", new Date(2026, 0, 1, 2)), "Good evening.");
+  // Some languages count the hours to 12 and others to 24.
+  assert.match(when(NOW - HOUR, NOW), /\b(3|15)\D00/);
+  assert.match(when(NOW - 3 * DAY, NOW), /21/);
 });
 
 test("links from settings can only open web pages", () => {
@@ -213,11 +187,86 @@ test("links from settings can only open web pages", () => {
   }
 });
 
-test("text helpers", () => {
-  assert.equal(greeting(" Ada ", new Date(2026, 0, 1, 9)), "Good morning, Ada.");
-  assert.equal(greeting("", new Date(2026, 0, 1, 2)), "Good evening.");
-  assert.equal(slug("Gallery Guide!"), "gallery-guide");
-  assert.equal(joinPath("/a/", "/b/", "", "c.md"), "/a/b/c.md");
-  assert.match(when(NOW - HOUR, NOW), /3:00/);
-  assert.match(when(NOW - 3 * DAY, NOW), /21/);
+test("the next waiting thread is the one after this, and after the last the first again", () => {
+  const item = (key, severity = "ask") => ({ severity, thread: { key } });
+  const items = [item("a"), item("b"), item("broken", "bad"), item("c")];
+  const next = (list, current) => nextWaiting(list, current)?.key ?? null;
+  assert.deepEqual(["a", "b", "c", "elsewhere"].map((current) => next(items, current)), ["b", "c", "a", "a"]);
+  assert.equal(next([item("a")], "a"), null);
+  assert.equal(next([item("broken", "bad")], ""), null);
+});
+
+test("the project that T3's dialog added is told apart from others", () => {
+  const added = (now, shown, hasLanded = false) => addedProject({ known: new Set(["a", "b"]), now, shown, hasLanded });
+  // T3 shows it before the list has it.
+  assert.equal(added(["a", "b"], "new", true), null);
+  // An agent or another machine brings one, and nobody asked for that.
+  assert.equal(added(["a", "b", "x"], null), null);
+  assert.equal(added(["a", "b", "x"], "a"), null);
+  assert.equal(added(["a", "b", "x", "new"], "new"), "new");
+  // The folder was a project already. Without the dialog having gone there, it is only a page the person opened.
+  assert.equal(added(["a", "b"], "b", true), "b");
+  assert.equal(added(["a", "b"], "b", false), null);
+});
+
+test("project settings follow a project when Git names it", () => {
+  const notes = (category, more = {}) => ({ category, tags: [], link: "", nextStep: "", nextStepAt: 0, ...more });
+  const repo = { key: "repo:x", members: [{ ref: "mac:1" }, { ref: "server:2" }] };
+  const moved = (saved, projects = [repo]) => movedNotes(projects, saved, ["work", "fun"]);
+  assert.deepEqual(moved({ "mac:1": notes("work"), other: notes("fun") }), { notes: { "repo:x": notes("work"), other: notes("fun") }, copies: [] });
+  // What is known under the lasting name wins, and gaps are filled.
+  assert.deepEqual(moved({ "mac:1": notes("work", { link: "l" }), "repo:x": notes("fun") }), { notes: { "repo:x": notes("fun", { link: "l" }) }, copies: [{ key: "repo:x", category: "fun" }] });
+  assert.deepEqual(moved({ "mac:1": notes("work"), "repo:x": notes("") }), { notes: { "repo:x": notes("work") }, copies: [] });
+  // A category that was removed does not count, and the one that was just chosen does.
+  assert.deepEqual(moved({ "mac:1": notes("work"), "repo:x": notes("gone") }), { notes: { "repo:x": notes("work") }, copies: [] });
+  assert.equal(moved({ "repo:x": notes("fun") }), null);
+  // A plain folder keeps its id as its name.
+  assert.equal(moved({ "mac:3": notes("work") }, [{ key: "mac:3", members: [{ ref: "mac:3" }] }]), null);
+  // What was stored under the old name still finds the project.
+  assert.equal(projectNamed([{ project: repo }], "mac:1")?.project, repo);
+  assert.equal(projectNamed([{ project: repo }], "mac:9"), undefined);
+});
+
+test("a category filters by every group of T3's that holds one of its projects and is in its list", () => {
+  const groups = [
+    { key: "repo", refs: ["mac:1", "server:9"], listed: true },
+    { key: "notes", refs: ["mac:2"], listed: true },
+    { key: "archived", refs: ["mac:3"], listed: false },
+  ];
+  assert.deepEqual(filterKeys(groups, ["server:9", "mac:1", "mac:2", "mac:3"]), ["repo", "notes"]);
+  assert.deepEqual(filterKeys(groups, ["mac:7"]), []);
+});
+
+test("a category follows its projects, and gives way to a filter chosen in T3", () => {
+  const step = (set, current, wanted, { loaded = ["a", "b", "c", "x"], ready = true } = {}) => categoryStep({ set, current, wanted, loaded, ready });
+  const plain = (keys) => ({ own: keys, filter: keys });
+  assert.equal(step(["a", "b"], ["b", "a"], ["a", "b"]), null);
+  assert.deepEqual(step(["a"], ["a"], ["a", "b"]), plain(["a", "b"]));
+  assert.deepEqual(step(["a", "b"], ["a", "b"], ["a"]), plain(["a"]));
+  assert.deepEqual(step(["a"], ["a"], []), plain([]));
+  // Another choice in T3's menu, or its cross.
+  assert.equal(step(["a", "b"], ["a"], ["a", "b"]), "leave");
+  assert.equal(step(["a"], [], ["a"]), "leave");
+  assert.equal(step(["a"], ["x"], ["a"]), "leave");
+  assert.equal(step([], ["x"], []), "leave");
+  // T3 added the project of a thread that was opened. The category still follows its own projects.
+  assert.equal(step(["a"], ["a", "x"], ["a"]), null);
+  assert.deepEqual(step(["a"], ["a", "x"], ["a", "b"]), { own: ["a", "b"], filter: ["a", "b", "x"] });
+  assert.deepEqual(step(["a", "b"], ["a", "b", "x"], ["a"]), { own: ["a"], filter: ["a", "x"] });
+  assert.deepEqual(step(["a"], ["a", "x"], ["a", "x"]), { own: ["a", "x"], filter: ["a", "x"] });
+  // A machine was hidden in T3, and shown again.
+  assert.deepEqual(step(["a", "b"], ["a"], ["a"]), plain(["a"]));
+  assert.deepEqual(step(["a", "b"], ["a", "x"], ["a"]), { own: ["a"], filter: ["a", "x"] });
+  // The only machine was hidden while a thread from elsewhere was in the list. The category waits for it.
+  assert.deepEqual(step(["a"], ["a", "x"], []), plain([]));
+  assert.deepEqual(step(["a"], ["x"], []), plain([]));
+  assert.deepEqual(step([], [], ["a"]), plain(["a"]));
+  // With a machine offline, only what nobody has heard of stays. What was sorted out or archived goes.
+  const offline = { loaded: ["a", "c"], ready: false };
+  assert.equal(step(["a", "b"], ["a", "b"], ["a"], offline), null);
+  assert.deepEqual(step(["a", "c"], ["a", "c"], ["a"], offline), plain(["a"]));
+  assert.equal(step(["a"], ["a"], [], { loaded: [], ready: false }), null);
+  // The category was deleted.
+  assert.equal(step(["a"], ["a"], null), "clear");
+  assert.equal(step(["a"], ["x"], null), "leave");
 });
