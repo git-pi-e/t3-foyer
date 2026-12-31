@@ -12,7 +12,7 @@ An unofficial [custom frontend](https://github.com/pingdotgg/t3code/blob/main/do
 
 [Install](#install) · [Every feature](docs/features.md) · [Themes](#themes) · [Settings](docs/customize.md) · [Develop](docs/develop.md)
 
-[![Foyer in use: an answer to an agent's question, and a swipe between groups of projects. Click for the whole film](docs/film/foyer-preview.webp)](docs/film/foyer.mp4)
+[![Three waiting threads leave T3 Code's plain list and become an inbox, then light turns the window into Foyer. Click for the whole film](docs/film/foyer-preview.webp)](docs/film/foyer.mp4)
 
 </div>
 
@@ -124,7 +124,7 @@ It started with a [video by @emilylai](https://x.com/emilylai/status/21355165700
 - [T3 Thread Tree](https://github.com/lakardion/t3-thread-tree): going from one waiting thread to the next
 - [Captains](https://github.com/SoulSniper-V2/captains): install steps for a person and an agent side by side
 
-Photos from Wikimedia Commons: [Harbor](https://commons.wikimedia.org/wiki/File:Badebro_(Unsplash).jpg) by Pierre Rindsig, Valley by David Marcu, Coast by Salvatore Gerace, [Mist](https://commons.wikimedia.org/wiki/File:Misty_Mountains_(Unsplash_zR40wedS1aQ).jpg) by James Bloedel (all CC0), and Orbit by NASA Earth Observatory. The film's type is [Inter](https://rsms.me/inter/) (OFL).
+Photos from Wikimedia Commons: [Harbor](https://commons.wikimedia.org/wiki/File:Badebro_(Unsplash).jpg) by Pierre Rindsig, Valley by David Marcu, Coast by Salvatore Gerace, [Mist](https://commons.wikimedia.org/wiki/File:Misty_Mountains_(Unsplash_zR40wedS1aQ).jpg) by James Bloedel (all CC0), and Orbit by NASA Earth Observatory. The film's type is [DM Sans](https://fonts.google.com/specimen/DM+Sans), and [Instrument Serif](https://fonts.google.com/specimen/Instrument+Serif) on its poster (both OFL).
 
 ## License
 
