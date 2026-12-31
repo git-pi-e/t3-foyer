@@ -33,7 +33,7 @@ function sandbox() {
     const folder = at("package");
     write("package/build/index.html", page);
     write(`package/build/assets/${page}.js`, page);
-    write("package/build/.foyer-build.json", JSON.stringify({ foyer: "1.0.0", t3: builtFor }, null, 2));
+    write("package/build/.foyer-build.json", JSON.stringify({ foyer: "1.0.0", t3: builtFor, builtAt: page }, null, 2));
     for (const theme of THEMES) write(`package/themes/${theme}.json`, JSON.stringify({ css: MARK, page }));
     FS.copyFileSync(Path.join(root, "install.sh"), Path.join(folder, "t3-foyer"));
     FS.copyFileSync(Path.join(root, "install.ps1"), Path.join(folder, "install.ps1"));
@@ -49,23 +49,25 @@ function sandbox() {
   // Stand-ins, so the test never touches the background jobs of this computer.
   for (const tool of ["launchctl", "systemctl"]) write(`tools/${tool}`, `#!/bin/sh\necho "$@" >>"${at("jobs.log")}"\n`, 0o755);
   if (!isWindows) env.PATH = `${at("tools")}:${process.env.PATH}`;
-  const spawn = (program, args, input) => {
-    const { status, stdout, stderr, error } = CP.spawnSync(program, args, { env, input, encoding: "utf8", cwd: home });
+  const spawn = (program, args, more = {}) => {
+    const { status, stdout, stderr, error } = CP.spawnSync(program, args, { env, encoding: "utf8", cwd: home, ...more });
     if (error) throw error;
     return { status, out: `${stdout}${stderr}` };
   };
   const install = () =>
     isWindows
       ? spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", `Get-Content -Raw '${Path.join(root, "install.ps1")}' | Invoke-Expression`])
-      : spawn("/bin/sh", [], FS.readFileSync(Path.join(root, "install.sh")));
+      : spawn("/bin/sh", [], { input: FS.readFileSync(Path.join(root, "install.sh")) });
   const command = isWindows ? ".t3-foyer/bin/t3-foyer.cmd" : ".local/bin/t3-foyer";
-  const run = (...args) => (isWindows ? spawn("cmd", ["/d", "/c", at(command), ...args]) : spawn(at(command), args));
+  // cmd needs the whole line in quotes of its own, because the folder has a space and an & in its name.
+  const run = (...args) =>
+    isWindows ? spawn("cmd", ["/d", "/s", "/c", `""${at(command)}" ${args.join(" ")}"`], { windowsVerbatimArguments: true }) : spawn(at(command), args);
   const page = () => read(".t3/frontends/t3-foyer/index.html");
   const works = (result) => {
     assert.equal(result.status, 0, result.out);
     return result.out;
   };
-  return { home, at, write, read, t3, release, show, install, run, command, page, works, target: at(".t3/frontends/t3-foyer") };
+  return { home, at, write, read, t3, release, show, install, run, command, page, works, env, target: at(".t3/frontends/t3-foyer") };
 }
 
 const exists = FS.existsSync;
@@ -80,9 +82,10 @@ test("installs, updates, goes back and leaves", () => {
   assert.ok(exists(at(command)));
   assert.match(works(run("status")), /installed +1\.0\.0-nightly\.1\s+Foyer built for +1\.0\.0-nightly\.1\s+T3 Code is showing +another frontend/);
 
-  // The person throws one theme out, puts their own in place of the other, and then T3 Code updates.
+  // The person throws one theme out, puts their own in place of the other, copies it, and then T3 Code updates.
   FS.rmSync(at(".t3/userdata/themes/foyer.json"));
   write(".t3/userdata/themes/foyer-coast.json", "mine");
+  write(".t3/userdata/themes/my-own.json", JSON.stringify({ css: MARK }));
   t3("1.0.0-nightly.2");
   release("1.0.0-nightly.2");
   assert.match(works(run("update", "--if-needed")), /another frontend/);
@@ -94,7 +97,8 @@ test("installs, updates, goes back and leaves", () => {
   assert.ok(!exists(at(".t3/userdata/themes/foyer.json")));
   assert.equal(read(".t3/userdata/themes/foyer-coast.json"), "mine");
 
-  // Going back holds until the person asks for an update.
+  // Going back holds until the person asks for an update. Getting the same build twice in between changes nothing.
+  works(run("update"));
   works(run("rollback"));
   assert.equal(page(), "1.0.0-nightly.1");
   works(run("update", "--if-needed"));
@@ -110,7 +114,7 @@ test("installs, updates, goes back and leaves", () => {
   show(null);
   assert.match(works(run("uninstall")), /Foyer is gone/);
   for (const gone of [target, at(".t3-foyer"), at(command)]) assert.ok(!exists(gone), gone);
-  assert.deepEqual(FS.readdirSync(at(".t3/userdata/themes")), ["foyer-coast.json"]);
+  assert.deepEqual(FS.readdirSync(at(".t3/userdata/themes")), ["foyer-coast.json", "my-own.json"]);
   assert.deepEqual(FS.readdirSync(at(".t3/frontends")), []);
 });
 
@@ -126,7 +130,7 @@ test("a build that is not there, or is not the right one, changes nothing", () =
   release("2.0.0", { builtFor: "1.9.0" });
   assert.match(run("update").out, /not a build of Foyer for T3 Code 2\.0\.0/);
   FS.writeFileSync(at("releases/t3-v2.0.0/t3-foyer.tar.gz"), "half a file");
-  assert.equal(run("update").status, 1);
+  assert.match(run("update").out, /not a build of Foyer/);
   assert.equal(page(), "1.0.0");
   assert.deepEqual(FS.readdirSync(at(".t3/frontends")), ["t3-foyer"]);
   assert.ok(exists(target));
@@ -170,4 +174,14 @@ test("auto-update adds one background job, and takes it out again", () => {
   if (process.platform === "linux") assert.match(read("jobs.log"), /enable --now t3-foyer\.timer/);
   works(run("auto-update", "off"));
   assert.match(works(run("status")), /Auto-update {9}off/);
+});
+
+test("PowerShell runs the command where scripts are not allowed", { skip: !isWindows }, () => {
+  const { at, t3, release, install, works, env } = sandbox();
+  t3("1.0.0");
+  release("1.0.0");
+  works(install());
+  const line = `$env:Path = '${at(".t3-foyer/bin")};' + $env:Path; t3-foyer status`;
+  const { stdout, stderr } = CP.spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Restricted", "-Command", line], { env, encoding: "utf8" });
+  assert.match(stdout, /Foyer built for +1\.0\.0/, stderr);
 });

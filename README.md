@@ -134,4 +134,6 @@ It started with a [video by @emilylai](https://x.com/emilylai/status/21355165700
 
 Photos from Wikimedia Commons: [Harbor](https://commons.wikimedia.org/wiki/File:Badebro_(Unsplash).jpg) by Pierre Rindsig, Valley by David Marcu, Coast by Salvatore Gerace, [Mist](https://commons.wikimedia.org/wiki/File:Misty_Mountains_(Unsplash_zR40wedS1aQ).jpg) by James Bloedel (all CC0), and Orbit by NASA Earth Observatory. The film's type is [Inter](https://rsms.me/inter/) (OFL).
 
-Foyer is unofficial. It is not affiliated with T3 Code or the company behind it.
+## License
+
+[MIT](LICENSE). Foyer is unofficial, and not affiliated with T3 Code or the company behind it.

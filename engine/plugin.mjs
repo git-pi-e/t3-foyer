@@ -54,11 +54,10 @@ function iconModule(library, kernel) {
  *   disabledSlots: string[],
  *   disabledCapabilities: string[],
  *   buildInfo: Record<string, unknown>,
- *   defaults: unknown,
  * }} options
  */
 export function foyerPlugin(options) {
-  const { buildInfo, defaults } = options;
+  const { buildInfo } = options;
   // Vite reports real paths, so a checkout behind a symlink would never match otherwise.
   const webSrc = FS.realpathSync(options.webSrc);
   const foyerSrc = FS.realpathSync(options.foyerSrc);
@@ -88,7 +87,6 @@ export function foyerPlugin(options) {
     config: () => ({
       define: {
         __FOYER_BUILD__: JSON.stringify(buildInfo),
-        __FOYER_DEFAULTS__: JSON.stringify(defaults),
       },
     }),
     async resolveId(source, importer, resolveOptions) {

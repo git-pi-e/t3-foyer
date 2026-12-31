@@ -10,8 +10,9 @@ on:
     - cron: "17 * * * *"
   push:
     branches: [main]
-    paths: [bin/**, engine/**, src/**, foyer.config.json, install.sh, install.ps1, .github/workflows/builds.yml]
+    paths: [bin/**, engine/**, src/**, install.sh, install.ps1, .github/workflows/builds.yml]
   pull_request:
+    paths: [install.sh, install.ps1, test/install.test.mjs, .github/workflows/builds.yml]
 
 permissions:
   contents: write
@@ -20,7 +21,7 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
-  # Without the variable BUILDS, only a run by hand does anything. A skipped job costs no minutes.
+  # Without the variable BUILDS, only a run by hand builds anything. A skipped job costs no minutes.
   plan:
     if: github.event_name == 'workflow_dispatch' || (vars.BUILDS == 'on' && github.event_name != 'pull_request')
     runs-on: ubuntu-latest
@@ -41,7 +42,8 @@ jobs:
           # A new Foyer rebuilds both. The hourly run only makes what is missing.
           missing=()
           for version in $newest; do
-            if [ "$GITHUB_EVENT_NAME" != schedule ] || ! gh release view "t3-v$version" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$(gh release view "t3-v$version" -R "$GITHUB_REPOSITORY" --json assets \
+              --jq '[.assets[] | select(.state == "uploaded")] | length' 2>/dev/null)" != 1 ]; then
               missing+=("$version")
             fi
           done
@@ -85,5 +87,5 @@ jobs:
       - run: |
           gh release list --limit 200 --json tagName --jq '
             [.[].tagName | select(startswith("t3-v"))]
-            | (map(select(contains("-nightly")))[12:] + map(select(contains("-") | not))[4:])[]' |
+            | (map(select(contains("-nightly")))[12:] + map(select(contains("-nightly") | not))[4:])[]' |
             while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done

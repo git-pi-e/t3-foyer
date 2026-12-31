@@ -18,10 +18,8 @@ function read(): boolean {
     // The address counts first, because the first icons are drawn before `isOff` in slot.tsx has stored it.
     const flag = /[?&#]foyer=(on|off)\b/.exec(window.location.href)?.[1];
     if (flag === "off" || (flag !== "on" && window.localStorage.getItem("foyer:off") === "1")) return false;
-    const chosen = (settings: unknown) => (settings as { features?: { t3Icons?: unknown } } | null)?.features?.t3Icons;
-    const saved = chosen(JSON.parse(window.localStorage.getItem("foyer:config:v1") ?? "null"));
-    if (typeof saved === "boolean") return saved;
-    return typeof __FOYER_DEFAULTS__ === "undefined" || chosen(__FOYER_DEFAULTS__) !== false;
+    const saved = JSON.parse(window.localStorage.getItem("foyer:config:v1") ?? "null") as { features?: { t3Icons?: unknown } } | null;
+    return saved?.features?.t3Icons !== false;
   } catch {
     return true;
   }

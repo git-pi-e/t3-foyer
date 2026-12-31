@@ -28,7 +28,7 @@ get_node() {
   part=$(mktemp -d "$tools/part.XXXXXX")
   curl -fsSL --retry 3 -o "$part/node.tar.gz" "https://nodejs.org/dist/v$NODE/node-v$NODE-$kind.tar.gz" ||
     fail "Node could not be downloaded from nodejs.org. Check the connection and run this again."
-  echo "$sum  $part/node.tar.gz" | shasum -a 256 -c - >/dev/null 2>&1 ||
+  echo "$sum  $part/node.tar.gz" | { sha256sum -c - || shasum -a 256 -c -; } >/dev/null 2>&1 ||
     fail "The Node download is not the file Foyer expects, so it was not used."
   mkdir "$part/node"
   tar -xzf "$part/node.tar.gz" -C "$part/node" --strip-components 1 --exclude '*/include/*' --exclude '*/share/*'

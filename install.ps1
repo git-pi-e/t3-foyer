@@ -41,7 +41,8 @@
     $file = Join-Path $T3 'userdata\desktop-settings.json'
     if (-not (Test-Path $file)) { return $false }
     $shown = (Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json).customFrontend.directory
-    [bool]$shown -and $shown.TrimEnd('\') -eq $Target
+    # T3 writes down the real path, which differs when a folder on the way is a link.
+    [bool]$shown -and ($shown.TrimEnd('\') -eq $Target -or $shown.TrimEnd('\') -like '*\frontends\t3-foyer')
   }
 
   function Test-OurTheme([string]$File) {
@@ -50,8 +51,9 @@
 
   # An open window holds files of the old build, so its folder cannot be swapped as a whole.
   # T3 Code reloads when index.html changes, so that one comes last, and only then do the old files go.
+  # The marker comes last too. A copy that stopped halfway then fits no version, and the next update does it again.
   function Copy-Build([string]$From, [string]$To) {
-    foreach ($step in @(@('/E', '/XF', 'index.html'), @('/MIR'))) {
+    foreach ($step in @(@('/E', '/XF', 'index.html', $Marker), @('/MIR'))) {
       & "$Tools\robocopy.exe" $From $To @step /R:3 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
       if ($LASTEXITCODE -ge 8) { throw "$To could not be written. Close T3 Code and run this again." }
     }
@@ -60,7 +62,10 @@
   function Publish-Build([string]$From) {
     if ((Test-Path $Target) -and -not (Test-Path (Join-Path $Target $Marker))) { throw "$Target was not made by Foyer, so it stays as it is." }
     New-Item -ItemType Directory -Force $Kept | Out-Null
-    if (Test-Path $Target) { Copy-Build $Target $Previous }
+    # Getting the same build again, or mending half a copy, must not cost the one that rollback goes to.
+    if ((Get-BuiltFor $Target) -and (Get-Content "$Target\$Marker" -Raw) -ne (Get-Content "$From\$Marker" -Raw)) { Copy-Build $Target $Previous }
+    New-Item -ItemType Directory -Force $Target | Out-Null
+    Set-Content (Join-Path $Target $Marker) '{}'
     Copy-Build $From $Target
   }
 
@@ -72,7 +77,9 @@
       & "$Tools\curl.exe" -fsSL -o "$part\foyer.tar.gz" "$Releases/t3-v$Version/t3-foyer.tar.gz"
       if ($LASTEXITCODE -in 22, 37) { throw "There is no Foyer for T3 Code $Version. The newest T3 Code gets one within about an hour of its release, so update T3 Code, or try again later. Nothing was changed." }
       if ($LASTEXITCODE -ne 0) { throw 'The download did not finish. Check the connection and run this again. Nothing was changed.' }
-      & "$Tools\tar.exe" -xzf "$part\foyer.tar.gz" -C $part
+      # Without a path, because tar loses letters that the system's code page does not have.
+      Push-Location $part
+      try { & "$Tools\tar.exe" -xzf foyer.tar.gz } finally { Pop-Location }
       if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$part\build\index.html") -or (Get-BuiltFor "$part\build") -ne $Version) {
         throw "The download is not a build of Foyer for T3 Code $Version, so it was not used."
       }
@@ -89,19 +96,28 @@
         Move-Item "$theme.tmp" $theme -Force
       }
       New-Item -ItemType Directory -Force $Bin | Out-Null
-      Copy-Item "$part\install.ps1" "$Bin\t3-foyer.ps1" -Force
-      # On one line, because uninstall takes this file away while it runs.
-      Set-Content "$Bin\t3-foyer.cmd" "@powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0t3-foyer.ps1`" %* & exit /b" -Encoding ASCII
+      # Only the .cmd is on the PATH. PowerShell would pick a .ps1 beside it, and refuse to run that on most computers.
+      Copy-Item "$part\install.ps1" "$Kept\t3-foyer.ps1" -Force
+      # The goto ends the file before PowerShell starts, because uninstall takes it away while it runs.
+      Set-Content "$Bin\t3-foyer.cmd" "@(goto) 2>nul & powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0..\t3-foyer.ps1`" %*" -Encoding ASCII
     } finally {
       Remove-Item $part -Recurse -Force
     }
   }
 
   function Set-OnPath([bool]$Wanted) {
-    $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+    # As it is written, because [Environment] would replace each %NAME% in it for good.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    $path = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
     $others = @("$path" -split ';' | Where-Object { $_ -and $_ -ne $Bin })
     $next = if ($Wanted) { $others + $Bin } else { $others }
-    if (($next -join ';') -ne $path) { [Environment]::SetEnvironmentVariable('Path', ($next -join ';'), 'User') }
+    if (($next -join ';') -ne $path) {
+      $key.SetValue('Path', ($next -join ';'), 'ExpandString')
+      # Only this tells open programs that the variables changed.
+      [Environment]::SetEnvironmentVariable('T3_FOYER_CHANGED', '1', 'User')
+      [Environment]::SetEnvironmentVariable('T3_FOYER_CHANGED', $null, 'User')
+    }
+    $key.Close()
   }
 
   function Install-Foyer {
@@ -154,8 +170,8 @@ Later, in a new terminal:
     if ($Mode -notin 'on', 'off') { throw 'Use t3-foyer auto-update on, or t3-foyer auto-update off.' }
     Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
     if ($Mode -eq 'on') {
-      if (-not (Test-Path "$Bin\t3-foyer.ps1")) { throw 'Auto-update runs the t3-foyer command, which is not there. Run the installer first.' }
-      $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Bin\t3-foyer.ps1`" update --if-needed"
+      if (-not (Test-Path "$Kept\t3-foyer.ps1")) { throw 'Auto-update runs the t3-foyer command, which is not there. Run the installer first.' }
+      $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$Kept\t3-foyer.ps1`" update --if-needed"
       $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1)
       $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
       Register-ScheduledTask -TaskName $Task -Action $action -Trigger $trigger -Settings $settings | Out-Null
@@ -175,7 +191,11 @@ Later, in a new terminal:
   function Uninstall-Foyer {
     if (Test-Shown) { throw 'T3 Code is showing Foyer. Choose View > Restore Bundled Frontend first, and then run this again. Nothing was removed.' }
     Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
-    if (Test-Path $Themes) { Get-ChildItem "$Themes\*.json" | Where-Object { Test-OurTheme $_.FullName } | Remove-Item }
+    # By name, because a copy that someone changed still carries Foyer's mark.
+    foreach ($name in 'foyer', 'foyer-coast', 'foyer-valley', 'foyer-orbit') {
+      $theme = Join-Path $Themes "$name.json"
+      if ((Test-Path $theme) -and (Test-OurTheme $theme)) { Remove-Item $theme }
+    }
     if (Test-Path (Join-Path $Target $Marker)) { Remove-Item $Target -Recurse -Force }
     Set-OnPath $false
     if (Test-Path $Kept) { Remove-Item $Kept -Recurse -Force }

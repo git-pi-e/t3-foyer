@@ -48,7 +48,7 @@ function sourceHash() {
     if (FS.statSync(path).isDirectory()) return FS.readdirSync(path).sort().forEach((name) => visit(Path.join(path, name)));
     hash.update(Path.relative(root, path)).update(FS.readFileSync(path));
   };
-  for (const name of ["src", "engine", "foyer.config.json"]) visit(Path.join(root, name));
+  for (const name of ["src", "engine"]) visit(Path.join(root, name));
   return hash.digest("hex").slice(0, 16);
 }
 
@@ -104,7 +104,7 @@ test("the background job reads the last commit, not the files being edited", () 
   const root = Path.resolve(import.meta.dirname, "..");
   const copy = Path.join(home, "foyer");
   const git = (...args) => CP.execFileSync("git", ["-C", copy, "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args]);
-  for (const name of ["bin", "engine", "src", "foyer.config.json", "package.json"]) {
+  for (const name of ["bin", "engine", "src", "package.json"]) {
     FS.cpSync(Path.join(root, name), Path.join(copy, name), { recursive: true });
   }
   git("init", "-q");

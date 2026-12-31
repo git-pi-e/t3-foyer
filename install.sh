@@ -59,8 +59,9 @@ place() {
   mv "$2.$$.tmp" "$2"
 }
 
-# Puts a finished build in place, and keeps the one that was there.
+# Puts a finished build in place, and keeps the one that was there. Between the two moves there is no frontend, so nothing may interrupt them.
 publish() {
+  trap '' INT TERM HUP
   mkdir -p "$KEPT"
   if [ -e "$TARGET" ]; then
     mv "$TARGET" "$part/old"
@@ -68,8 +69,11 @@ publish() {
       mv "$part/old" "$TARGET"
       fail "The new build could not be put in place, so the old one stays."
     }
-    rm -rf "${KEPT:?}/previous"
-    mv "$part/old" "$KEPT/previous"
+    # Getting the same build again must not cost the one that rollback goes to.
+    cmp -s "$part/old/$MARKER" "$TARGET/$MARKER" || {
+      rm -rf "${KEPT:?}/previous"
+      mv "$part/old" "$KEPT/previous"
+    }
   else
     mv "$1" "$TARGET"
   fi
@@ -95,10 +99,10 @@ download() {
   case $code in
     0) ;;
     22 | 37) fail "There is no Foyer for T3 Code $version. The newest T3 Code gets one within about an hour of its release, so update T3 Code, or try again later. Nothing was changed." ;;
+    23) fail "The download could not be saved in $T3. Check the free disk space. If curl came from snap, install it with apt instead. Nothing was changed." ;;
     *) fail "The download did not finish. Check the connection and run this again. Nothing was changed." ;;
   esac
-  tar -xzf "$part/foyer.tar.gz" -C "$part"
-  [ -f "$part/build/index.html" ] && [ "$(built_for "$part/build")" = "$version" ] ||
+  tar -xzf "$part/foyer.tar.gz" -C "$part" && [ -f "$part/build/index.html" ] && [ "$(built_for "$part/build")" = "$version" ] ||
     fail "The download is not a build of Foyer for T3 Code $version, so it was not used."
   publish "$part/build"
   rm -f "$KEPT/left"
@@ -182,6 +186,7 @@ rollback() {
   [ -f "$KEPT/previous/$MARKER" ] || fail "There is no earlier build to go back to."
   make_part
   left=$(built_for "$TARGET")
+  trap '' INT TERM HUP
   mv "$KEPT/previous" "$part/build"
   publish "$part/build"
   echo "$left" >"$KEPT/left"
@@ -226,7 +231,8 @@ EOF
 }
 
 auto_update_linux() {
-  command -v systemctl >/dev/null || fail "Auto-update needs systemd. Without it, run t3-foyer update after T3 Code updates."
+  [ "$1" = off ] || systemctl --user daemon-reload >/dev/null 2>&1 ||
+    fail "Auto-update needs systemd and a login session of yours. Without them, run t3-foyer update after T3 Code updates."
   systemctl --user disable --now t3-foyer.timer >/dev/null 2>&1 || true
   rm -f "$UNITS/t3-foyer.timer" "$UNITS/t3-foyer.service"
   if [ "$1" = on ]; then
@@ -252,7 +258,7 @@ OnUnitActiveSec=1h
 WantedBy=timers.target
 EOF
   fi
-  systemctl --user daemon-reload
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
   [ "$1" = off ] || systemctl --user enable --now t3-foyer.timer
 }
 
@@ -269,7 +275,9 @@ auto_update() {
 uninstall() {
   ! is_shown || fail "T3 Code is showing Foyer. Choose View > Restore Bundled Frontend first, and then run this again. Nothing was removed."
   if [ -f "$AGENT" ] || [ -f "$UNITS/t3-foyer.timer" ]; then auto_update off; fi
-  for theme in "$THEMES"/*.json; do
+  # By name, because a copy that someone changed still carries Foyer's mark.
+  for name in foyer foyer-coast foyer-valley foyer-orbit; do
+    theme=$THEMES/$name.json
     if [ -f "$theme" ] && is_our_theme "$theme"; then rm "$theme"; fi
   done
   if [ -f "$TARGET/$MARKER" ]; then rm -rf "$TARGET"; fi

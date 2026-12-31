@@ -11,4 +11,3 @@ declare const __FOYER_BUILD__: {
   readonly offSlots: ReadonlyArray<FoyerOffPart>;
   readonly offCapabilities: ReadonlyArray<FoyerOffPart>;
 };
-declare const __FOYER_DEFAULTS__: unknown;

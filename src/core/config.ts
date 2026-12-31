@@ -524,20 +524,18 @@ export function normalizeConfig(value: unknown, base: FoyerConfig = DEFAULT_CONF
   };
 }
 
-const builtDefaults = normalizeConfig(
-  typeof __FOYER_DEFAULTS__ === "undefined" ? null : __FOYER_DEFAULTS__,
-);
+const defaults = normalizeConfig(null);
 
 function load(): FoyerConfig {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === null ? builtDefaults : normalizeConfig(JSON.parse(stored), builtDefaults);
+    return stored === null ? defaults : normalizeConfig(JSON.parse(stored), defaults);
   } catch {
-    return builtDefaults;
+    return defaults;
   }
 }
 
-let current: FoyerConfig = typeof window === "undefined" ? builtDefaults : load();
+let current: FoyerConfig = typeof window === "undefined" ? defaults : load();
 const listeners = new Set<() => void>();
 
 function publish(next: FoyerConfig) {
@@ -553,7 +551,7 @@ if (typeof window !== "undefined") {
 }
 
 export const readConfig = () => current;
-export const defaultConfig = () => builtDefaults;
+export const defaultConfig = () => defaults;
 
 /** T3's icons are drawn before this file has loaded and read the storage themselves, so they are told what counts. */
 const tellIcons = () => window.dispatchEvent(new CustomEvent("foyer:icons", { detail: current.features.t3Icons }));

@@ -91,7 +91,7 @@ function hashSource() {
     }
     hash.update(Path.relative(root, path)).update(FS.readFileSync(path));
   };
-  for (const name of ["src", "engine", "foyer.config.json"]) visit(Path.join(root, name));
+  for (const name of ["src", "engine"]) visit(Path.join(root, name));
   return hash.digest("hex").slice(0, 16);
 }
 
@@ -270,7 +270,6 @@ function writePlan(version, result) {
     outDir: staged,
     disabledSlots: result.offSlots.map(({ id }) => id),
     disabledCapabilities: result.offCapabilities.map(({ id }) => id),
-    defaults: readJson(Path.join(root, "foyer.config.json")) ?? {},
     buildInfo: {
       foyer: readJson(Path.join(root, "package.json")).version,
       t3: version,
@@ -529,8 +528,7 @@ const HELP = `bin/build [command]
   themes install|remove                 Add Foyer's own themes to T3 Code, or take them out
   auto-update on|off                    Build the last commit again whenever T3 Code updates (macOS)
 
-FOYER_T3_VERSION builds for another release than the installed one.
-Defaults for a new device are in foyer.config.json.`;
+FOYER_T3_VERSION builds for another release than the installed one.`;
 
 const [asked = "update", ...flags] = process.argv.slice(2);
 const commands = {
