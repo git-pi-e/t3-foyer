@@ -91,9 +91,11 @@ export function WallpaperPicker({ first = "home", title }: { readonly first?: Pl
   const automatic = useAutomatic();
   const home = useWallpaperOf("home");
   const input = useRef<HTMLInputElement>(null);
+  const ids = useId();
   const chosen = wallpaper[place];
   const byTheme = all.find(({ id }) => id === automatic) ?? null;
-  // A theme's own picture is what Match my theme shows, so it needs no second entry.
+  const themed = byTheme?.kind === "theme";
+  // A theme's own picture is what Theme default shows, so it needs no second entry.
   const pictures = all.filter(({ kind }) => kind !== "theme");
   const own = pictures.filter(({ custom }) => custom);
   const choice = (entry: Wallpaper) => (
@@ -112,21 +114,25 @@ export function WallpaperPicker({ first = "home", title }: { readonly first?: Pl
       {title ? <h2>{title}</h2> : null}
       <Segmented label="Where to show it" value={place} onChange={setPlace} options={PLACES} />
       <p className="fy-faint">{NOTES[place]}</p>
-      <div className="fy-wall-grid" role="group" aria-label={`Wallpaper for ${PLACES.find(({ value }) => value === place)?.label}`}>
+      <h3 id={`${ids}-follow`}>Follow</h3>
+      <div className="fy-wall-grid" role="group" aria-labelledby={`${ids}-follow`}>
+        <div>
+          <Choice label="Theme default" detail={themed ? "Your theme’s picture" : "No picture"} isOn={chosen === "none" || (themed && chosen === "auto")} wallpaper={themed ? byTheme : null} onChoose={() => chooseWallpaper(place, "none")} />
+        </div>
         {place === "home" ? null : (
           <div>
-            <Choice label="Same as Home" detail={home?.name ?? "None"} isOn={chosen === "same"} wallpaper={home} onChoose={() => chooseWallpaper(place, "same")} />
+            <Choice label="Same as Home" detail={home?.name ?? "No picture"} isOn={chosen === "same"} wallpaper={home} onChoose={() => chooseWallpaper(place, "same")} />
           </div>
         )}
-        {/* While Home goes by the theme, Same as Home is the same choice. */}
-        {place !== "home" && wallpaper.home === "auto" && chosen !== "auto" ? null : (
+        {/* A theme with a picture needs no suggestion. While Home has the suggested one, Same as Home is the same choice. */}
+        {themed || (place !== "home" && wallpaper.home === "auto" && chosen !== "auto") ? null : (
           <div>
-            <Choice label="Match my theme" detail={byTheme?.kind === "theme" ? "Your theme’s picture" : byTheme?.name} isOn={chosen === "auto"} wallpaper={byTheme} onChoose={() => chooseWallpaper(place, "auto")} />
+            <Choice label="Suggested" detail={`${byTheme?.name}, for your theme`} isOn={chosen === "auto"} wallpaper={byTheme} onChoose={() => chooseWallpaper(place, "auto")} />
           </div>
         )}
-        <div>
-          <Choice label="None" detail={byTheme?.kind === "theme" && place !== "pages" ? "Your theme keeps its picture" : ""} isOn={chosen === "none"} wallpaper={null} onChoose={() => chooseWallpaper(place, "none")} />
-        </div>
+      </div>
+      <h3 id={`${ids}-pictures`}>Wallpapers</h3>
+      <div className="fy-wall-grid" role="group" aria-labelledby={`${ids}-pictures`}>
         {own.map((entry) => (
           <div key={entry.id}>
             {choice(entry)}

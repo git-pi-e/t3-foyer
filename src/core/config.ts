@@ -115,7 +115,7 @@ export interface FoyerConfig {
     readonly radius: number;
   };
   readonly wallpaper: {
-    /** The name of a wallpaper, "auto" for the one that belongs to the theme, or "none". */
+    /** The name of a wallpaper, "auto" for the one that goes with the theme, or "none" to leave the theme as it is. */
     readonly home: string;
     /** The same for Foyer's own pages and for conversations, or "same" to follow Home. */
     readonly pages: string;
@@ -432,7 +432,7 @@ function withOwnId(entry: Category, index: number, all: ReadonlyArray<Category>)
 function readPlaces(saved: Json, base: FoyerConfig["wallpaper"]) {
   const { active, show } = saved;
   const before = { home: ["none", "none"], pages: ["same", "none"], everywhere: ["same", "same"] }[String(show)] ?? [base.pages, base.chats];
-  // A theme's own picture was an entry of its own once, and Match my theme shows it.
+  // A theme's own picture was an entry of its own once, and "auto" shows it.
   const read = (value: unknown, fallback: string) => (value === "theme" ? "auto" : text(value, fallback, 120));
   return {
     home: read(saved.home ?? active, base.home),

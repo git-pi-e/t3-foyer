@@ -932,6 +932,13 @@ await check("an added wallpaper stays until it is deleted, and home, pages and c
   });
   assert.deepEqual(painted, []);
   await paint.evaluate((style) => style.remove());
+  // Theme default comes first and takes the picture away again, because this theme has none of its own.
+  await page.locator('.fy-header-pill[title="Wallpaper"]').click();
+  const first = list.locator(".fy-wall-grid button").first();
+  assert.match(await first.innerText(), /^Theme default/);
+  await first.click();
+  await page.keyboard.press("Escape");
+  await page.locator("main .fy-wall img").waitFor({ state: "detached" });
   await page.keyboard.press("ControlOrMeta+Alt+KeyO");
   await behind([".fy-page", "orbit"]);
   // A thread opened from a page takes its place. This one waits for a permission, so the page always lists it.

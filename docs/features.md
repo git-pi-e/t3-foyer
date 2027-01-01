@@ -158,7 +158,7 @@ What to know about it:
 
 ## Themes
 
-`foyer themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme, and Home goes back to **Match my theme**, which shows the wallpaper of that theme. They are ordinary T3 themes, so they also work without Foyer.
+`foyer themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme, and Home goes back to **Suggested**, which shows the wallpaper of that theme. They are ordinary T3 themes, so they also work without Foyer.
 
 | Theme | Wallpaper |
 | --- | --- |

@@ -261,7 +261,7 @@ function followAutomatic(listener: () => void) {
   };
 }
 
-/** The name of the wallpaper that Match my theme shows now. */
+/** The name of the wallpaper that goes with the theme now. */
 export function useAutomatic(): string {
   return useSyncExternalStore(followAutomatic, () => (automatic ??= readAutomatic()));
 }

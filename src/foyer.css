@@ -1323,6 +1323,13 @@ html .fy-header-controls:not([data-room="full"]) .fy-header-group .fy-header-pil
   padding: 0.9rem;
 }
 
+.fy-wall-picker > h3 {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--fy-muted);
+}
+
 .fy-wall-picker > h2 {
   font-size: 0.9375rem;
   font-weight: 620;

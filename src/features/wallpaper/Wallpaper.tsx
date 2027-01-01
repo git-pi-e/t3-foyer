@@ -178,7 +178,8 @@ export function useWallpaperOf(place: Place): Wallpaper | null {
   const automatic = useAutomatic();
   const wallpapers = useWallpapers();
   if (!features.wallpaper) return null;
-  const wanted = choice === "auto" ? automatic : choice;
+  // Without a wallpaper, a theme keeps the picture it brings.
+  const wanted = choice === "auto" || (choice === "none" && automatic === "theme") ? automatic : choice;
   return wallpapers.find(({ id }) => id === wanted) ?? null;
 }
 
