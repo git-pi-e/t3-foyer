@@ -22,7 +22,7 @@ The installer adds Foyer, Foyer Coast, Foyer Valley and Foyer Orbit to `~/.t3/us
 
 Foyer follows every other theme as well. It measures the theme's colours while it runs, moves text that would be too faint to read, and thins its own tints where they would get in the way.
 
-**Look → Wallpaper** has a choice of its own for Home, for Foyer's pages and for your chats. Home starts on **Automatic**: a theme with its own picture keeps it, each of Foyer's themes gets the wallpaper it was drawn for, and every other theme gets Harbor. Pages start on **Same as Home**, and chats on **None**. Each photo is shaded just enough for the greeting to read on it, and in a chat the theme's own background covers most of it.
+**Look → Wallpaper** has a choice of its own for Home, for Foyer's pages and for your chats. Home starts on **Match my theme**: a theme with its own picture keeps it, each of Foyer's themes gets the wallpaper it was drawn for, and every other theme gets Harbor. Pages start on **Same as Home**, and chats on **None**. Each photo is shaded just enough for the greeting to read on it, and in a chat the theme's own background covers most of it.
 
 ## Icons
 

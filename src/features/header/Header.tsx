@@ -385,7 +385,7 @@ function ContextButton({ chat }: { readonly chat: HeaderProps }) {
  */
 export function HeaderControls({ slotProps }: { readonly slotProps: Record<string, unknown> }) {
   const props = slotProps as unknown as HeaderProps;
-  const { features, wallpaper } = useConfig();
+  const { features } = useConfig();
   const { focus } = useUi();
   const onHome = useOnHome();
   const root = useRef<HTMLDivElement>(null);
@@ -394,10 +394,6 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
   // A draft has no agent yet, so there is nothing to watch.
   const activity = features.headerActivity && props.isServerThread;
   const thread = `${props.activeThreadEnvironmentId}:${props.activeThreadId}`;
-  // A chat without a wallpaper needs no button for it. Where it is turned off, the button stays until the next chat, or its list would close under the pointer.
-  const [hadWallpaper, setHadWallpaper] = useState("");
-  if (wallpaper.chats !== "none" && hadWallpaper !== thread) setHadWallpaper(thread);
-  const offersWallpaper = wallpaper.chats !== "none" || hadWallpaper === thread;
   // Focus mode leaves Home with its composer and the button that ends it.
   const bare = focus && onHome;
   return (
@@ -446,16 +442,14 @@ export function HeaderControls({ slotProps }: { readonly slotProps: Record<strin
         </>
       )}
       {/* Focus mode keeps the button that ends it, however narrow the window is. */}
-      {onHome || offersWallpaper ? (
-        <Group kind="look" label="Look">
-          {onHome && (!tight || bare) ? <FocusButton /> : null}
-          {bare ? null : (
-            <Boundary name="header wallpapers">
-              <WallpaperButton />
-            </Boundary>
-          )}
-        </Group>
-      ) : null}
+      <Group kind="look" label="Look">
+        {onHome && (!tight || bare) ? <FocusButton /> : null}
+        {bare ? null : (
+          <Boundary name="header wallpapers">
+            <WallpaperButton />
+          </Boundary>
+        )}
+      </Group>
       {/* Last, so it stands with T3's own buttons for panels. */}
       {/* Unmeasured, it could open wide for a moment and then stay in the way of a narrow chat. */}
       {activity && narrow !== null ? (

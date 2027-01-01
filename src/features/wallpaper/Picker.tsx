@@ -93,7 +93,7 @@ export function WallpaperPicker({ first = "home", title }: { readonly first?: Pl
   const input = useRef<HTMLInputElement>(null);
   const chosen = wallpaper[place];
   const byTheme = all.find(({ id }) => id === automatic) ?? null;
-  // A theme's own picture is what Automatic shows with that theme, so it needs no second entry.
+  // A theme's own picture is what Match my theme shows, so it needs no second entry.
   const pictures = all.filter(({ kind }) => kind !== "theme");
   const own = pictures.filter(({ custom }) => custom);
   const choice = (entry: Wallpaper) => (
@@ -118,9 +118,12 @@ export function WallpaperPicker({ first = "home", title }: { readonly first?: Pl
             <Choice label="Same as Home" detail={home?.name ?? "None"} isOn={chosen === "same"} wallpaper={home} onChoose={() => chooseWallpaper(place, "same")} />
           </div>
         )}
-        <div>
-          <Choice label="Automatic" detail={byTheme?.kind === "theme" ? "Your theme’s picture" : byTheme?.name} isOn={chosen === "auto"} wallpaper={byTheme} onChoose={() => chooseWallpaper(place, "auto")} />
-        </div>
+        {/* While Home goes by the theme, Same as Home is the same choice. */}
+        {place !== "home" && wallpaper.home === "auto" && chosen !== "auto" ? null : (
+          <div>
+            <Choice label="Match my theme" detail={byTheme?.kind === "theme" ? "Your theme’s picture" : byTheme?.name} isOn={chosen === "auto"} wallpaper={byTheme} onChoose={() => chooseWallpaper(place, "auto")} />
+          </div>
+        )}
         <div>
           <Choice label="None" detail={byTheme?.kind === "theme" && place !== "pages" ? "Your theme keeps its picture" : ""} isOn={chosen === "none"} wallpaper={null} onChoose={() => chooseWallpaper(place, "none")} />
         </div>

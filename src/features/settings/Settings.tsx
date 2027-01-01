@@ -29,6 +29,7 @@ import { ProjectIcon } from "../../ui/project-icon";
 import { addSaved, useSaved } from "../review/saved-store";
 import { placeCategory } from "../sidebar/CategoryEdit";
 import { chooseWallpaper, WallpaperPicker } from "../wallpaper/Picker";
+import { usePlace } from "../wallpaper/Wallpaper";
 import { LOOKS } from "../wallpaper/store";
 
 function Row({ label, detail, children }: { label: string; detail?: string; children: ReactNode }) {
@@ -269,7 +270,7 @@ function Looks() {
           type="button"
           aria-pressed={themes.active === id && (home === "auto" || home === matching)}
           onClick={() => {
-            // Automatic is the picture of the theme, also after the theme is changed somewhere else.
+            // "auto" is the picture of the theme, also after the theme is changed somewhere else.
             if (themes.choose(id)) chooseWallpaper("home", "auto");
             else toast("T3 Code could not switch the theme.");
           }}
@@ -284,6 +285,7 @@ function Looks() {
 
 function LookTab() {
   const { wallpaper, glass } = useConfig();
+  const place = usePlace();
   return (
     <>
       <h3>Foyer’s looks</h3>
@@ -291,7 +293,7 @@ function LookTab() {
         <Looks />
       </Boundary>
       <h3>Wallpaper</h3>
-      <WallpaperPicker />
+      <WallpaperPicker first={place} />
       <SliderRow label="Dim" value={wallpaper.dim} min={0} max={90} unit="%" onChange={(dim) => updateConfig(patch("wallpaper", { dim }))} />
       <SliderRow label="Blur" value={wallpaper.blur} min={0} max={40} unit=" px" onChange={(blur) => updateConfig(patch("wallpaper", { blur }))} />
       <h3>Glass</h3>

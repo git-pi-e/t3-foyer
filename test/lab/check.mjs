@@ -900,18 +900,38 @@ await check("an added wallpaper stays until it is deleted, and home, pages and c
   await page.getByRole("button", { name: "Delete orbit" }).click();
   await page.waitForFunction(() => document.querySelector(".fy-wall img")?.src.includes("harbor"));
 
-  // Automatic is the theme's own, and one of Foyer's looks sets the theme.
+  // Home starts with the theme's own, and one of Foyer's looks sets the theme.
   await page.locator(".fy-presets button").nth(1).click();
   await page.waitForFunction(() => document.documentElement.dataset.themeId === "foyer-coast");
   await page.keyboard.press("Escape");
   await behind(["main", "coast"]);
   await page.locator('.fy-header-pill[title="Wallpaper"]').click();
-  await choose("Chats", "Harbor");
   await choose("Pages", "Orbit");
   await page.keyboard.press("Escape");
   await behind(["main", "coast"]);
+  // A chat starts without a wallpaper. Its own button and the settings both choose for the chat, and leave Home alone.
   await openThread(page, "Packing list");
+  await page.locator('.fy-header-pill[title="Wallpaper"]').click();
+  await list.getByRole("button", { name: "Mist", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await behind(["main", "mist"]);
+  await page.getByRole("button", { name: "Customize Foyer" }).last().click();
+  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await page.locator(".fy-settings .fy-wall-picker").getByRole("button", { name: "Harbor", exact: true }).click();
+  await page.keyboard.press("Escape");
   await behind(["main", "harbor"]);
+  // Some themes paint every layer of a chat, and one that stays painted hides the wallpaper.
+  const layers = '[data-chat-column], [data-chat-header], [data-workspace-area="conversation"]';
+  const paint = await page.addStyleTag({ content: `:is(${layers}), :has(> :is(${layers})) { background: black !important; }` });
+  const painted = await page.evaluate(() => {
+    const found = [];
+    for (let at = document.querySelector('[data-workspace-area="conversation"]'); at && at.tagName !== "BODY"; at = at.tagName === "MAIN" ? null : at.parentElement) {
+      if (getComputedStyle(at).backgroundColor !== "rgba(0, 0, 0, 0)") found.push(at.cloneNode().outerHTML.slice(0, 120));
+    }
+    return found;
+  });
+  assert.deepEqual(painted, []);
+  await paint.evaluate((style) => style.remove());
   await page.keyboard.press("ControlOrMeta+Alt+KeyO");
   await behind([".fy-page", "orbit"]);
   // A thread opened from a page takes its place. This one waits for a permission, so the page always lists it.

@@ -954,10 +954,10 @@ main[data-foyer-wall] [data-workspace-area="conversation"]:is(*)::after {
   object-fit: cover;
 }
 
-/* T3's own layers go clear, so the wallpaper behind them shows. */
+/* T3's own layers go clear, so the wallpaper behind them shows. Some themes paint each of them, and one left over hides it. */
 main[data-foyer-wall],
-main[data-foyer-wall] :is([data-chat-header], [data-workspace-area="conversation"]),
-main[data-foyer-wall] :has(> [data-chat-column]) {
+main[data-foyer-wall] :is([data-chat-header], [data-chat-column], [data-workspace-area="conversation"]),
+main[data-foyer-wall] :has(> :is([data-chat-header], [data-chat-column], [data-workspace-area="conversation"])) {
   background: transparent !important;
 }
 

@@ -35,7 +35,7 @@ The buttons are grouped by what a press does, and each kind has its own look. Th
 | Cache and tokens | A number to read | How large the chat is now. When the prompt cache is about to run out, the time left stands beside it, and then that it is cold. Click it for the cache time and for what the thread and its subagents have used |
 | Mark | An action, outlined | Draws a box on a picture, PDF or page, [explained below](#answers-and-reviews) |
 | Focus mode | Look, on Home | Hides the cards and controls until you want them back |
-| Wallpaper | A list for the look | Every wallpaper, with one choice for Home, one for Foyer's pages and one for your chats. **Add an image** brings your own, and so does dropping one on the list. In a chat without a wallpaper the button is left out |
+| Wallpaper | A list for the look | Every wallpaper, with one choice for Home, one for Foyer's pages and one for your chats. **Add an image** brings your own, and so does dropping one on the list. It starts with the place you are looking at |
 | Live activity | A panel to show or hide, beside T3's own | What the agent does to your files, [explained below](#live-activity). The button stays pressed while the panel is open |
 
 The names go when the thread's title needs the room. In a small window Context, Loops, Artifacts, the wallpaper and the number move into a menu behind three dots, and in a very small one everything but Live activity does.
@@ -158,7 +158,7 @@ What to know about it:
 
 ## Themes
 
-`foyer themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme, and Home goes back to **Automatic**, which shows the wallpaper of that theme. They are ordinary T3 themes, so they also work without Foyer.
+`foyer themes install` adds four themes to T3 Code, each with a light and a dark side. **Customize → Look** sets a theme, and Home goes back to **Match my theme**, which shows the wallpaper of that theme. They are ordinary T3 themes, so they also work without Foyer.
 
 | Theme | Wallpaper |
 | --- | --- |

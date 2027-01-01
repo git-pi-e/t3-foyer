@@ -432,7 +432,7 @@ function withOwnId(entry: Category, index: number, all: ReadonlyArray<Category>)
 function readPlaces(saved: Json, base: FoyerConfig["wallpaper"]) {
   const { active, show } = saved;
   const before = { home: ["none", "none"], pages: ["same", "none"], everywhere: ["same", "same"] }[String(show)] ?? [base.pages, base.chats];
-  // A theme's own picture was an entry of its own once, and Automatic shows it.
+  // A theme's own picture was an entry of its own once, and Match my theme shows it.
   const read = (value: unknown, fallback: string) => (value === "theme" ? "auto" : text(value, fallback, 120));
   return {
     home: read(saved.home ?? active, base.home),
