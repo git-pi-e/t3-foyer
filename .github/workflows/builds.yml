@@ -83,6 +83,8 @@ jobs:
             gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "For T3 Code $FOYER_T3_VERSION" \
               --notes "Foyer, built for T3 Code $FOYER_T3_VERSION. The [installer](https://github.com/$GITHUB_REPOSITORY#install) gets it by itself. Unofficial, and not affiliated with T3 Tools, Inc."
           gh release upload "$TAG" .state/t3-foyer.tar.gz --clobber
+          # GitHub makes a release's source archives from its tag, and a new upload leaves the tag where it was.
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
       # T3 Code has about four nightlies a day, and each download is 85 MB.
       - run: |
           gh release list --limit 200 --json tagName --jq '
