@@ -19,6 +19,9 @@ function sandbox() {
   // T3 Code's own command, which says where the app is.
   FS.mkdirSync(Path.join(home, ".t3/bin"), { recursive: true });
   FS.writeFileSync(Path.join(home, ".t3/bin/t3"), `#!/bin/sh\napp='/Applications/T3 & Code.app/Contents/MacOS/T3 & Code'\necho "t3 v${VERSION}"\n`, { mode: 0o755 });
+  if (process.platform === "win32") {
+    FS.writeFileSync(Path.join(home, ".t3/bin/t3.cmd"), `@echo off\r\necho t3 v${VERSION}\r\n`);
+  }
   // A stand-in, so the test never touches the real launch agents.
   FS.writeFileSync(Path.join(bin, "launchctl"), `#!/bin/sh\necho "$@" >> "${home}/launchctl.log"\n`, { mode: 0o755 });
   const target = Path.join(home, ".t3/frontends/t3-foyer");
@@ -26,6 +29,7 @@ function sandbox() {
   const env = {
     ...process.env,
     HOME: home,
+    USERPROFILE: home,
     PATH: `${bin}:${process.env.PATH}`,
     FOYER_STATE: state,
   };
