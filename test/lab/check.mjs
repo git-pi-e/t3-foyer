@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import * as Path from "node:path";
 
 import { enlargeCard, labFolder, mine, openLab, openThread, shoot } from "./browser.mjs";
-import { startThread } from "./cli.mjs";
+import { cli, startThread } from "./cli.mjs";
 
 const BASE = { name: "Lab", vault: { path: `${labFolder}/vault` } };
 const prompts = () =>
@@ -1179,6 +1179,25 @@ await check("a fleet panel keeps its page while it is pinned and enlarged", {}, 
   } finally {
     server.close();
   }
+});
+
+await check("Open Loops lists workflow runs, and a step that waits for permission", {}, async (page) => {
+  const project = JSON.stringify({ project: `${labFolder}/paper-shop` });
+  cli("workflow", "start", "ask-first", "--key", "lab-ask");
+  cli("workflow", "start", "night-shift", "--key", "lab-night");
+  cli("workflow", "start", "broken-sync", "--key", "lab-sync", "--input", project);
+  cli("workflow", "start", "stock-take", "--key", "lab-count", "--input", project);
+  await page.keyboard.press("ControlOrMeta+Alt+KeyO");
+  const group = (title) => page.locator(".fy-loop-groups .fy-card", { has: page.getByRole("heading", { name: title }) });
+  const question = group("Waiting for you").locator("li", { hasText: "Ship the new labels?" });
+  await question.waitFor({ timeout: 30_000 });
+  await group("Waiting for you").locator("li", { hasText: "Count the stock" }).getByText(/permission/).waitFor({ timeout: 30_000 });
+  await group("Waiting for you").locator("li", { hasText: "broken-sync workflow" }).getByText(/Paused: /).waitFor({ timeout: 30_000 });
+  await group("Running").locator("li", { hasText: "night-shift workflow" }).waitFor({ timeout: 30_000 });
+  // The approval is in a run that stock-take invoked, so neither counts as running.
+  assert.equal(await group("Running").locator("li", { hasText: /stock-(take|count) workflow/ }).count(), 0);
+  await question.getByRole("button", { name: "Open" }).click();
+  await page.waitForURL(/\/workflows\?.*run=/);
 });
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} failed.`);

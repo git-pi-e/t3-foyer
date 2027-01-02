@@ -47,6 +47,7 @@ const thread = (id, change = {}) => ({
   model: "gpt",
   error: null,
   preview: "",
+  runKey: null,
   ...change,
 });
 const project = (key, root = `/Users/me/${key}`) => ({

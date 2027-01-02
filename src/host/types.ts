@@ -38,6 +38,27 @@ export interface FoyerThread {
   readonly model: string;
   readonly error: string | null;
   readonly preview: string;
+  /** The key of the workflow run this thread is a step of, or null. */
+  readonly runKey: string | null;
+}
+
+/** One workflow run that has not ended. */
+export interface FoyerRun {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly id: string;
+  readonly title: string;
+  readonly workflow: string;
+  /** The question it asks, why it paused, or what it is doing. */
+  readonly detail: string;
+  /** This run and the runs it invoked, as `FoyerThread.runKey` names them. */
+  readonly runKeys: ReadonlyArray<string>;
+}
+
+export interface FoyerRuns {
+  /** A question is open or the run is paused, itself or in a run it invoked. */
+  readonly waiting: ReadonlyArray<FoyerRun>;
+  readonly running: ReadonlyArray<FoyerRun>;
 }
 
 export interface FoyerProjectMember {
