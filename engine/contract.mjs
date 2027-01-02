@@ -103,6 +103,7 @@ export const CAPABILITIES = [
   { id: "navigation", label: "Navigation and new threads" },
   { id: "files", label: "Files" },
   { id: "schedules", label: "Scheduled tasks" },
+  { id: "workflows", label: "Workflow runs" },
   { id: "themes", label: "Themes" },
   { id: "projectIcon", label: "Project icons" },
   { id: "markdown", label: "Markdown preview" },

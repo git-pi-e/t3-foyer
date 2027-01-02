@@ -23,6 +23,7 @@ FS.writeFileSync(
   JSON.stringify({
     onboardingCompleted: true,
     defaultRuntimeMode: "approval-required",
+    workflowsEnabled: true,
     providerInstances: {
       lab: {
         driver: "acpRegistry",
@@ -39,6 +40,80 @@ FS.writeFileSync(
       claudeAgent: { driver: "claudeAgent", enabled: false },
     },
   }),
+);
+
+// Workflows for the lab: one stops at a question, one sleeps, one fails and pauses,
+// and one invokes a run whose agent step asks for permission.
+FS.mkdirSync(Path.join(base, "workflows"), { recursive: true });
+FS.writeFileSync(
+  Path.join(base, "workflows/night-shift.ts"),
+  `const { workflow, sleep } = T3;
+
+export default workflow(
+  "night-shift",
+  { version: 1, payload: Schema.Struct({}) },
+  Effect.fn(function* () {
+    yield* sleep("until morning", "1 hour");
+  }),
+);
+`,
+);
+FS.writeFileSync(
+  Path.join(base, "workflows/broken-sync.ts"),
+  `const { workflow, agent } = T3;
+
+export default workflow(
+  "broken-sync",
+  { version: 1, payload: Schema.Struct({ project: Schema.String }) },
+  Effect.fn(function* ({ project }) {
+    yield* agent("sync", {
+      project,
+      title: "Sync the prices",
+      brief: "[fail] Sync the prices",
+      model: { instanceId: "lab", model: "default" },
+    });
+  }),
+);
+`,
+);
+FS.writeFileSync(
+  Path.join(base, "workflows/ask-first.ts"),
+  `const { workflow, ask } = T3;
+
+export default workflow(
+  "ask-first",
+  { version: 1, payload: Schema.Struct({}) },
+  Effect.fn(function* () {
+    yield* ask("ship", { title: "Ship the new labels?", choices: ["Ship", "Hold"] });
+  }),
+);
+`,
+);
+FS.writeFileSync(
+  Path.join(base, "workflows/stock-count.ts"),
+  `const { workflow, agent, invoke } = T3;
+
+const count = workflow(
+  "stock-count",
+  { version: 1, payload: Schema.Struct({ project: Schema.String }) },
+  Effect.fn(function* ({ project }) {
+    yield* agent("count", {
+      project,
+      title: "Count the stock",
+      brief: "[approve] Count the stock",
+      model: { instanceId: "lab", model: "default" },
+    });
+  }),
+);
+
+export default workflow(
+  "stock-take",
+  { version: 1, payload: Schema.Struct({ project: Schema.String }) },
+  Effect.fn(function* (payload) {
+    yield* invoke("count", count, payload);
+  }),
+);
+`,
 );
 
 // Copies of the user's own themes, for looking around in the lab.

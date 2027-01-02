@@ -54,6 +54,7 @@ function present(thread: Shell): FoyerThread {
     model: thread.modelSelection.model,
     error: thread.runtime?.lastError ?? null,
     preview: (thread.source.latestVisibleMessage?.text ?? "").slice(0, 280),
+    runKey: thread.workflowRun ? `${thread.workflowRun.environmentId}:${thread.workflowRun.runId}` : null,
   };
 }
 
@@ -67,18 +68,20 @@ const listed = lastOf((shells: ReadonlyArray<Shell>): ReadonlyArray<FoyerThread>
       shell.archivedAt !== null ||
       shell.deletedAt !== null ||
       shell.lineage.relationshipToParent === "subagent" ||
-      shell.lineage.sideChat === true ||
-      shell.lineage.workflowStep === true
+      shell.lineage.sideChat === true
     ) {
       return [];
     }
     const thread = presented.get(shell) ?? present(shell);
     presented.set(shell, thread);
-    return [thread];
+    // A workflow run's agent step stays hidden, as in T3, until it waits for the user.
+    return shell.lineage.workflowStep !== true || thread.state === "approval" || thread.state === "input"
+      ? [thread]
+      : [];
   }),
 );
 
-/** Listed threads only. Subagents, archived threads and threads hidden by tag stay out. */
+/** Listed threads, and workflow steps that wait. Subagents, archived threads and threads hidden by tag stay out. */
 export function useThreads(): ReadonlyArray<FoyerThread> {
   return listed(useQuietThreadShells());
 }

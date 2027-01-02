@@ -6,7 +6,8 @@ import { duration, foldersFirst, plural, when } from "../../core/format";
 import { fill, inbox, nextStep, projectNamed, readyToReview, running, type ProjectActivity } from "../../core/model";
 import { useFolder, useLocalEnvironment } from "../../host/files";
 import { useLocation, useNavigation } from "../../host/navigation";
-import type { FoyerEntry, FoyerThread, FoyerView } from "../../host/types";
+import type { FoyerEntry, FoyerRun, FoyerThread, FoyerView } from "../../host/types";
+import { useOpenRun, useWorkflowRuns } from "../../host/workflows";
 import { Boundary } from "../../kernel/slot";
 import { Button, Empty, Icon, useNow } from "../../ui/kit";
 import { ProjectIcon } from "../../ui/project-icon";
@@ -258,21 +259,26 @@ function ProjectPage({ projectKey }: { readonly projectKey: string }) {
 function LoopGroup({
   title,
   threads,
+  runs = [],
   empty,
   detail,
 }: {
   readonly title: string;
   readonly threads: ReadonlyArray<FoyerThread>;
+  /** Workflow runs, which have no project. */
+  readonly runs?: ReadonlyArray<FoyerRun>;
   readonly empty: string;
   readonly detail: (thread: FoyerThread) => string;
 }) {
   const navigation = useNavigation();
   const { projectOf } = useWorkspace();
+  const openRun = useOpenRun();
+  const count = threads.length + runs.length;
   return (
     <section className="fy-card">
       <header>
         <h2>{title}</h2>
-        <div className="fy-aside">{threads.length}</div>
+        <div className="fy-aside">{count}</div>
       </header>
       <ul className="fy-rows">
         {threads.map((thread) => (
@@ -286,8 +292,19 @@ function LoopGroup({
             <Button onClick={() => navigation.openThread(thread.environmentId, thread.id)}>Open</Button>
           </li>
         ))}
+        {runs.map((run) => (
+          <li key={run.key}>
+            <div className="fy-row-text">
+              <strong>{run.title}</strong>
+              <span>
+                {run.detail} · {run.workflow} workflow
+              </span>
+            </div>
+            <Button onClick={() => openRun(run)}>Open</Button>
+          </li>
+        ))}
       </ul>
-      {threads.length === 0 ? <Empty>{empty}</Empty> : null}
+      {count === 0 ? <Empty>{empty}</Empty> : null}
     </section>
   );
 }
@@ -297,16 +314,20 @@ function LoopsPage() {
   const { threads } = useWorkspace();
   const now = useNow();
   const written = useAsks(threads);
+  const runs = useWorkflowRuns();
   const items = inbox(threads, home.days, now, written);
   const detail = new Map(items.map((item) => [item.thread.key, item.detail]));
   const asks = items.filter(({ severity }) => severity === "ask").map(({ thread }) => thread);
   const broken = items.filter(({ severity }) => severity !== "ask").map(({ thread }) => thread);
+  // A run whose step waits for the user is listed there as that step, and not as running.
+  const blocked = new Set(asks.map(({ runKey }) => runKey));
   return (
     <PageFrame crumbs={["Open Loops"]}>
       <div className="fy-loop-groups">
         <LoopGroup
           title="Waiting for you"
           threads={asks}
+          runs={runs.waiting}
           empty="No approvals or questions."
           detail={({ key }) => detail.get(key) ?? ""}
         />
@@ -325,6 +346,7 @@ function LoopsPage() {
         <LoopGroup
           title="Running"
           threads={running(threads)}
+          runs={runs.running.filter(({ runKeys }) => !runKeys.some((key) => blocked.has(key)))}
           empty="Nothing is running."
           detail={({ workingSince }) =>
             workingSince ? `Working ${duration(now - workingSince)}` : "Working"

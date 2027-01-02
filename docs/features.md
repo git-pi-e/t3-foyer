@@ -117,7 +117,7 @@ T3 only notifies you about projects in its filter. Foyer therefore says at the r
 | Page | What it shows |
 | --- | --- |
 | Project | Next step, **Draft a plan**, recent conversations and context |
-| Open Loops | What waits for you, what stopped early, what to review, what is running |
+| Open Loops | What waits for you, what stopped early, what to review, what is running. Workflow runs that ask a question or are paused wait for you, and the others are listed as running. A run's step that waits for your approval or answer shows as a thread, here, on Home and in the sidebar count |
 | Library | A folder of Markdown notes as a tree |
 
 ![A project page](images/project.jpg)
